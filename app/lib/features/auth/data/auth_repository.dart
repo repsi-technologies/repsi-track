@@ -1,0 +1,98 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// Email one-time-code sign-in (ADR-007). Google is added once an OAuth
+/// client is configured in Google Cloud + Supabase.
+class AuthRepository {
+  /// [_url] and [_key] are the Supabase URL and publishable key.
+  AuthRepository(this._client, this._url, this._key);
+  final SupabaseClient _client;
+  final String _url;
+  final String _key;
+
+  /// Mobile apps return from the browser through this deep link
+  /// (AndroidManifest intent-filter / iOS CFBundleURLTypes).
+  static const oauthRedirect = 'app.repsi.track://login-callback';
+
+  /// Google sign-in works on web, Android and iOS. Desktop builds use the
+  /// email code (no reliable OAuth return path for a desktop app yet).
+  static bool get googleSupportedOnThisPlatform =>
+      kIsWeb ||
+      defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.iOS;
+
+  /// Whether the Google provider is switched on in Supabase Auth.
+  /// Reads the public `/auth/v1/settings` endpoint.
+  Future<bool> isGoogleEnabled() async {
+    final res = await http
+        .get(Uri.parse('$_url/auth/v1/settings'), headers: {'apikey': _key})
+        .timeout(const Duration(seconds: 8));
+    if (res.statusCode != 200) return false;
+    final body = jsonDecode(res.body) as Map<String, dynamic>;
+    return (body['external'] as Map<String, dynamic>?)?['google'] == true;
+  }
+
+  /// Opens Google in the browser; the session arrives via [authChanges].
+  Future<void> signInWithGoogle() async {
+    await _client.auth.signInWithOAuth(
+      OAuthProvider.google,
+      redirectTo: kIsWeb ? Uri.base.origin : oauthRedirect,
+      authScreenLaunchMode: kIsWeb
+          ? LaunchMode.platformDefault
+          : LaunchMode.externalApplication,
+    );
+  }
+
+  Session? get currentSession => _client.auth.currentSession;
+  String? get currentUserId => _client.auth.currentUser?.id;
+  String? get currentEmail => _client.auth.currentUser?.email;
+
+  Stream<AuthState> authChanges() => _client.auth.onAuthStateChange;
+
+  /// Sends a 6-digit code. [createUser] is true for sign-up, false for login,
+  /// so a typo on the login screen doesn't silently create a new account.
+  Future<void> sendCode({
+    required String email,
+    required bool createUser,
+    String? displayName,
+  }) {
+    return _client.auth.signInWithOtp(
+      email: email.trim().toLowerCase(),
+      shouldCreateUser: createUser,
+      data: displayName == null ? null : {'display_name': displayName.trim()},
+    );
+  }
+
+  Future<void> verifyCode({required String email, required String code}) async {
+    await _client.auth.verifyOTP(
+      email: email.trim().toLowerCase(),
+      token: code.trim(),
+      type: OtpType.email,
+    );
+  }
+
+  Future<void> signOut() => _client.auth.signOut();
+}
+
+/// Turns Supabase auth errors into short, user-facing sentences.
+String describeAuthError(Object e) {
+  if (e is AuthException) {
+    final m = e.message.toLowerCase();
+    if (e.statusCode == '429' ||
+        m.contains('rate limit') ||
+        m.contains('security purposes')) {
+      return 'Too many attempts. Please wait a minute and try again.';
+    }
+    if (m.contains('signups not allowed') || m.contains('user not found')) {
+      return 'No account found for this email. Create one instead.';
+    }
+    if (m.contains('expired') || m.contains('invalid')) {
+      return 'That code is wrong or has expired. Request a new one.';
+    }
+    return e.message;
+  }
+  return 'Could not reach REPSI. Check your connection and try again.';
+}

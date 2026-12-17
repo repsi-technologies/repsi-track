@@ -1,0 +1,246 @@
+# 03 — Database design (Postgres + PostGIS on Supabase)
+
+Conventions: `uuid` primary keys (UUIDv7 from client for rides/points, `gen_random_uuid()` elsewhere); `timestamptz` in UTC; `created_at`/`updated_at` on mutable tables (trigger-maintained); RLS enabled on every table. Geometry stored as `geography(Point, 4326)` for distance-in-metres queries.
+
+Changes from the original table list:
+- `ride_statistics` merged into `rides` (1:1, no reason to split).
+- `ride_locations` renamed `ride_points`; added `live_positions` (one hot row per active rider).
+- `group_discovery` split into a preference on `profiles` + `discovery_suggestions`.
+- Added `blocks` and `sos_events`. Deferred: `friends`, `notifications` (push only in V1).
+
+## ER overview
+
+```mermaid
+erDiagram
+  profiles ||--o{ emergency_contacts : has
+  profiles ||--o{ devices : has
+  profiles ||--o{ rides : records
+  rides ||--o{ ride_points : contains
+  profiles ||--o| live_positions : "current"
+  rides ||--o{ location_shares : "shared via"
+  location_shares ||--o{ share_access_logs : logs
+  cycling_groups ||--o{ group_members : has
+  profiles ||--o{ group_members : joins
+  rides ||--o{ group_members : "ride in group"
+  discovery_suggestions ||--o{ discovery_suggestion_riders : includes
+  profiles ||--o{ sos_events : triggers
+  profiles ||--o{ blocks : blocks
+  profiles ||--o{ reports : files
+```
+
+## Tables
+
+```sql
+create extension if not exists postgis;
+create extension if not exists pg_cron;
+
+-- profiles: 1:1 with auth.users
+create table profiles (
+  id uuid primary key references auth.users on delete cascade,
+  display_name text not null check (char_length(display_name) between 2 and 40),
+  avatar_path text,
+  experience text check (experience in ('beginner','intermediate','professional')),
+  bike_type text check (bike_type in ('road','mountain','hybrid','electric','other')),
+  weight_kg numeric(5,1) check (weight_kg between 25 and 250),
+  discovery_enabled boolean not null default false,
+  privacy_zone_m int not null default 300 check (privacy_zone_m between 0 and 1000),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table emergency_contacts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references profiles on delete cascade,
+  name text not null,
+  phone_e164 text not null check (phone_e164 ~ '^\+[1-9][0-9]{7,14}$'),
+  email text,
+  created_at timestamptz not null default now()
+);
+-- max 5 per user enforced by trigger
+
+create table devices (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references profiles on delete cascade,
+  platform text not null check (platform in ('android','ios')),
+  fcm_token text,
+  manufacturer text, model text, os_version text, app_version text,
+  last_seen_at timestamptz not null default now(),
+  unique (user_id, fcm_token)
+);
+
+create table rides (
+  id uuid primary key,                         -- client UUIDv7
+  user_id uuid not null references profiles on delete cascade,
+  status text not null check (status in ('recording','paused','finished','discarded')),
+  started_at timestamptz not null,
+  ended_at timestamptz,
+  start_point geography(Point,4326),
+  end_point geography(Point,4326),
+  distance_m double precision not null default 0,
+  moving_time_s int not null default 0,
+  elapsed_time_s int not null default 0,
+  avg_speed_mps real, max_speed_mps real,
+  elevation_gain_m real, elevation_loss_m real,
+  calories_kcal int,
+  route geography(LineString,4326),            -- simplified track, built on finish
+  discovery_enabled boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index rides_user_started_idx on rides (user_id, started_at desc);
+create unique index one_active_ride_per_user on rides (user_id) where status in ('recording','paused');
+
+create table ride_points (
+  id uuid primary key,                         -- client UUIDv7 → idempotent upload
+  ride_id uuid not null references rides on delete cascade,
+  user_id uuid not null references profiles on delete cascade,   -- denormalised for RLS speed
+  recorded_at timestamptz not null,
+  geog geography(Point,4326) not null,
+  accuracy_m real not null,
+  altitude_m real, speed_mps real, heading_deg real,
+  source text not null default 'phone' check (source in ('phone','replay','repsi_hw')),
+  received_at timestamptz not null default now()
+);
+create index ride_points_ride_time_idx on ride_points (ride_id, recorded_at);
+-- no spatial index needed here: spatial queries run on live_positions / recent tracks
+
+-- hot table: one row per currently-active rider, overwritten every ≤5 s
+create table live_positions (
+  user_id uuid primary key references profiles on delete cascade,
+  ride_id uuid not null references rides on delete cascade,
+  geog geography(Point,4326) not null,
+  speed_mps real, heading_deg real, accuracy_m real,
+  recorded_at timestamptz not null,
+  status text not null check (status in ('active','paused')),
+  discovery_enabled boolean not null default false,
+  recent_track geography(LineString,4326)      -- last ~3 min, for route similarity
+);
+create index live_positions_geog_idx on live_positions using gist (geog);
+create index live_positions_disc_idx on live_positions (discovery_enabled, recorded_at);
+
+create table cycling_groups (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(name) between 2 and 40),
+  invite_code text not null unique,            -- 8 chars, crockford base32
+  leader_id uuid not null references profiles,
+  origin text not null check (origin in ('manual','discovery')),
+  status text not null default 'active' check (status in ('active','closed')),
+  accepts_discovery boolean not null default false,
+  created_by uuid not null references profiles,
+  created_at timestamptz not null default now(),
+  closed_at timestamptz
+);
+
+create table group_members (
+  group_id uuid not null references cycling_groups on delete cascade,
+  user_id uuid not null references profiles on delete cascade,
+  ride_id uuid references rides on delete set null,
+  role text not null default 'member' check (role in ('leader','member')),
+  status text not null default 'active'
+    check (status in ('active','paused','offline','finished','left')),
+  joined_at timestamptz not null default now(),
+  last_seen_at timestamptz not null default now(),
+  left_at timestamptz,
+  primary key (group_id, user_id)
+);
+create index group_members_user_idx on group_members (user_id) where status <> 'left';
+
+create table discovery_suggestions (
+  id uuid primary key default gen_random_uuid(),
+  target_group_id uuid references cycling_groups,   -- null = would create new group
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  status text not null default 'open' check (status in ('open','formed','expired'))
+);
+create table discovery_suggestion_riders (
+  suggestion_id uuid not null references discovery_suggestions on delete cascade,
+  user_id uuid not null references profiles on delete cascade,
+  response text not null default 'pending' check (response in ('pending','accepted','declined')),
+  responded_at timestamptz,
+  primary key (suggestion_id, user_id)
+);
+
+create table location_shares (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references profiles on delete cascade,
+  ride_id uuid references rides on delete cascade,   -- null = "my current ride, whichever"
+  token_hash bytea not null unique,                  -- sha256(token); raw token never stored
+  show_name boolean not null default true,
+  show_speed boolean not null default false,
+  show_route boolean not null default true,
+  purpose text not null default 'share' check (purpose in ('share','sos')),
+  expires_at timestamptz not null,
+  revoked_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create table share_access_logs (
+  id bigint generated always as identity primary key,
+  share_id uuid not null references location_shares on delete cascade,
+  accessed_at timestamptz not null default now(),
+  ip_hash bytea,                                     -- sha256(ip || daily salt)
+  user_agent text
+);
+
+create table sos_events (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references profiles on delete cascade,
+  ride_id uuid references rides,
+  geog geography(Point,4326),
+  status text not null check (status in ('sent','cancelled','resolved')),
+  share_id uuid references location_shares,
+  created_at timestamptz not null default now(),
+  resolved_at timestamptz
+);
+
+create table blocks (
+  blocker_id uuid not null references profiles on delete cascade,
+  blocked_id uuid not null references profiles on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (blocker_id, blocked_id)
+);
+
+create table reports (
+  id uuid primary key default gen_random_uuid(),
+  reporter_id uuid not null references profiles on delete cascade,
+  reported_id uuid not null references profiles on delete cascade,
+  group_id uuid references cycling_groups,
+  reason text not null,
+  details text,
+  status text not null default 'open',
+  created_at timestamptz not null default now()
+);
+```
+
+## Row Level Security summary
+
+Helper: `is_group_member(g uuid)` — `security definer`, stable, checks `group_members` for `auth.uid()` with status ≠ `left`.
+
+| Table | select | insert / update / delete |
+|---|---|---|
+| profiles | self; group co-members (display_name, avatar only via view `public_profiles`) | self |
+| emergency_contacts | self | self |
+| devices | self | self |
+| rides | self | self |
+| ride_points | self | via `sync-points` function (service role) only |
+| live_positions | self; co-members of an active group, **excluding** privacy-zone points (handled in function) | via `live-update` function only |
+| cycling_groups | members | create: authenticated; update: leader |
+| group_members | members of same group | via `groups` function (join by code, leave) |
+| discovery_* | own rows | function only |
+| location_shares | self | self (create/revoke); token minted by function |
+| share_access_logs | owner of the share | function only |
+| sos_events | self | function only |
+| blocks, reports | self | self |
+
+`anon` gets **no** grants on any table. Realtime channel authorization (`realtime.messages` policies) allows `group:{id}` for members and `user:{id}` for that user.
+
+## Retention
+
+- `ride_points` for finished rides: kept (needed for history/GPX). Revisit if storage grows; `rides.route` is the simplified copy.
+- `live_positions`: row deleted when ride ends or after 15 min stale (cron).
+- `share_access_logs`: 90 days.
+- Account deletion: `auth.users` cascade removes everything.
+
+## Data volume estimate
+
+1 point / 3 s average → 1 200 points/hour → ~150 KB/hour/rider in Postgres. 1 000 riders × 5 h/week ≈ 39 GB/year. Fine for V1; partition `ride_points` by month if it passes ~50 M rows.

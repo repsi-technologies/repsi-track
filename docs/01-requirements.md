@@ -1,0 +1,96 @@
+# 01 — Requirements and V1 scope
+
+## Product goal
+
+Make cycling safer and more social: record rides reliably (even offline), let people follow a rider live via a link, and let riders on the same road find each other and ride as a group.
+
+Three pillars define V1. Everything else is secondary.
+
+1. **Reliable tracking** — background GPS, offline storage, crash-safe recovery, duplicate-free sync.
+2. **Groups** — invite-code groups plus route-based discovery *suggestions*.
+3. **Live sharing** — revocable, expiring public link viewable in a browser.
+
+## Scope
+
+| In V1 (must) | V1.1 (if time) | Later |
+|---|---|---|
+| Google + email-OTP sign-in | Phone OTP (needs SMS provider + DLT) | Friends / follows / feed |
+| Profile: name, photo, experience, bike type, optional weight | GPX export | Leaderboards, challenges, badges |
+| Emergency contacts (max 5) | Auto-pause | Group chat, voice |
+| Permission onboarding incl. per-OEM battery guidance | Voice announcements | Crash detection |
+| Start / pause / resume / finish / discard ride | Route deviation warning | Group split / reunion detection |
+| Live dashboard: distance, speed (cur/avg/max), duration, elevation, GPS + network + battery status strip | Long-stop / inactivity alert | Auto-join |
+| Background tracking (Android FGS, iOS background location) | Weekly / monthly stats | Admin dashboard |
+| Offline storage + automatic idempotent sync | Ride notes | Offline maps |
+| Ride recovery after app kill / reboot | | REPSI hardware provider |
+| Ride summary + history list + route map | | |
+| Share link: create, expire, revoke, public web page | | |
+| Groups: create, invite code/link, join, leave, live member map, online/offline status, member count | | |
+| Discovery: opt-in, server-side matching, suggestion + manual accept | | |
+| SOS: one-tap alert with location to emergency contacts | | |
+| Privacy settings + privacy zones | | |
+
+**Removed from scope:** dual-SIM detection / SIM-switching, separate network-status screen (replaced by status strip + a details bottom sheet).
+
+## Functional requirements (V1)
+
+### Auth & profile
+- FR-1 Sign in with Google or email OTP (Supabase Auth). Session persists; sign-out clears local caches except unsynced ride data.
+- FR-2 First sign-in creates a `profiles` row; onboarding collects display name, experience, bike type; weight optional (used for calories only).
+- FR-3 User manages up to 5 emergency contacts (name, phone in E.164, optional email).
+
+### Permissions onboarding
+- FR-4 Explain then request: location (precise), notifications, background behaviour.
+  - Android: `ACCESS_FINE_LOCATION` → foreground service with type `location`. `ACCESS_BACKGROUND_LOCATION` is **not** required because tracking runs in a visible FGS started from the foreground.
+  - iOS: "When In Use" + `allowsBackgroundLocationUpdates` (blue pill). Do not request "Always".
+- FR-5 Detect manufacturer (Xiaomi, Oppo, Vivo, Realme, OnePlus, Samsung, Huawei) and show tailored battery-optimisation steps; offer `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` intent where policy allows.
+
+### Ride
+- FR-6 Pre-flight checks before start: location permission, location services on, GPS fix with accuracy ≤ 30 m (or user chooses "start anyway"), no other active ride, battery level (warn < 15 %). Network is *not* a precondition.
+- FR-7 Ride lifecycle: `recording ⇄ paused → finished | discarded`. One active ride per user per device.
+- FR-8 Each accepted point stored locally within 1 s of receipt.
+- FR-9 Live metrics update at ≥ 1 Hz while UI visible.
+- FR-10 On app restart with an active ride in Drift, resume tracking automatically (Android: FGS restarted; iOS: resume on relaunch) and show a "ride recovered" banner.
+- FR-11 Finish computes summary (distance, moving time, elapsed time, avg/max speed, elevation gain/loss, calories estimate) locally, then syncs.
+
+### Sync & network
+- FR-12 Status strip shows: GPS accuracy bucket, online/offline, wifi/cellular, pending points, last successful sync.
+- FR-13 Points upload in batches when online; retries with backoff; never duplicate server rows.
+- FR-14 Live position published at most every 5 s while online and sharing/grouped.
+
+### Sharing
+- FR-15 Create share link for the active ride with expiry (1 h / 4 h / until ride ends / 24 h) and visible fields (name, speed, route).
+- FR-16 Public page shows latest position, last-updated age, travelled route (privacy-zone trimmed) without app install.
+- FR-17 Revoke instantly; revoked/expired links show "no longer available" and reveal nothing.
+- FR-18 Each view logged (`share_access_logs`), rate-limited.
+
+### Groups
+- FR-19 Create a group (name) → get invite code (8 chars) + deep link.
+- FR-20 Join by code/link; leave at any time; creator is leader; leader can transfer.
+- FR-21 Group screen: live map of members, each member's status (`active` / `paused` / `offline` / `finished`), last-updated age, distance from leader.
+- FR-22 Member with no update for 60 s → `offline`; for 15 min → `left` (configurable).
+- FR-23 Group closes when all members finished/left, or after 30 min with no active members.
+
+### Discovery
+- FR-24 Discovery is off by default; toggled per user and per ride.
+- FR-25 Server matches opted-in active riders (see doc 05) and pushes a suggestion: "2 riders heading your way, ~200 m away". No precise positions before acceptance.
+- FR-26 Suggestion becomes a group only when ≥ 2 riders accept (or a rider accepts joining an existing group whose members opted in to accept newcomers).
+
+### Safety
+- FR-27 SOS button (hold 2 s) → server sends SMS + push to emergency contacts with a time-limited share link; cancellable within 10 s countdown.
+- FR-28 Warnings: battery < 15 %, GPS lost > 30 s, network lost > 2 min (live sharing paused).
+
+## Non-functional requirements
+
+| ID | Requirement | Target |
+|---|---|---|
+| NFR-1 | Data loss | 0 accepted points lost across offline periods, app kill, reboot |
+| NFR-2 | Battery | ≤ 8 %/hour on a mid-range Android with screen off while recording |
+| NFR-3 | Mobile data | ≤ 3 MB/hour while live sharing |
+| NFR-4 | Live latency | Viewer sees position ≤ 10 s old when rider online |
+| NFR-5 | Distance accuracy | Within 3 % of a reference device on a 10 km route |
+| NFR-6 | Privacy | Precise location visible only to self, group members, valid share-link viewers, SOS contacts |
+| NFR-7 | Security | RLS on every table; no service key on clients; tokens ≥ 128-bit, stored hashed |
+| NFR-8 | Scale (V1) | 500 concurrent riders on Supabase Pro without degradation |
+| NFR-9 | Platforms | Android 8.0+ (API 26), iOS 15+ |
+| NFR-10 | Accessibility | Ride-screen controls ≥ 64 dp, high contrast, usable with gloves |

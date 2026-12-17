@@ -1,0 +1,22 @@
+# Local Claude / editor state
+.claude/
+.idea/
+*.iml
+
+# Secrets — never commit
+.env
+.env.*
+*.keystore
+*.jks
+key.properties
+supabase/.env
+
+# Supabase CLI local state
+supabase/.temp/
+supabase/.branches/
+
+# Release staging
+dist/
+
+.DS_Store
+Thumbs.db

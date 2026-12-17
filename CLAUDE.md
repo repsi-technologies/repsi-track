@@ -1,0 +1,63 @@
+# REPSI TRACK — project instructions for Claude
+
+Cycling ride tracker with offline-first GPS, live share links and route-based group discovery.
+Flutter app (Android + iOS) + Supabase backend (Postgres/PostGIS, Auth, Realtime, Edge Functions).
+
+Design docs live in `docs/` — read the relevant one before changing a module:
+`01-requirements` · `02-architecture` · `03-database` · `04-tracking-and-sync` · `05-group-discovery` · `06-api` · `07-decisions` · `08-testing-and-roadmap`.
+If code and docs disagree, flag it; update the doc in the same change that alters the design.
+
+## Layout
+
+```
+app/                Flutter app (feature-first, clean architecture)
+  lib/core/         config, DI providers, logging, errors, theme, shared widgets
+  lib/features/<f>/ presentation/ application/ domain/ data/
+supabase/
+  migrations/       SQL migrations (only way to change the schema)
+  functions/        Edge Functions (Deno/TypeScript)
+  seed.sql          dev-only seed data
+web/share/          public live-tracking page (static, no app install)
+tools/gpx-replay/   multi-rider simulator for discovery testing
+docs/
+```
+
+## Commands
+
+```
+cd app && flutter run --dart-define-from-file=env/dev.json          # env/dev.json from env/example.json (gitignored)
+cd app && dart format lib test && flutter analyze && flutter test
+cd app && dart run build_runner build --delete-conflicting-outputs   # drift / riverpod / freezed codegen
+supabase start | supabase db reset | supabase test db                 # local backend, pgTAP tests
+# supabase/tests/rls_smoke.sql — RLS smoke test (DO block, cleans up after itself); run after any policy change
+supabase functions serve <name>
+```
+
+Run format + analyze + the relevant tests before calling any task done.
+
+## Conventions
+
+- State: Riverpod 3 (manual `Provider`/`Notifier` today; `@riverpod` codegen allowed). Models: plain classes or `freezed`. Local DB: Drift.
+- UI: dark-only REPSI theme (`core/theme`) — flame orange accent, never green; reuse `core/widgets`. Sample data only via `previewDataProvider` (dev flavor).
+- Dependency direction: presentation → application → domain ← data. Domain has no Flutter/Supabase imports.
+- Widgets hold no business logic; they read providers and call application-layer controllers.
+- All location input goes through the `LocationProvider` interface (`features/tracking/domain`). Phone GPS, GPX replay and future REPSI hardware are implementations.
+- Timestamps: UTC everywhere, `timestamptz` in Postgres. IDs: UUIDv7 generated on the client for rides and points.
+- New package → check it supports current Flutter stable, Android + iOS, and is maintained; note it in `docs/07-decisions.md`.
+
+## Non-negotiable rules
+
+- GPS recording never depends on network. Every accepted point is written to Drift first; upload is a separate, retryable step.
+- Uploads are idempotent: `on conflict (id) do nothing`. Never delete a local point until the server has acknowledged it.
+- The `anon` role never reads location tables. Public share links go through the `share-view` Edge Function, which checks token hash, expiry and revocation.
+- Never ship the service-role key in the app or web page. RLS is enabled on every table in `public`.
+- Discovery is opt-in; non-members only ever see coarse info (approx. distance, first name). Auto-join is off in V1.
+- Privacy zones: the first/last ~300 m of a ride are hidden from share links and other riders.
+- A member who goes silent is marked `offline`, not removed; removal only after the inactivity timeout.
+- No SIM detection or SIM switching. Network module = online/offline, wifi/cellular, last sync, pending count.
+- Mock/replay location providers are allowed in dev and tests only (dev flavor), never as production behaviour.
+- Don't claim a feature works until it has been run; background tracking must be verified on a real device.
+
+## When a platform blocks something
+
+Say so plainly, cite the restriction (Android FGS rules, iOS background modes, Play/App Store policy) and propose the supported alternative.

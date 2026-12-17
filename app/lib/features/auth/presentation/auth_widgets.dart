@@ -1,0 +1,186 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../application/auth_providers.dart';
+import '../data/auth_repository.dart';
+
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/motion.dart';
+import '../../../core/widgets/repsi_logo.dart';
+
+final emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]{2,}$');
+
+String? validateEmail(String? v) {
+  final s = v?.trim() ?? '';
+  if (s.isEmpty) return 'Enter your email';
+  if (!emailPattern.hasMatch(s)) return 'That email doesn\'t look right';
+  return null;
+}
+
+/// Shared layout for login / sign-up / verify: brand header + form card.
+class AuthScaffold extends StatelessWidget {
+  const AuthScaffold({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.children,
+    this.footer,
+    this.showBack = false,
+  });
+
+  final String title;
+  final String subtitle;
+  final List<Widget> children;
+  final Widget? footer;
+  final bool showBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Scaffold(
+      backgroundColor: AppColors.ink,
+      appBar: showBack ? AppBar(backgroundColor: AppColors.ink) : null,
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, c) => SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: c.maxHeight),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                        height: showBack ? AppSpacing.lg : AppSpacing.xxxl,
+                      ),
+                      ...staggered([
+                        const Align(
+                          alignment: Alignment.centerLeft,
+                          child: RepsiLogo(height: 30),
+                        ),
+                        const SizedBox(height: AppSpacing.xxxl),
+                        Text(title, style: t.headlineMedium),
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(subtitle, style: t.bodyMedium),
+                        const SizedBox(height: AppSpacing.xxl),
+                        ...children,
+                      ]),
+                      if (footer != null) ...[
+                        const SizedBox(height: AppSpacing.xxl),
+                        footer!,
+                      ],
+                      const SizedBox(height: AppSpacing.xxl),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class AuthErrorText extends StatelessWidget {
+  const AuthErrorText(this.message, {super.key});
+  final String? message;
+
+  @override
+  Widget build(BuildContext context) => AnimatedSize(
+    duration: const Duration(milliseconds: 200),
+    child: message == null
+        ? const SizedBox(width: double.infinity)
+        : Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.md),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.error_outline_rounded,
+                  size: 18,
+                  color: AppColors.danger,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    message!,
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: AppColors.danger),
+                  ),
+                ),
+              ],
+            ),
+          ),
+  );
+}
+
+/// "or" divider + Google button.
+class SocialSignIn extends ConsumerStatefulWidget {
+  const SocialSignIn({super.key});
+
+  @override
+  ConsumerState<SocialSignIn> createState() => _SocialSignInState();
+}
+
+class _SocialSignInState extends ConsumerState<SocialSignIn> {
+  bool _busy = false;
+
+  void _say(String msg) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+
+  Future<void> _google() async {
+    final repo = ref.read(authRepositoryProvider);
+    if (repo == null) return;
+    if (!AuthRepository.googleSupportedOnThisPlatform) {
+      _say('On desktop, sign in with your email code.');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      if (!await repo.isGoogleEnabled()) {
+        _say('Google sign-in is coming soon. Use your email code for now.');
+        return;
+      }
+      await repo.signInWithGoogle();
+    } catch (e) {
+      _say(describeAuthError(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Row(
+        children: [
+          const Expanded(child: Divider()),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            child: Text('or', style: Theme.of(context).textTheme.labelMedium),
+          ),
+          const Expanded(child: Divider()),
+        ],
+      ),
+      const SizedBox(height: AppSpacing.lg),
+      OutlinedButton.icon(
+        onPressed: _busy ? null : _google,
+        icon: _busy
+            ? const SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Text(
+                'G',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+              ),
+        label: const Text('Continue with Google'),
+      ),
+    ],
+  );
+}

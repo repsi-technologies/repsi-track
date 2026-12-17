@@ -1,0 +1,44 @@
+/// Build-time configuration, supplied with
+/// `flutter run --dart-define-from-file=env/dev.json` (or the VS Code
+/// launch config, which passes it for you).
+///
+/// Only the public publishable Supabase key belongs here. The
+/// service-role key must never be shipped in the app.
+enum Flavor { dev, prod }
+
+abstract final class Env {
+  static const String _flavor = String.fromEnvironment(
+    'FLAVOR',
+    defaultValue: 'dev',
+  );
+
+  // Dev fallbacks for the "Track" project so a plain `flutter run` works.
+  // Both values are public client credentials by design (they ship inside
+  // every app build); data is protected by RLS, not by hiding them.
+  // Prod builds never use these — they must pass values explicitly.
+  static const _devUrl = 'https://youvcfemqxqogycixded.supabase.co';
+  static const _devPublishableKey =
+      'sb_publishable_7125gSmYtfNeuBxzinWvqg_lTRZ5rno';
+
+  static const String _url = String.fromEnvironment('SUPABASE_URL');
+  static const String _key = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+
+  static Flavor get flavor => _flavor == 'prod' ? Flavor.prod : Flavor.dev;
+  static bool get isDev => flavor == Flavor.dev;
+
+  static String get supabaseUrl => _url.isNotEmpty
+      ? _url
+      : isDev
+      ? _devUrl
+      : '';
+
+  static String get supabasePublishableKey => _key.isNotEmpty
+      ? _key
+      : isDev
+      ? _devPublishableKey
+      : '';
+
+  /// False when a prod build was started without its env file.
+  static bool get isBackendConfigured =>
+      supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;
+}
