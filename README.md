@@ -3,6 +3,12 @@
 Cycling ride tracker with offline-first GPS, live share links and route-based group discovery.
 Design docs: [`docs/`](docs). Contributor/agent rules: [`CLAUDE.md`](CLAUDE.md).
 
+## Releases and web
+
+- Web app: https://repsi-track.vercel.app (Vercel, auto-deploys from `main`; `track.repsi.app` once DNS is set).
+- Downloads: GitHub Releases. Push a tag (`git tag v0.1.1 && git push origin v0.1.1`) to build Android, iOS (unsigned), Windows, macOS, Linux and web and publish a release. Release notes come from `docs/releases/<tag>.md`.
+- Details and signing status: `docs/07-decisions.md` ADR-012.
+
 ## Prerequisites
 
 - Flutter stable 3.47+ (`flutter doctor`)

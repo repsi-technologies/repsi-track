@@ -45,9 +45,16 @@ MSG91 (India, DLT-friendly) vs Twilio (global, simpler setup, pricier in India).
 ## ADR-011 Firebase scope — Accepted
 FCM (required for push) + Crashlytics. Firebase Analytics deferred (not needed for an MVP; adds consent work).
 
+## ADR-012 Distribution and auth email — Accepted (2026-12-17)
+- **Releases:** pushing a `v*` tag runs `.github/workflows/release.yml`, which builds Android APK, Windows (installer + portable zip), Linux tar.gz, macOS zip, iOS `.ipa` and web zip on GitHub runners and publishes a GitHub pre-release. Builds use `FLAVOR=prod` with the public URL and publishable key only (`tools/release/write_env.sh`).
+- **Signing (preview only):** the Android APK is signed with the debug key; macOS and iOS are unsigned; Windows is unsigned (SmartScreen warning). Before a store release: Play upload keystore via GitHub secrets, Apple Developer account + TestFlight, Windows code-signing certificate.
+- **Web:** Vercel project `repsi-track` (Git-connected, root `app/`, Flutter cloned in the install step), production at `repsi-track.vercel.app`; `track.repsi.app` attached and waiting on a DNS CNAME in Cloudflare.
+- **Auth email:** code-only (6 digits, no links), branded "REPSI TRACK" templates in `supabase/templates/`. Supabase blocks custom templates and sender name on the free tier unless custom SMTP is configured, so the templates go live only after SMTP is set up. Until then Supabase's default (link) email is sent.
+- **Desktop/web scope:** ride recording is phone-only; desktop and web builds cover account, groups and settings.
+
 ## Packages in use (verified on Flutter 3.47.7 stable, Android + iOS)
 
-`flutter_riverpod` 3 (manual providers; codegen optional later), `go_router` 18, `drift` + `drift_flutter` (replaced EOL `sqlite3_flutter_libs`), `supabase_flutter` 2 (publishable key), `geolocator`, `permission_handler` (needs Android compileSdk 37), `connectivity_plus`, `internet_connection_checker_plus`, `battery_plus`, `device_info_plus`, `share_plus`, `uuid` (v7), `logging`, `flutter_map` + `latlong2` (ADR-009), `url_launcher` (tel: links for SOS / emergency contacts).
+`flutter_riverpod` 3 (manual providers; codegen optional later), `go_router` 18, `drift` + `drift_flutter` (replaced EOL `sqlite3_flutter_libs`), `supabase_flutter` 2 (publishable key), `geolocator`, `permission_handler` (needs Android compileSdk 37), `connectivity_plus`, `internet_connection_checker_plus`, `battery_plus`, `device_info_plus`, `share_plus`, `uuid` (v7), `logging`, `flutter_map` + `latlong2` (ADR-009), `url_launcher` (tel: links for SOS / emergency contacts), `http` (reads public auth settings to show Google sign-in only when enabled).
 Dev: `build_runner`, `drift_dev`, `freezed`, `json_serializable`, `riverpod_generator`.
 Still to add when their stage starts: `firebase_core` + `firebase_messaging` + `firebase_crashlytics` (Stage 7), `sensors_plus` (barometer, verify support).
 Fonts: IBM Plex Sans (OFL), bundled in `app/assets/fonts` to match the REPSI brand.
