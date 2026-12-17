@@ -11,6 +11,9 @@ import '../application/auth_providers.dart';
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
+  /// Longest the splash waits for the profile before opening Home.
+  static const profileTimeout = Duration(seconds: 8);
+
   @override
   ConsumerState<SplashScreen> createState() => _SplashScreenState();
 }
@@ -36,13 +39,18 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       return;
     }
     try {
-      final profile = await ref.read(myProfileProvider.future);
+      // Bounded: a flaky network makes the profile fetch retry indefinitely,
+      // and nobody should be stuck on the splash.
+      final profile = await ref
+          .read(myProfileProvider.future)
+          .timeout(SplashScreen.profileTimeout);
       if (!mounted) return;
       context.go(
         profile?.isOnboarded == true ? Routes.home : Routes.onboarding,
       );
     } catch (_) {
-      // Offline at launch: let the rider in; recording never needs network.
+      // Offline or slow at launch: let the rider in; recording never needs
+      // network, and the profile keeps loading in the background.
       if (mounted) context.go(Routes.home);
     }
   }
