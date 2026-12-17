@@ -40,7 +40,9 @@ class AuthRepository {
   Future<void> signInWithGoogle() async {
     await _client.auth.signInWithOAuth(
       OAuthProvider.google,
-      redirectTo: kIsWeb ? Uri.base.origin : oauthRedirect,
+      // Trailing slash so the origin matches the `https://host/**` entries
+      // in the Supabase redirect allow list (else it falls back to site_url).
+      redirectTo: kIsWeb ? '${Uri.base.origin}/' : oauthRedirect,
       authScreenLaunchMode: kIsWeb
           ? LaunchMode.platformDefault
           : LaunchMode.externalApplication,
