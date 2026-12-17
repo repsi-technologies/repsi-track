@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:repsi_track/features/auth/data/auth_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -54,4 +56,25 @@ void main() {
       expect(describeAuthError(Exception('socket')), contains('connection'));
     });
   });
+
+  test(
+    'offline token refresh errors are dropped, others still surface',
+    () async {
+      final src = StreamController<String>();
+      final events = <String>[];
+      final errors = <Object>[];
+      final done = Completer<void>();
+      quietRefreshErrors(src.stream)
+          .listen(events.add, onError: errors.add, onDone: done.complete);
+      src
+        ..add('a')
+        ..addError(AuthRetryableFetchException(message: 'Failed to fetch'))
+        ..addError(const AuthException('invalid refresh token'))
+        ..add('b');
+      await src.close();
+      await done.future;
+      expect(events, ['a', 'b']);
+      expect(errors.single, isA<AuthException>());
+    },
+  );
 }

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:logging/logging.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Email one-time-code sign-in (ADR-007). Google is added once an OAuth
@@ -50,7 +51,11 @@ class AuthRepository {
   String? get currentUserId => _client.auth.currentUser?.id;
   String? get currentEmail => _client.auth.currentUser?.email;
 
-  Stream<AuthState> authChanges() => _client.auth.onAuthStateChange;
+  /// Session changes. A failed background token refresh (offline, flaky
+  /// network) arrives as a stream error; the session is kept and refreshed
+  /// again automatically, so it is logged rather than surfaced.
+  Stream<AuthState> authChanges() =>
+      quietRefreshErrors(_client.auth.onAuthStateChange);
 
   /// Sends a 6-digit code. [createUser] is true for sign-up, false for login,
   /// so a typo on the login screen doesn't silently create a new account.
@@ -113,3 +118,12 @@ String describeAuthError(Object e) {
   }
   return 'Could not reach REPSI. Check your connection and try again.';
 }
+
+final _log = Logger('auth');
+
+/// Drops network failures of the background token refresh from [changes]
+/// (logged instead); other auth errors still reach listeners.
+Stream<T> quietRefreshErrors<T>(Stream<T> changes) => changes.handleError(
+  (Object e) => _log.info('Session refresh failed, will retry: $e'),
+  test: (e) => e is AuthRetryableFetchException,
+);
