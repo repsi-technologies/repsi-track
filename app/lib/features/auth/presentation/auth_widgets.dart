@@ -6,6 +6,7 @@ import '../data/auth_repository.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/motion.dart';
+import '../../../core/widgets/photos.dart';
 import '../../../core/widgets/repsi_logo.dart';
 
 final emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]{2,}$');
@@ -34,52 +35,84 @@ class AuthScaffold extends StatelessWidget {
   final Widget? footer;
   final bool showBack;
 
+  /// Header photo shown behind the form (phones) or beside it (wide screens).
+  static const photo = RidePhotos.sunset;
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    return Scaffold(
-      backgroundColor: AppColors.ink,
-      appBar: showBack ? AppBar(backgroundColor: AppColors.ink) : null,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, c) => SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
+    final form = LayoutBuilder(
+      builder: (context, c) => SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: c.maxHeight),
+          child: Center(
             child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: c.maxHeight),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 440),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SizedBox(
-                        height: showBack ? AppSpacing.lg : AppSpacing.xxxl,
-                      ),
-                      ...staggered([
-                        const Align(
-                          alignment: Alignment.centerLeft,
-                          child: RepsiLogo(height: 30),
-                        ),
-                        const SizedBox(height: AppSpacing.xxxl),
-                        Text(title, style: t.headlineMedium),
-                        const SizedBox(height: AppSpacing.sm),
-                        Text(subtitle, style: t.bodyMedium),
-                        const SizedBox(height: AppSpacing.xxl),
-                        ...children,
-                      ]),
-                      if (footer != null) ...[
-                        const SizedBox(height: AppSpacing.xxl),
-                        footer!,
-                      ],
-                      const SizedBox(height: AppSpacing.xxl),
-                    ],
-                  ),
-                ),
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(height: showBack ? AppSpacing.lg : AppSpacing.xxxl),
+                  ...staggered([
+                    const Align(
+                      alignment: Alignment.centerLeft,
+                      child: RepsiLogo(height: 30),
+                    ),
+                    const SizedBox(height: AppSpacing.xxxl),
+                    Text(title, style: t.headlineMedium),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(subtitle, style: t.bodyMedium),
+                    const SizedBox(height: AppSpacing.xxl),
+                    ...children,
+                  ]),
+                  if (footer != null) ...[
+                    const SizedBox(height: AppSpacing.xxl),
+                    footer!,
+                  ],
+                  const SizedBox(height: AppSpacing.xxl),
+                ],
               ),
             ),
           ),
         ),
+      ),
+    );
+    return Scaffold(
+      backgroundColor: AppColors.ink,
+      extendBodyBehindAppBar: true,
+      appBar: showBack
+          ? AppBar(backgroundColor: Colors.transparent, elevation: 0)
+          : null,
+      body: LayoutBuilder(
+        builder: (context, c) {
+          if (c.maxWidth >= 900) {
+            // Desktop / tablet landscape: photo panel beside the form.
+            return Row(
+              children: [
+                const Expanded(
+                  child: PhotoBackdrop(
+                    asset: photo,
+                    fadeEnd: Alignment.centerRight,
+                  ),
+                ),
+                SizedBox(width: 520, child: SafeArea(child: form)),
+              ],
+            );
+          }
+          return Stack(
+            children: [
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: (c.maxHeight * 0.42).clamp(180.0, 360.0),
+                child: const PhotoBackdrop(asset: photo),
+              ),
+              SafeArea(child: form),
+            ],
+          );
+        },
       ),
     );
   }

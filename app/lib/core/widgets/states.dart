@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'photos.dart';
 import 'buttons.dart';
 
 /// Centered spinner with optional caption.
@@ -35,8 +36,11 @@ class EmptyState extends StatelessWidget {
     required this.message,
     this.actionLabel,
     this.onAction,
+    this.photo,
   });
 
+  /// Optional cycling photo (see RidePhotos) shown instead of the plain icon.
+  final String? photo;
   final IconData icon;
   final String title;
   final String message;
@@ -50,15 +54,18 @@ class EmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 72,
-            height: 72,
-            decoration: const BoxDecoration(
-              color: AppColors.flameSoft,
-              shape: BoxShape.circle,
+          if (photo != null)
+            PhotoBadge(asset: photo!, icon: icon, width: 280, height: 150)
+          else
+            Container(
+              width: 72,
+              height: 72,
+              decoration: const BoxDecoration(
+                color: AppColors.flameSoft,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 32, color: AppColors.flameBright),
             ),
-            child: Icon(icon, size: 32, color: AppColors.flameBright),
-          ),
           const SizedBox(height: AppSpacing.xl),
           Text(
             title,

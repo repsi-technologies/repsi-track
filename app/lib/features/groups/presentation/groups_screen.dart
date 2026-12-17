@@ -8,6 +8,7 @@ import '../../../core/routing/router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/buttons.dart';
 import '../../../core/widgets/cards.dart';
+import '../../../core/widgets/photos.dart';
 import '../../../core/widgets/states.dart';
 import '../../../core/widgets/status.dart';
 import '../application/groups_providers.dart';
@@ -108,6 +109,7 @@ class GroupsScreen extends ConsumerWidget {
                   ? const Padding(
                       padding: EdgeInsets.only(top: AppSpacing.xl),
                       child: EmptyState(
+                        photo: RidePhotos.group,
                         icon: Icons.groups_2_outlined,
                         title: 'No groups yet',
                         message: 'Create a group and share the code with friends, or join one with a code.',

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/routing/router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/buttons.dart';
+import '../../../core/widgets/photos.dart';
 import '../../../core/widgets/repsi_logo.dart';
 import '../../profile/application/profile_providers.dart';
 import '../../profile/domain/profile.dart';
@@ -26,16 +27,19 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   static const _intro = [
     (
       Icons.route_rounded,
+      RidePhotos.golden,
       'Every ride, recorded',
       'Distance, speed, climbing and your route — even when the network drops. Points are saved on your phone first and sync later.',
     ),
     (
       Icons.groups_2_rounded,
+      RidePhotos.group,
       'Ride together',
       'Riders heading the same way can form a group. You choose whether you\'re discoverable, and nobody sees your exact location until you join.',
     ),
     (
       Icons.share_location_rounded,
+      RidePhotos.cliff,
       'Share your ride live',
       'Send a link to family. They follow you in a browser, no app needed. Links expire and you can stop sharing any time.',
     ),
@@ -115,7 +119,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 onPageChanged: (i) => setState(() => _index = i),
                 children: [
                   for (final p in _intro)
-                    _IntroPage(icon: p.$1, title: p.$2, body: p.$3),
+                    _IntroPage(
+                      icon: p.$1,
+                      photo: p.$2,
+                      title: p.$3,
+                      body: p.$4,
+                    ),
                   _ProfilePage(
                     experience: _experience,
                     bike: _bike,
@@ -150,51 +159,45 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 class _IntroPage extends StatelessWidget {
   const _IntroPage({
     required this.icon,
+    required this.photo,
     required this.title,
     required this.body,
   });
   final IconData icon;
+  final String photo;
   final String title;
   final String body;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 112,
-            height: 112,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: const LinearGradient(
-                colors: AppColors.energyGradient,
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.flame.withValues(alpha: 0.35),
-                  blurRadius: 40,
-                  spreadRadius: 2,
+    return LayoutBuilder(
+      builder: (context, c) {
+        // Photo shrinks on short screens so text never overflows.
+        final photoH = (c.maxHeight * 0.48).clamp(0.0, 320.0);
+        return SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: c.maxHeight),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (photoH >= 110) ...[
+                  PhotoBadge(asset: photo, icon: icon, height: photoH - 22),
+                  const SizedBox(height: AppSpacing.xxl),
+                ],
+                Text(title, style: t.displaySmall),
+                const SizedBox(height: AppSpacing.lg),
+                Text(
+                  body,
+                  style: t.bodyLarge?.copyWith(color: AppColors.textSecondary),
                 ),
               ],
             ),
-            child: Icon(icon, size: 52, color: Colors.white),
           ),
-          const SizedBox(height: 40),
-          Text(title, style: t.displaySmall),
-          const SizedBox(height: AppSpacing.lg),
-          Text(
-            body,
-            style: t.bodyLarge?.copyWith(color: AppColors.textSecondary),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

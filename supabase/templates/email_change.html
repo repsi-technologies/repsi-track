@@ -3,40 +3,47 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark light">
-<title>Confirm your new email</title>
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light only">
+<title>Confirm your new email · REPSI TRACK</title>
+<style>:root{color-scheme:light only;supported-color-schemes:light only} .code{-webkit-user-select:all;user-select:all}</style>
 </head>
-<body style="margin:0;padding:0;background:#0B0C0E;font-family:'IBM Plex Sans',Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#F4F4F5;">
-<!-- Preheader (inbox preview). Shows the code so riders can sign in from the notification. -->
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;">Your REPSI TRACK code is {{ .Token }}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0B0C0E;">
+<body style="margin:0;padding:0;background:#F4F5F7;font-family:'IBM Plex Sans','Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#17181C;">
+<!-- Inbox preview shows the code, so riders can copy it from the notification. -->
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">{{ .Token }} is your REPSI TRACK code. It expires in 60 minutes.&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F4F5F7;">
   <tr>
-    <td align="center" style="padding:40px 16px;">
+    <td align="center" style="padding:36px 16px;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;">
         <tr>
-          <td style="padding:0 4px 24px 4px;">
-            <span style="font-size:22px;font-weight:800;letter-spacing:2px;color:#FFFFFF;">REPSI</span>
-            <span style="font-size:12px;font-weight:700;letter-spacing:5px;color:#FF6B1A;padding-left:6px;">TRACK</span>
+          <td align="center" style="padding:0 0 22px 0;">
+            <img src="https://track.repsi.app/email/repsi-track-icon.png" width="64" height="64" alt="REPSI TRACK" style="display:block;border:0;outline:none;border-radius:16px;margin:0 auto 12px auto;">
+            <span style="font-size:20px;font-weight:800;letter-spacing:2px;color:#17181C;">REPSI</span><span style="font-size:12px;font-weight:700;letter-spacing:5px;color:#E2541B;padding-left:6px;">TRACK</span>
           </td>
         </tr>
         <tr>
-          <td style="background:#1A1B1F;border:1px solid #2A2E35;border-radius:18px;padding:32px 28px;">
-            <div style="height:4px;width:48px;border-radius:2px;background:#F15A24;background:linear-gradient(90deg,#FF8A3D,#E25822,#B83A0C);margin-bottom:24px;"></div>
-            <h1 style="margin:0 0 12px 0;font-size:22px;line-height:1.3;font-weight:700;color:#FFFFFF;">Confirm your new email</h1>
-            <p style="margin:0 0 24px 0;font-size:15px;line-height:1.6;color:#B4B6BD;">Enter this code in the app to confirm {{ .NewEmail }} as your REPSI TRACK email.</p>
-            <div style="background:#0B0C0E;border:1px solid #F15A24;border-radius:14px;padding:20px 12px;text-align:center;">
-              <div style="font-size:12px;letter-spacing:2px;color:#8B8E96;font-weight:600;margin-bottom:8px;">YOUR CODE</div>
-              <div style="font-family:'IBM Plex Mono',Consolas,Menlo,monospace;font-size:36px;font-weight:700;letter-spacing:10px;color:#FF6B1A;">{{ .Token }}</div>
-            </div>
-            <p style="margin:20px 0 0 0;font-size:13px;line-height:1.6;color:#8B8E96;">This code expires in 60 minutes and can be used once. Enter it in the REPSI TRACK app — we never send sign-in links.</p>
-            <p style="margin:12px 0 0 0;font-size:13px;line-height:1.6;color:#8B8E96;">Didn't ask to change your email? Ignore this message and contact REPSI support.</p>
+          <td style="background:#FFFFFF;border:1px solid #E5E7EB;border-radius:18px;padding:32px 28px;">
+            <div style="height:4px;width:48px;border-radius:2px;background:#F15A24;background:linear-gradient(90deg,#FF8A3D,#F15A24,#C9440F);margin:0 0 22px 0;"></div>
+            <h1 style="margin:0 0 10px 0;font-size:22px;line-height:1.3;font-weight:700;color:#17181C;">Confirm your new email</h1>
+            <p style="margin:0 0 22px 0;font-size:15px;line-height:1.6;color:#4B5058;">Enter this code in REPSI TRACK to confirm {{ .NewEmail }} as your new email.</p>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+              <tr>
+                <td align="center" style="background:#FFF4EE;border:2px dashed #F15A24;border-radius:14px;padding:18px 10px 16px 10px;">
+                  <div style="font-size:11px;letter-spacing:2px;color:#A04A22;font-weight:700;margin:0 0 6px 0;">YOUR CODE</div>
+                  <div class="code" style="font-family:'SF Mono',Menlo,Consolas,'Roboto Mono','Courier New',monospace;font-size:40px;line-height:1.2;font-weight:700;letter-spacing:10px;color:#17181C;-webkit-user-select:all;user-select:all;">{{ .Token }}</div>
+                  <div style="font-size:12px;color:#6B7079;margin:8px 0 0 0;">Double-click or long-press the code to copy it</div>
+                </td>
+              </tr>
+            </table>
+            <p style="margin:20px 0 0 0;font-size:13px;line-height:1.6;color:#6B7079;">The code works once and expires in 60 minutes. REPSI TRACK never sends sign-in links.</p>
+            <p style="margin:10px 0 0 0;font-size:13px;line-height:1.6;color:#6B7079;">Didn't ask for this? Ignore this email — no one can get in without the code.</p>
           </td>
         </tr>
         <tr>
-          <td style="padding:24px 4px 0 4px;font-size:12px;line-height:1.6;color:#6B6E76;">
-            Never share this code. REPSI staff will never ask for it.<br>
-            You're receiving this because someone entered {{ .Email }} in REPSI TRACK.<br>
-            &copy; REPSI Technologies
+          <td align="center" style="padding:22px 8px 0 8px;font-size:12px;line-height:1.7;color:#8A8F98;">
+            Never share this code. The REPSI team will never ask for it.<br>
+            Sent to {{ .NewEmail }} because it was entered in REPSI TRACK.<br>
+            &copy; REPSI Technologies &middot; track.repsi.app
           </td>
         </tr>
       </table>

@@ -1,9 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 import '../../../core/routing/router.dart';
+import '../../tracking/application/location_access_providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/cards.dart';
 import '../../auth/application/auth_providers.dart';
@@ -127,8 +128,23 @@ class SettingsScreen extends ConsumerWidget {
               SettingsTile(
                 icon: Icons.app_settings_alt_outlined,
                 title: 'App permissions',
-                subtitle: 'Location, notifications, battery',
-                onTap: openAppSettings,
+                subtitle: kIsWeb
+                    ? 'Location is set in your browser for this site'
+                    : 'Location, notifications, battery',
+                onTap: () async {
+                  final opened = await ref
+                      .read(locationAccessServiceProvider)
+                      .openSettings();
+                  if (!opened && context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Click the icon left of the address bar → Site settings to change location access.',
+                        ),
+                      ),
+                    );
+                  }
+                },
               ),
               SettingsTile(
                 icon: Icons.wifi_rounded,

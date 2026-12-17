@@ -3,10 +3,11 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/di/providers.dart';
+import '../../tracking/application/location_access_providers.dart';
+import '../../tracking/domain/location_access.dart';
 
 enum CheckState { ok, warn, fail }
 
@@ -26,42 +27,66 @@ class PreflightCheck {
 }
 
 class PreflightResult {
-  const PreflightResult(this.checks, {this.accuracyM});
+  const PreflightResult(
+    this.checks, {
+    this.accuracyM,
+    this.locationAccess = LocationAccess.granted,
+  });
   final List<PreflightCheck> checks;
   final double? accuracyM;
+  final LocationAccess locationAccess;
   bool get canStart =>
       !checks.any((c) => c.blocking && c.state == CheckState.fail);
 }
 
-/// Real device checks before a ride (docs/01 FR-6).
+/// Real device checks before a ride (docs/01 FR-6). Every check is guarded on
+/// its own, so one unsupported sensor (web, desktop) never hides the others.
 final preflightProvider = FutureProvider.autoDispose<PreflightResult>((
   ref,
 ) async {
   final checks = <PreflightCheck>[];
+  final loc = ref.read(locationAccessServiceProvider);
   double? accuracy;
 
-  final perm = await Permission.locationWhenInUse.status;
-  final permOk = perm.isGranted;
+  final access = await loc.check();
+  final permOk = access == LocationAccess.granted;
   checks.add(
     PreflightCheck(
       'Location permission',
-      permOk ? 'Allowed while riding' : 'Needed to record your route',
+      switch (access) {
+        LocationAccess.granted => 'Allowed while riding',
+        LocationAccess.denied => 'Needed to record your route',
+        LocationAccess.blocked =>
+          kIsWeb
+              ? 'Blocked — allow location for this site in your browser'
+              : 'Blocked — allow location in Settings',
+        LocationAccess.unsupported =>
+          'Not available on this device — use the phone app to ride',
+      },
       permOk ? CheckState.ok : CheckState.fail,
       blocking: true,
     ),
   );
 
-  final services = await Geolocator.isLocationServiceEnabled();
-  checks.add(
-    PreflightCheck(
-      'Location services',
-      services ? 'On' : 'Turn on location in quick settings',
-      services ? CheckState.ok : CheckState.fail,
-      blocking: true,
-    ),
-  );
+  final services = access == LocationAccess.unsupported
+      ? null
+      : await loc.servicesEnabled();
+  if (services != null) {
+    checks.add(
+      PreflightCheck(
+        'Location services',
+        services
+            ? 'On'
+            : kIsWeb
+            ? 'Location is off on this computer'
+            : 'Turn on location in quick settings',
+        services ? CheckState.ok : CheckState.fail,
+        blocking: true,
+      ),
+    );
+  }
 
-  if (permOk && services) {
+  if (permOk && services != false) {
     try {
       final p = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
@@ -74,7 +99,7 @@ final preflightProvider = FutureProvider.autoDispose<PreflightResult>((
       checks.add(
         PreflightCheck(
           'GPS signal',
-          '±${p.accuracy.round()} m${good ? '' : ' — move to open sky for a better fix'}',
+          '±${p.accuracy.round()} m${good ? '' : (kIsWeb ? ' — browsers estimate location; the phone app uses GPS' : ' — move to open sky for a better fix')}',
           good ? CheckState.ok : CheckState.warn,
         ),
       );
@@ -87,7 +112,7 @@ final preflightProvider = FutureProvider.autoDispose<PreflightResult>((
         ),
       );
     }
-  } else {
+  } else if (access != LocationAccess.unsupported) {
     checks.add(
       const PreflightCheck(
         'GPS signal',
@@ -97,22 +122,30 @@ final preflightProvider = FutureProvider.autoDispose<PreflightResult>((
     );
   }
 
-  final net = await Connectivity().checkConnectivity();
-  final online = net.any((r) => r != ConnectivityResult.none);
-  final kind = net.contains(ConnectivityResult.wifi)
-      ? 'Wi-Fi'
-      : net.contains(ConnectivityResult.mobile)
-      ? 'Mobile data'
-      : 'No connection';
-  checks.add(
-    PreflightCheck(
-      'Internet',
-      online
-          ? '$kind — live sharing on'
-          : 'Offline — ride records and syncs later',
-      online ? CheckState.ok : CheckState.warn,
-    ),
-  );
+  try {
+    final net = await Connectivity().checkConnectivity();
+    final online = net.any((r) => r != ConnectivityResult.none);
+    final kind = net.contains(ConnectivityResult.wifi)
+        ? 'Wi-Fi'
+        : net.contains(ConnectivityResult.mobile)
+        ? 'Mobile data'
+        : net.contains(ConnectivityResult.ethernet)
+        ? 'Ethernet'
+        : online
+        ? 'Online'
+        : 'No connection';
+    checks.add(
+      PreflightCheck(
+        'Internet',
+        online
+            ? '$kind — live sharing on'
+            : 'Offline — ride records and syncs later',
+        online ? CheckState.ok : CheckState.warn,
+      ),
+    );
+  } catch (_) {
+    // Connectivity isn't reported on every platform; never blocking.
+  }
 
   try {
     final level = await Battery().batteryLevel;
@@ -124,24 +157,28 @@ final preflightProvider = FutureProvider.autoDispose<PreflightResult>((
       ),
     );
   } catch (_) {
-    // Some emulators don't report battery.
+    // Desktops and some emulators don't report battery.
   }
 
-  final active = kIsWeb
-      ? const <LocalRide>[]
-      : await ref.read(appDatabaseProvider).unfinishedRides();
-  checks.add(
-    PreflightCheck(
-      'Active ride',
-      active.isEmpty
-          ? 'None — ready to start'
-          : 'Finish or discard your current ride first',
-      active.isEmpty ? CheckState.ok : CheckState.fail,
-      blocking: true,
-    ),
-  );
+  try {
+    final active = kIsWeb
+        ? const <LocalRide>[]
+        : await ref.read(appDatabaseProvider).unfinishedRides();
+    checks.add(
+      PreflightCheck(
+        'Active ride',
+        active.isEmpty
+            ? 'None — ready to start'
+            : 'Finish or discard your current ride first',
+        active.isEmpty ? CheckState.ok : CheckState.fail,
+        blocking: true,
+      ),
+    );
+  } catch (_) {
+    // Local database unavailable — nothing to resume.
+  }
 
-  return PreflightResult(checks, accuracyM: accuracy);
+  return PreflightResult(checks, accuracyM: accuracy, locationAccess: access);
 });
 
 /// Toggles chosen on the start screen for the next ride.

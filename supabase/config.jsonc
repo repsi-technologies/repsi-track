@@ -288,27 +288,27 @@
       // Code-only emails (no sign-in links). See supabase/templates/.
       "template": {
         "magic_link": {
-          "subject": "Your REPSI TRACK sign-in code",
+          "subject": "{{ .Token }} is your REPSI TRACK sign-in code",
           "content_path": "./supabase/templates/magic_link.html"
         },
         "confirmation": {
-          "subject": "Welcome to REPSI TRACK — confirm your email",
+          "subject": "{{ .Token }} is your REPSI TRACK code — welcome!",
           "content_path": "./supabase/templates/confirmation.html"
         },
         "recovery": {
-          "subject": "Your REPSI TRACK recovery code",
+          "subject": "{{ .Token }} is your REPSI TRACK recovery code",
           "content_path": "./supabase/templates/recovery.html"
         },
         "email_change": {
-          "subject": "Confirm your new REPSI TRACK email",
+          "subject": "{{ .Token }} — confirm your new REPSI TRACK email",
           "content_path": "./supabase/templates/email_change.html"
         },
         "reauthentication": {
-          "subject": "Your REPSI TRACK verification code",
+          "subject": "{{ .Token }} is your REPSI TRACK verification code",
           "content_path": "./supabase/templates/reauthentication.html"
         },
         "invite": {
-          "subject": "You're invited to REPSI TRACK",
+          "subject": "You're invited to REPSI TRACK — your code is {{ .Token }}",
           "content_path": "./supabase/templates/invite.html"
         }
       },

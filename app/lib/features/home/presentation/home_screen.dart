@@ -9,6 +9,7 @@ import '../../../core/utils/format.dart';
 import '../../../core/widgets/cards.dart';
 import '../../../core/widgets/metrics.dart';
 import '../../../core/widgets/motion.dart';
+import '../../../core/widgets/photos.dart';
 import '../../../core/widgets/repsi_logo.dart';
 import '../../../core/widgets/status.dart';
 import '../../groups/application/groups_providers.dart';
@@ -16,6 +17,7 @@ import '../../notifications/application/notifications_providers.dart';
 import '../../profile/application/profile_providers.dart';
 import '../../rides/application/rides_providers.dart';
 import '../../rides/presentation/ride_card.dart';
+import '../../updates/presentation/update_banner.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -83,6 +85,7 @@ class HomeScreen extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: AppSpacing.lg),
+              const UpdateBanner(),
               Text(
                 '${_greeting()}${name == null ? '' : ', $name'}',
                 style: t.headlineMedium,
@@ -269,7 +272,9 @@ class _StartRideHero extends StatelessWidget {
       button: true,
       label: 'Start ride',
       excludeSemantics: true,
-      child: GradientCard(
+      child: PhotoCard(
+        asset: RidePhotos.pov,
+        alignment: const Alignment(0, 0.3),
         onTap: onStart,
         padding: const EdgeInsets.all(AppSpacing.xxl),
         child: Row(

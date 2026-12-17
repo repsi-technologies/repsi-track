@@ -29,6 +29,11 @@ abstract final class Env {
     defaultValue: 'dev',
   );
 
+  /// Where this build came from: "github" (release downloads, may self-check
+  /// for updates), "web", or empty for local runs. Store builds must not
+  /// self-update (Play policy), so they leave this unset.
+  static const String distribution = String.fromEnvironment('DISTRIBUTION');
+
   static Flavor get flavor => _flavor == 'prod' ? Flavor.prod : Flavor.dev;
   static bool get isDev => flavor == Flavor.dev;
 

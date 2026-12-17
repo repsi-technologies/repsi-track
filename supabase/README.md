@@ -15,7 +15,7 @@ Secrets are typed into the Supabase dashboard by the project owner — never com
 2. Dashboard → Authentication → Emails → SMTP Settings → enable custom SMTP:
    sender `no-reply@repsi.app`, name `REPSI TRACK`, host `smtp.resend.com`, port `465`, user `resend`, password = the API key.
 3. Dashboard → Authentication → Rate Limits → raise "emails sent per hour" (built-in mailer is ~2/hour).
-4. Apply the code-only templates: `npx supabase config push` (shows a diff and asks before changing anything).
+4. Templates are generated: edit `tools/email/build_templates.py`, run `python tools/email/build_templates.py`, then `npx supabase config push` (shows a diff and asks before changing anything). The logo loads from `https://track.repsi.app/email/repsi-track-icon.png`, so deploy the web app first.
 
 **Google sign-in**
 1. Google Cloud Console → APIs & Services → OAuth consent screen: app name `REPSI TRACK`, support email, logo, authorized domain `repsi.app`; publish the app when ready (Testing mode only allows listed test users).

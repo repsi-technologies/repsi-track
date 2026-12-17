@@ -8,6 +8,7 @@ import '../../../core/utils/format.dart';
 import '../../../core/widgets/cards.dart';
 import '../../../core/widgets/metrics.dart';
 import '../../../core/widgets/motion.dart';
+import '../../../core/widgets/photos.dart';
 import '../../../core/widgets/states.dart';
 import '../application/rides_providers.dart';
 import '../domain/ride_models.dart';
@@ -54,6 +55,7 @@ class RideHistoryScreen extends ConsumerWidget {
         data: (all) {
           if (all.isEmpty) {
             return EmptyState(
+              photo: RidePhotos.fog,
               icon: Icons.route_outlined,
               title: 'No rides yet',
               message: 'Your rides appear here with route, speed and climbing — even ones recorded offline.',

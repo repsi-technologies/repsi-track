@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:permission_handler/permission_handler.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/routing/router.dart';
@@ -10,6 +10,8 @@ import '../../../core/widgets/buttons.dart';
 import '../../../core/widgets/cards.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/status.dart';
+import '../../tracking/application/location_access_providers.dart';
+import '../../tracking/domain/location_access.dart';
 import '../application/preflight.dart';
 
 class StartRideScreen extends ConsumerWidget {
@@ -81,7 +83,10 @@ class StartRideScreen extends ConsumerWidget {
                         ),
                       ),
                       error: (e, _) => RepsiCard(
-                        child: Text('Checks failed: $e', style: t.bodySmall),
+                        child: Text(
+                          "Couldn't run the checks on this device. Tap refresh to try again.",
+                          style: t.bodySmall,
+                        ),
                       ),
                       data: (r) => RepsiCard(
                         padding: const EdgeInsets.symmetric(
@@ -100,20 +105,29 @@ class StartRideScreen extends ConsumerWidget {
                         ),
                       ),
                     ),
-                    if (pre.value?.checks.any(
-                          (c) =>
-                              c.title == 'Location permission' &&
-                              c.state == CheckState.fail,
-                        ) ??
-                        false) ...[
+                    if (pre.value?.locationAccess
+                        case LocationAccess.denied ||
+                            LocationAccess.blocked) ...[
                       const SizedBox(height: AppSpacing.md),
                       SecondaryButton(
                         label: 'Allow location',
                         icon: Icons.my_location_rounded,
                         onPressed: () async {
-                          final s = await Permission.locationWhenInUse
-                              .request();
-                          if (s.isPermanentlyDenied) await openAppSettings();
+                          final loc = ref.read(locationAccessServiceProvider);
+                          final access = await loc.request();
+                          if (access == LocationAccess.blocked &&
+                              !(await loc.openSettings()) &&
+                              context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  kIsWeb
+                                      ? 'Location is blocked for this site. Click the icon left of the address bar → Site settings → Location → Allow, then refresh.'
+                                      : 'Allow location for REPSI TRACK in your system settings.',
+                                ),
+                              ),
+                            );
+                          }
                           ref.invalidate(preflightProvider);
                         },
                       ),

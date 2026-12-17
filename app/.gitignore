@@ -50,3 +50,6 @@ app.*.map.json
 # Environment files (keep example.json)
 /env/*.json
 !/env/example.json
+
+# Generated at build time (tools/release/write_env.sh)
+/web/app-version.txt
