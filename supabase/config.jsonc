@@ -233,8 +233,8 @@
     // },
 
     "rate_limit": {
-      // Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled.
-      "email_sent": 2,
+      // Emails per hour. Managed in the dashboard (Auth → Rate Limits) with custom SMTP.
+      // "email_sent": 100,
       // Number of SMS messages that can be sent per hour. Requires auth.sms to be enabled.
       "sms_sent": 30,
       // Number of anonymous sign-ins that can be made per hour per IP address. Requires enable_anonymous_sign_ins = true.
@@ -281,15 +281,9 @@
       // Enable once a provider is set up (e.g. Resend: host smtp.resend.com,
       // port 465, user "resend"). The password is read from the environment —
       // never commit it. Sender address must be on a verified domain.
-      "smtp": {
-        "enabled": false,
-        "host": "env(SUPABASE_AUTH_SMTP_HOST)",
-        "port": 465,
-        "user": "env(SUPABASE_AUTH_SMTP_USER)",
-        "pass": "env(SUPABASE_AUTH_SMTP_PASS)",
-        "admin_email": "no-reply@repsi.app",
-        "sender_name": "REPSI TRACK"
-      },
+      // Custom SMTP (Resend, sender "REPSI TRACK" <no-reply@repsi.app>) is managed
+      // in the Supabase dashboard so `config push` never overwrites the secret.
+      // Setup: supabase/README.md → "Production auth setup".
 
       // Code-only emails (no sign-in links). See supabase/templates/.
       "template": {

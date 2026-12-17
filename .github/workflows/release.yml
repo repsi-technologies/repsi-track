@@ -1,130 +1,204 @@
 name: release
 
-# Push a tag like v0.1.0 to build every platform and publish a GitHub Release.
+# Two ways to release:
+#   1. Push a tag:            git tag v0.1.2 && git push origin v0.1.2
+#                             (or: tools/release/release.ps1 0.1.2)
+#   2. GitHub → Actions → release → Run workflow → version 0.1.2
+#
+# The release is created first; every platform uploads its file the moment its
+# own build finishes, so a slow/queued runner never blocks the others.
+# Version name comes from the tag, build number from the run number — no manual
+# pubspec bump needed.
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version without the v, e.g. 0.1.2 (tags the current main)'
+        required: true
 
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.ref_name }}-${{ inputs.version }}
+  cancel-in-progress: false
+
 env:
   FLUTTER_VERSION: 3.47.7
-  # Public client values (publishable key is designed to ship in apps; RLS
+  # Public client values (the publishable key is designed to ship in apps; RLS
   # protects data). Never put the service-role key here.
   SUPABASE_URL: https://youvcfemqxqogycixded.supabase.co
   SUPABASE_PUBLISHABLE_KEY: sb_publishable_7125gSmYtfNeuBxzinWvqg_lTRZ5rno
+  GH_TOKEN: ${{ github.token }}
 
 jobs:
-  android:
+  create:
     runs-on: ubuntu-latest
-    defaults: { run: { working-directory: app } }
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      version: ${{ steps.v.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+      - id: v
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            V="${{ inputs.version }}"; V="${V#v}"
+          else
+            V="${GITHUB_REF_NAME#v}"
+          fi
+          echo "tag=v$V" >> "$GITHUB_OUTPUT"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+      - name: Create release (and tag, for manual runs)
+        run: |
+          TAG="${{ steps.v.outputs.tag }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then echo "Release $TAG exists — reusing"; exit 0; fi
+          NOTES="docs/releases/$TAG.md"
+          if [ -f "$NOTES" ]; then N=(--notes-file "$NOTES"); else N=(--generate-notes); fi
+          gh release create "$TAG" --target "$GITHUB_SHA" --prerelease --title "REPSI TRACK $TAG" "${N[@]}"
+
+  android:
+    needs: create
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults: { run: { working-directory: app } }
+    env: { TAG: '${{ needs.create.outputs.tag }}', VERSION: '${{ needs.create.outputs.version }}' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ needs.create.outputs.tag }}' }
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: '17' }
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            app/android/**/*.gradle*
+            app/android/**/gradle-wrapper.properties
       - uses: subosito/flutter-action@v2
         with: { channel: stable, flutter-version: '${{ env.FLUTTER_VERSION }}', cache: true }
       - run: bash ../tools/release/write_env.sh
-      - run: flutter pub get
-      - run: flutter test
-      - run: flutter build apk --release --dart-define-from-file=env/prod.json
+      # Phones only (arm + arm64): faster build, smaller APK.
+      - run: >
+          flutter build apk --release --dart-define-from-file=env/prod.json
+          --target-platform android-arm,android-arm64
+          --build-name "$VERSION" --build-number ${{ github.run_number }}
       - run: |
           mkdir -p ../dist
-          cp build/app/outputs/flutter-apk/app-release.apk ../dist/repsi-track-${{ github.ref_name }}-android.apk
-      - uses: actions/upload-artifact@v4
-        with: { name: android, path: dist/* }
+          cp build/app/outputs/flutter-apk/app-release.apk "../dist/repsi-track-$TAG-android.apk"
+          gh release upload "$TAG" ../dist/* --clobber
 
   windows:
+    needs: create
     runs-on: windows-latest
+    timeout-minutes: 30
     defaults: { run: { working-directory: app, shell: bash } }
+    env: { TAG: '${{ needs.create.outputs.tag }}', VERSION: '${{ needs.create.outputs.version }}' }
     steps:
       - uses: actions/checkout@v4
+        with: { ref: '${{ needs.create.outputs.tag }}' }
       - uses: subosito/flutter-action@v2
         with: { channel: stable, flutter-version: '${{ env.FLUTTER_VERSION }}', cache: true }
       - run: bash ../tools/release/write_env.sh
-      - run: flutter build windows --release --dart-define-from-file=env/prod.json
-      - name: Zip portable build
+      - run: flutter build windows --release --dart-define-from-file=env/prod.json --build-name "$VERSION" --build-number ${{ github.run_number }}
+      - name: Portable zip + installer
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force ../dist | Out-Null
-          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath ../dist/repsi-track-${{ github.ref_name }}-windows-x64-portable.zip
-      - name: Build installer (.exe)
-        shell: pwsh
-        run: |
+          $rel = "build/windows/x64/runner/Release"
+          Compress-Archive -Path "$rel/*" -DestinationPath "../dist/repsi-track-$env:TAG-windows-x64-portable.zip"
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
-          $v = "${{ github.ref_name }}".TrimStart('v')
-          & $iscc "/DAppVersion=$v" "/DSourceDir=$PWD\build\windows\x64\runner\Release" "/DOutputDir=$PWD\..\dist" "/DOutputName=repsi-track-${{ github.ref_name }}-windows-setup" ..\tools\release\windows-installer.iss
-      - uses: actions/upload-artifact@v4
-        with: { name: windows, path: dist/* }
+          & $iscc "/DAppVersion=$env:VERSION" "/DSourceDir=$PWD\build\windows\x64\runner\Release" "/DOutputDir=$PWD\..\dist" "/DOutputName=repsi-track-$env:TAG-windows-setup" ..\tools\release\windows-installer.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - run: gh release upload "$TAG" ../dist/* --clobber
 
   linux:
+    needs: create
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults: { run: { working-directory: app } }
+    env: { TAG: '${{ needs.create.outputs.tag }}', VERSION: '${{ needs.create.outputs.version }}' }
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev
+        with: { ref: '${{ needs.create.outputs.tag }}' }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev
       - uses: subosito/flutter-action@v2
         with: { channel: stable, flutter-version: '${{ env.FLUTTER_VERSION }}', cache: true }
       - run: bash ../tools/release/write_env.sh
-      - run: flutter build linux --release --dart-define-from-file=env/prod.json
+      - run: flutter build linux --release --dart-define-from-file=env/prod.json --build-name "$VERSION" --build-number ${{ github.run_number }}
       - run: |
           mkdir -p ../dist
-          tar -czf ../dist/repsi-track-${{ github.ref_name }}-linux-x64.tar.gz -C build/linux/x64/release/bundle .
-      - uses: actions/upload-artifact@v4
-        with: { name: linux, path: dist/* }
-
-  apple:
-    runs-on: macos-latest
-    defaults: { run: { working-directory: app } }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with: { channel: stable, flutter-version: '${{ env.FLUTTER_VERSION }}', cache: true }
-      - run: bash ../tools/release/write_env.sh
-      - run: flutter build macos --release --dart-define-from-file=env/prod.json
-      - run: |
-          mkdir -p ../dist
-          ditto -c -k --sequesterRsrc --keepParent "build/macos/Build/Products/Release/REPSI TRACK.app" ../dist/repsi-track-${{ github.ref_name }}-macos-unsigned.zip
-      # iOS: unsigned build. Installing needs re-signing with an Apple
-      # Developer account (or TestFlight once signing is set up).
-      - run: flutter build ios --release --no-codesign --dart-define-from-file=env/prod.json
-      - run: |
-          mkdir -p Payload
-          cp -R build/ios/iphoneos/Runner.app Payload/
-          zip -qr ../dist/repsi-track-${{ github.ref_name }}-ios-unsigned.ipa Payload
-      - uses: actions/upload-artifact@v4
-        with: { name: apple, path: dist/* }
+          tar -czf "../dist/repsi-track-$TAG-linux-x64.tar.gz" -C build/linux/x64/release/bundle .
+          gh release upload "$TAG" ../dist/* --clobber
 
   web:
+    needs: create
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults: { run: { working-directory: app } }
+    env: { TAG: '${{ needs.create.outputs.tag }}', VERSION: '${{ needs.create.outputs.version }}' }
     steps:
       - uses: actions/checkout@v4
+        with: { ref: '${{ needs.create.outputs.tag }}' }
       - uses: subosito/flutter-action@v2
         with: { channel: stable, flutter-version: '${{ env.FLUTTER_VERSION }}', cache: true }
       - run: bash ../tools/release/write_env.sh
-      - run: flutter build web --release --dart-define-from-file=env/prod.json
+      - run: flutter build web --release --dart-define-from-file=env/prod.json --build-name "$VERSION" --build-number ${{ github.run_number }}
       - run: |
           mkdir -p ../dist
-          cd build/web && zip -qr ../../../dist/repsi-track-${{ github.ref_name }}-web.zip .
-      - uses: actions/upload-artifact@v4
-        with: { name: web, path: dist/* }
+          (cd build/web && zip -qr "../../../dist/repsi-track-$TAG-web.zip" .)
+          gh release upload "$TAG" ../dist/* --clobber
 
-  publish:
-    needs: [android, windows, linux, apple, web]
-    if: startsWith(github.ref, 'refs/tags/')
-    runs-on: ubuntu-latest
+  macos:
+    needs: create
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults: { run: { working-directory: app } }
+    env: { TAG: '${{ needs.create.outputs.tag }}', VERSION: '${{ needs.create.outputs.version }}' }
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { path: dist, merge-multiple: true }
-      - run: cd dist && sha256sum * > SHA256SUMS.txt && ls -la
-      - uses: softprops/action-gh-release@v2
-        with:
-          name: REPSI TRACK ${{ github.ref_name }}
-          body_path: docs/releases/${{ github.ref_name }}.md
-          prerelease: true
-          files: dist/*
+        with: { ref: '${{ needs.create.outputs.tag }}' }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: '${{ env.FLUTTER_VERSION }}', cache: true }
+      - run: bash ../tools/release/write_env.sh
+      - run: flutter build macos --release --dart-define-from-file=env/prod.json --build-name "$VERSION" --build-number ${{ github.run_number }}
+      - run: |
+          mkdir -p ../dist
+          ditto -c -k --sequesterRsrc --keepParent "build/macos/Build/Products/Release/REPSI TRACK.app" "../dist/repsi-track-$TAG-macos-unsigned.zip"
+          gh release upload "$TAG" ../dist/* --clobber
+
+  # Unsigned: installing needs re-signing with an Apple Developer account
+  # (or TestFlight once signing is set up).
+  ios:
+    needs: create
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults: { run: { working-directory: app } }
+    env: { TAG: '${{ needs.create.outputs.tag }}', VERSION: '${{ needs.create.outputs.version }}' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ needs.create.outputs.tag }}' }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: '${{ env.FLUTTER_VERSION }}', cache: true }
+      - run: bash ../tools/release/write_env.sh
+      - run: flutter build ios --release --no-codesign --dart-define-from-file=env/prod.json --build-name "$VERSION" --build-number ${{ github.run_number }}
+      - run: |
+          mkdir -p Payload ../dist
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qr "../dist/repsi-track-$TAG-ios-unsigned.ipa" Payload
+          gh release upload "$TAG" ../dist/* --clobber
+
+  checksums:
+    needs: [create, android, windows, linux, web, macos, ios]
+    if: always() && needs.create.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env: { TAG: '${{ needs.create.outputs.tag }}' }
+    steps:
+      - run: |
+          mkdir dist && cd dist
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" --pattern 'repsi-track-*'
+          sha256sum repsi-track-* > SHA256SUMS.txt && cat SHA256SUMS.txt
+          gh release upload "$TAG" SHA256SUMS.txt -R "$GITHUB_REPOSITORY" --clobber

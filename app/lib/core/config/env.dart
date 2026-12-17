@@ -23,6 +23,12 @@ abstract final class Env {
   static const String _url = String.fromEnvironment('SUPABASE_URL');
   static const String _key = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 
+  /// Set by release builds (tools/release/write_env.sh); "dev" locally.
+  static const String appVersion = String.fromEnvironment(
+    'APP_VERSION',
+    defaultValue: 'dev',
+  );
+
   static Flavor get flavor => _flavor == 'prod' ? Flavor.prod : Flavor.dev;
   static bool get isDev => flavor == Flavor.dev;
 

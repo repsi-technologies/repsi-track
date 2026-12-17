@@ -6,7 +6,8 @@ Design docs: [`docs/`](docs). Contributor/agent rules: [`CLAUDE.md`](CLAUDE.md).
 ## Releases and web
 
 - Web app: https://repsi-track.vercel.app (Vercel, auto-deploys from `main`; `track.repsi.app` once DNS is set).
-- Downloads: GitHub Releases. Push a tag (`git tag v0.1.1 && git push origin v0.1.1`) to build Android, iOS (unsigned), Windows, macOS, Linux and web and publish a release. Release notes come from `docs/releases/<tag>.md`.
+- Downloads: GitHub Releases. To release, run `powershell -File tools/release/release.ps1 0.1.2` (or GitHub → Actions → release → Run workflow → `0.1.2`). Each platform's file is attached as soon as its build finishes: Android/Linux/web in ~5 min, Windows ~6 min, macOS/iOS when a macOS runner is free.
+- Version name comes from the tag and the build number from the run number, so `pubspec.yaml` needs no bump. Release notes: `docs/releases/<tag>.md` (the script drafts it from the commit log if missing).
 - Details and signing status: `docs/07-decisions.md` ADR-012.
 
 ## Prerequisites

@@ -1,0 +1,42 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:repsi_track/features/auth/data/auth_repository.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+void main() {
+  group('describeAuthError', () {
+    test('per-email resend interval shows the seconds left', () {
+      const e = AuthException(
+        'For security purposes, you can only request this after 52 seconds.',
+        statusCode: '429',
+        code: 'over_email_send_rate_limit',
+      );
+      expect(
+        describeAuthError(e),
+        'Please wait 52 seconds before requesting another code.',
+      );
+    });
+
+    test('project-wide email quota', () {
+      const e = AuthException(
+        'email rate limit exceeded',
+        statusCode: '429',
+        code: 'over_email_send_rate_limit',
+      );
+      expect(describeAuthError(e), contains('Too many codes'));
+    });
+
+    test('generic 429', () {
+      const e = AuthException('Too many requests', statusCode: '429');
+      expect(describeAuthError(e), contains('Too many attempts'));
+    });
+
+    test('expired code', () {
+      const e = AuthException('Token has expired or is invalid');
+      expect(describeAuthError(e), contains('wrong or has expired'));
+    });
+
+    test('network error', () {
+      expect(describeAuthError(Exception('socket')), contains('connection'));
+    });
+  });
+}

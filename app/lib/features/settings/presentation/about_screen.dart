@@ -33,7 +33,9 @@ class AboutScreen extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           Center(
             child: Text(
-              'Version 0.1.0 · ${Env.flavor.name}',
+              Env.isDev
+                  ? 'Version ${Env.appVersion} · ${Env.flavor.name}'
+                  : 'Version ${Env.appVersion}',
               style: t.bodySmall,
             ),
           ),
@@ -70,7 +72,7 @@ class AboutScreen extends StatelessWidget {
                 onTap: () => showLicensePage(
                   context: context,
                   applicationName: 'REPSI TRACK',
-                  applicationVersion: '0.1.0',
+                  applicationVersion: Env.appVersion,
                 ),
               ),
               const SettingsTile(

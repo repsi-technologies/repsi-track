@@ -81,9 +81,18 @@ class AuthRepository {
 String describeAuthError(Object e) {
   if (e is AuthException) {
     final m = e.message.toLowerCase();
-    if (e.statusCode == '429' ||
-        m.contains('rate limit') ||
-        m.contains('security purposes')) {
+    // Per-email resend interval: "...you can only request this after 52 seconds."
+    final wait = RegExp(r'after (\d+) seconds?').firstMatch(m);
+    if (wait != null) {
+      final s = int.parse(wait.group(1)!);
+      return 'Please wait $s second${s == 1 ? '' : 's'} before requesting another code.';
+    }
+    // Project-wide email quota (e.g. emails per hour).
+    if (m.contains('email rate limit') ||
+        e.code == 'over_email_send_rate_limit') {
+      return 'Too many codes have been sent recently. Please try again in a few minutes.';
+    }
+    if (e.statusCode == '429' || m.contains('rate limit')) {
       return 'Too many attempts. Please wait a minute and try again.';
     }
     if (m.contains('signups not allowed') || m.contains('user not found')) {
