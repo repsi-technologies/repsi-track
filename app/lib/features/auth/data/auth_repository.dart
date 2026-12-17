@@ -95,13 +95,21 @@ String describeAuthError(Object e) {
     if (e.statusCode == '429' || m.contains('rate limit')) {
       return 'Too many attempts. Please wait a minute and try again.';
     }
+    if (m.contains('error sending')) {
+      return "We couldn't send the email just now. Please try again in a minute.";
+    }
     if (m.contains('signups not allowed') || m.contains('user not found')) {
       return 'No account found for this email. Create one instead.';
     }
     if (m.contains('expired') || m.contains('invalid')) {
       return 'That code is wrong or has expired. Request a new one.';
     }
-    return e.message;
+    // Never show raw server JSON to riders.
+    final raw = e.message.trim();
+    if (raw.startsWith('{') || raw.isEmpty) {
+      return 'Something went wrong on our side. Please try again.';
+    }
+    return raw;
   }
   return 'Could not reach REPSI. Check your connection and try again.';
 }

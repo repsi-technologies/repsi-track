@@ -35,6 +35,21 @@ void main() {
       expect(describeAuthError(e), contains('wrong or has expired'));
     });
 
+    test('email delivery failure is friendly, never raw JSON', () {
+      const e = AuthException(
+        '{"code":"unexpected_failure","message":"Error sending confirmation email"}',
+        statusCode: '500',
+      );
+      final msg = describeAuthError(e);
+      expect(msg, contains("couldn't send the email"));
+      expect(msg, isNot(contains('{')));
+    });
+
+    test('unknown raw JSON is hidden', () {
+      const e = AuthException('{"code":"x","message":"boom"}');
+      expect(describeAuthError(e), isNot(contains('{')));
+    });
+
     test('network error', () {
       expect(describeAuthError(Exception('socket')), contains('connection'));
     });
