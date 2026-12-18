@@ -85,6 +85,25 @@ class LiveRideSnapshot {
   GeoPoint? get position => route.isEmpty ? lastFix : route.last;
 }
 
+/// Average rides per week since the first ride. A rider's first seven days
+/// count as one full week, so one ride today reads 1.0 and not 7.0.
+double ridesPerWeek(List<RideRecord> rides, DateTime now) {
+  if (rides.isEmpty) return 0;
+  final first = rides
+      .map((r) => r.startedAt)
+      .reduce((a, b) => a.isBefore(b) ? a : b);
+  final weeks = now.difference(first).inHours / (24 * 7);
+  return rides.length / (weeks < 1 ? 1 : weeks);
+}
+
+/// Distance over moving time across all rides, so a long ride counts for more
+/// than a short one.
+double averageSpeedMps(List<RideRecord> rides) {
+  final seconds = rides.fold<int>(0, (a, r) => a + r.movingTime.inSeconds);
+  if (seconds == 0) return 0;
+  return rides.fold<double>(0, (a, r) => a + r.distanceM) / seconds;
+}
+
 /// Weekly aggregates for analytics.
 class WeeklyStats {
   const WeeklyStats({

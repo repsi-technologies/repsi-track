@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,9 +12,9 @@ import '../../../core/widgets/buttons.dart';
 import '../../../core/widgets/cards.dart';
 import '../../../core/widgets/map_view.dart';
 import '../../../core/widgets/metrics.dart';
-import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/route_sketch.dart';
 import '../../../core/widgets/states.dart';
+import '../../watch/presentation/watch_heart_rate_card.dart';
 import '../application/rides_providers.dart';
 import '../domain/ride_models.dart';
 
@@ -25,6 +27,8 @@ class RideSummaryScreen extends ConsumerWidget {
     final ride = ref.watch(rideByIdProvider(rideId));
     return Scaffold(
       body: ride.when(
+        // Rides are re-read after every upload; keep showing them.
+        skipLoadingOnReload: true,
         loading: () => const LoadingView(),
         error: (e, _) => ErrorState(
           message: 'Couldn\'t load this ride',
@@ -34,7 +38,6 @@ class RideSummaryScreen extends ConsumerWidget {
             ? Scaffold(
                 appBar: AppBar(),
                 body: const EmptyState(
-                  icon: Icons.search_off_rounded,
                   title: 'Ride not found',
                   message: 'It may still be syncing from another device.',
                 ),
@@ -52,33 +55,38 @@ class _Summary extends StatelessWidget {
   void _share(BuildContext context) {
     final text =
         'I rode ${Fmt.km(ride.distanceM)} km in ${Fmt.durationShort(ride.movingTime)} '
-        '(avg ${Fmt.kmh(ride.avgSpeedMps)} km/h, ${ride.elevationGainM.round()} m climb) with REPSI TRACK 🔥';
+        '(avg ${Fmt.kmh(ride.avgSpeedMps)} km/h, ${ride.elevationGainM.round()} m climb) with REPSI TRACK';
     SharePlus.instance.share(ShareParams(text: text));
   }
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    final mapH = (MediaQuery.sizeOf(context).height * 0.38).clamp(220.0, 380.0);
+    final mapH = (MediaQuery.sizeOf(context).height * 0.48).clamp(240.0, 460.0);
     return CustomScrollView(
       slivers: [
         SliverAppBar(
           pinned: true,
           expandedHeight: mapH,
           backgroundColor: AppColors.ink,
-          leading: IconButton(
-            icon: const Icon(Icons.close_rounded),
-            tooltip: 'Close',
-            onPressed: () =>
-                context.canPop() ? context.pop() : context.go(Routes.home),
+          automaticallyImplyLeading: false,
+          titleSpacing: AppSpacing.md,
+          title: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              MapButton(
+                icon: Icons.close_rounded,
+                tooltip: 'Close',
+                onTap: () =>
+                    context.canPop() ? context.pop() : context.go(Routes.home),
+              ),
+              MapButton(
+                icon: Icons.ios_share_rounded,
+                tooltip: 'Share',
+                onTap: () => _share(context),
+              ),
+            ],
           ),
-          actions: [
-            IconButton(
-              tooltip: 'Share',
-              icon: const Icon(Icons.ios_share_rounded),
-              onPressed: () => _share(context),
-            ),
-          ],
           flexibleSpace: FlexibleSpaceBar(
             // A ride finished before the first GPS fix has no route to draw.
             background: ride.route.isEmpty
@@ -105,130 +113,72 @@ class _Summary extends StatelessWidget {
         SliverPadding(
           padding: const EdgeInsets.all(AppSpacing.page),
           sliver: SliverList.list(
-            children: staggered([
-              Row(
-                children: [
-                  const Icon(
-                    Icons.emoji_events_rounded,
-                    color: AppColors.flameBright,
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Text(
-                    'RIDE COMPLETE',
-                    style: AppTypography.overline.copyWith(
-                      color: AppColors.flameBright,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(ride.title, style: t.headlineSmall),
+            children: [
+              Text(ride.title, style: t.headlineMedium),
+              const SizedBox(height: 6),
               Text(
-                '${Fmt.date(ride.startedAt)} · ${Fmt.time(ride.startedAt)}',
-                style: t.bodySmall,
+                '${Fmt.date(ride.startedAt)}, ${Fmt.time(ride.startedAt)}',
+                style: t.bodyMedium,
               ),
-              const SizedBox(height: AppSpacing.xl),
-              GradientCard(
-                child: MetricRow(
-                  children: [
-                    MetricTile(
-                      label: 'Distance',
-                      value: Fmt.km(ride.distanceM),
-                      unit: 'km',
-                      size: MetricSize.medium,
-                      valueColor: Colors.white,
-                    ),
-                    MetricTile(
-                      label: 'Moving time',
-                      value: Fmt.durationShort(ride.movingTime),
-                      size: MetricSize.medium,
-                      valueColor: Colors.white,
-                    ),
-                  ],
+              if (ride.groupName != null)
+                Text(
+                  'With ${ride.groupName}, ${ride.groupSize} riders',
+                  style: t.bodyMedium,
                 ),
+              const SizedBox(height: AppSpacing.xxxl),
+              MetricTile(
+                label: 'Distance',
+                value: Fmt.km(ride.distanceM),
+                unit: 'km',
+                size: MetricSize.large,
               ),
-              const SizedBox(height: AppSpacing.md),
-              RepsiCard(
-                child: Column(
-                  children: [
-                    MetricRow(
-                      children: [
-                        MetricTile(
-                          label: 'Avg speed',
-                          value: Fmt.kmh(ride.avgSpeedMps),
-                          unit: 'km/h',
-                          size: MetricSize.small,
-                        ),
-                        MetricTile(
-                          label: 'Max speed',
-                          value: Fmt.kmh(ride.maxSpeedMps),
-                          unit: 'km/h',
-                          size: MetricSize.small,
-                        ),
-                        MetricTile(
-                          label: 'Pace',
-                          value: Fmt.durationShort(ride.pace),
-                          unit: '/km',
-                          size: MetricSize.small,
-                        ),
-                      ],
-                    ),
-                    const Divider(height: AppSpacing.xxl),
-                    MetricRow(
-                      children: [
-                        MetricTile(
-                          label: 'Climb',
-                          value: '${ride.elevationGainM.round()}',
-                          unit: 'm',
-                          size: MetricSize.small,
-                        ),
-                        MetricTile(
-                          label: 'Descent',
-                          value: '${ride.elevationLossM.round()}',
-                          unit: 'm',
-                          size: MetricSize.small,
-                        ),
-                        MetricTile(
-                          label: 'Calories',
-                          value: '${ride.caloriesKcal ?? '—'}',
-                          unit: 'kcal',
-                          size: MetricSize.small,
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              if (ride.elevationProfile.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.xxl),
-                const SectionHeader(title: 'Elevation'),
-                RepsiCard(child: ElevationChart(values: ride.elevationProfile)),
-              ],
-              if (ride.groupName != null) ...[
-                const SizedBox(height: AppSpacing.xxl),
-                const SectionHeader(title: 'Group'),
-                RepsiCard(
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.groups_2_rounded,
-                        color: AppColors.flameBright,
-                      ),
-                      const SizedBox(width: AppSpacing.md),
-                      Expanded(
-                        child: Text(
-                          '${ride.groupName} · ${ride.groupSize} riders',
-                          style: t.titleSmall,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
               const SizedBox(height: AppSpacing.xxl),
+              _numbers([
+                ('Moving time', Fmt.durationShort(ride.movingTime), null),
+                ('Average speed', Fmt.kmh(ride.avgSpeedMps), 'km/h'),
+              ]),
+              _numbers([
+                ('Fastest', Fmt.kmh(ride.maxSpeedMps), 'km/h'),
+                ('Pace', Fmt.pace(ride.pace), '/km'),
+              ]),
+              _numbers([
+                ('Climbed', '${ride.elevationGainM.round()}', 'm'),
+                ('Descended', '${ride.elevationLossM.round()}', 'm'),
+              ]),
+              if (ride.caloriesKcal != null)
+                _numbers([('Calories', '${ride.caloriesKcal}', 'kcal')]),
+              if (ride.elevationProfile.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.xl),
+                const SectionHeader(title: 'Elevation'),
+                const SizedBox(height: AppSpacing.sm),
+                ElevationChart(values: ride.elevationProfile, height: 120),
+                const SizedBox(height: AppSpacing.md),
+                MetricRow(
+                  children: [
+                    MetricTile(
+                      label: 'Lowest',
+                      value:
+                          '${ride.elevationProfile.reduce(math.min).round()}',
+                      unit: 'm',
+                      size: MetricSize.small,
+                    ),
+                    MetricTile(
+                      label: 'Highest',
+                      value:
+                          '${ride.elevationProfile.reduce(math.max).round()}',
+                      unit: 'm',
+                      size: MetricSize.small,
+                    ),
+                  ],
+                ),
+              ],
+              WatchHeartRateCard(
+                from: ride.startedAt,
+                to: ride.startedAt.add(ride.elapsedTime),
+              ),
+              const SizedBox(height: AppSpacing.section),
               PrimaryButton(
                 label: 'Share ride',
-                icon: Icons.ios_share_rounded,
                 onPressed: () => _share(context),
               ),
               const SizedBox(height: AppSpacing.md),
@@ -237,10 +187,27 @@ class _Summary extends StatelessWidget {
                 onPressed: () => context.go(Routes.home),
               ),
               const SizedBox(height: AppSpacing.xl),
-            ]),
+            ],
           ),
         ),
       ],
     );
   }
+
+  /// One line of up to two numbers under a rule.
+  Widget _numbers(List<(String, String, String?)> items) => Padding(
+    padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+    child: Column(
+      children: [
+        const Divider(),
+        const SizedBox(height: AppSpacing.lg),
+        MetricRow(
+          children: [
+            for (final (label, value, unit) in items)
+              MetricTile(label: label, value: value, unit: unit),
+          ],
+        ),
+      ],
+    ),
+  );
 }

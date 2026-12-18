@@ -7,7 +7,10 @@ import 'package:repsi_track/core/di/providers.dart';
 import 'package:repsi_track/core/theme/app_theme.dart';
 import 'package:repsi_track/core/widgets/map_view.dart';
 import 'package:repsi_track/features/rides/application/network_status.dart';
+import 'package:repsi_track/features/rides/application/preflight.dart';
+import 'package:repsi_track/features/rides/application/screen_wake.dart';
 import 'package:repsi_track/features/rides/presentation/live_ride_screen.dart';
+import 'package:repsi_track/features/tracking/application/location_access_providers.dart';
 import 'package:repsi_track/features/tracking/application/ride_recorder.dart';
 import 'package:repsi_track/features/tracking/application/tracking_providers.dart';
 
@@ -39,6 +42,13 @@ class LiveHarness {
         locationProviderProvider.overrideWithValue(gps),
         clockProvider.overrideWithValue(() => now),
         riderWeightProvider.overrideWithValue(null),
+        screenWakeProvider.overrideWithValue((on) async => wake.add(on)),
+        // Never the real permission plugins: their platform calls never
+        // complete under the widget-test clock.
+        locationAccessServiceProvider.overrideWithValue(FakeLocationAccess()),
+        notificationAccessServiceProvider.overrideWithValue(
+          FakeNotificationAccess(),
+        ),
         // Never the real monitor: it probes the internet and, during a
         // ride, re-checks on a 15 s timer.
         networkStatusProvider.overrideWith(
@@ -52,6 +62,9 @@ class LiveHarness {
 
   final WidgetTester tester;
   final gps = FakeGps();
+
+  /// Every "keep the screen on" request, in order.
+  final wake = <bool>[];
   late final AppDatabase db;
   late final ProviderContainer c;
   var now = DateTime.utc(2026, 12, 18, 6);
@@ -130,14 +143,14 @@ void main() {
     await settle(tester);
 
     expect(find.text('Offline'), findsOneWidget);
-    expect(find.text('Live'), findsNothing);
+    expect(find.text('Online'), findsNothing);
     expect(find.text('0.10'), findsOneWidget);
     expect(await h.db.select(h.db.localPoints).get(), hasLength(11));
     expect(tester.takeException(), isNull);
     await h.dispose();
   });
 
-  testWidgets('online: status strip says Live', (tester) async {
+  testWidgets('online: status strip says Online', (tester) async {
     final h = LiveHarness(
       tester,
       network: const NetworkStatus(
@@ -149,7 +162,7 @@ void main() {
     await h.recorder.start();
     await h.ride(3);
     await settle(tester);
-    expect(find.text('Live'), findsOneWidget);
+    expect(find.text('Online'), findsOneWidget);
     await h.dispose();
   });
 
@@ -195,5 +208,66 @@ void main() {
     expect(find.textContaining('Ride recovered'), findsOneWidget);
     expect(h.state.phase, RecorderPhase.recording);
     await h.dispose();
+  });
+
+  group('Keep screen on', () {
+    testWidgets('on while recording, off when paused and when leaving', (
+      tester,
+    ) async {
+      final h = LiveHarness(tester);
+      await h.pump();
+      expect(h.wake, isNot(contains(true)), reason: 'no ride yet');
+
+      await h.recorder.start();
+      await settle(tester);
+      expect(h.wake.last, isTrue);
+
+      await h.recorder.pause();
+      await settle(tester);
+      expect(h.wake.last, isFalse);
+
+      await h.recorder.resume();
+      await settle(tester);
+      expect(h.wake.last, isTrue);
+
+      await h.dispose();
+      expect(h.wake.last, isFalse);
+    });
+
+    testWidgets('never keeps it on when the switch is off', (tester) async {
+      final h = LiveHarness(tester);
+      h.c
+          .read(rideOptionsProvider.notifier)
+          .set(const RideOptions(keepScreenOn: false));
+      await h.pump();
+      await h.recorder.start();
+      await h.ride(3);
+      await settle(tester);
+      expect(h.wake, isNot(contains(true)));
+      await h.dispose();
+    });
+
+    testWidgets('asked again on return: Android may have rebuilt the screen', (
+      tester,
+    ) async {
+      final h = LiveHarness(tester);
+      await h.pump();
+      await h.recorder.start();
+      await settle(tester);
+      h.wake.clear();
+      for (final s in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+      await settle(tester);
+      expect(h.wake, [true]);
+      await h.dispose();
+    });
   });
 }

@@ -2,78 +2,24 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
-/// Standard surface card: ink surface, hairline border, 18 px radius.
-class RepsiCard extends StatelessWidget {
-  const RepsiCard({
-    super.key,
-    required this.child,
-    this.onTap,
-    this.padding = const EdgeInsets.all(AppSpacing.lg),
-    this.color,
-    this.borderColor,
-  });
-
-  final Widget child;
-  final VoidCallback? onTap;
-  final EdgeInsetsGeometry padding;
-  final Color? color;
-  final Color? borderColor;
+/// Rows split by thin lines. Lists sit straight on the page, without a box.
+class DividedColumn extends StatelessWidget {
+  const DividedColumn({super.key, required this.children});
+  final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(AppSpacing.radiusCard);
-    return Material(
-      color: color ?? AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: radius,
-        side: BorderSide(color: borderColor ?? AppColors.border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(padding: padding, child: child),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (var i = 0; i < children.length; i++) ...[
+        if (i > 0) const Divider(),
+        children[i],
+      ],
+    ],
+  );
 }
 
-/// Hero card with the flame energy gradient (weekly total, active group…).
-class GradientCard extends StatelessWidget {
-  const GradientCard({
-    super.key,
-    required this.child,
-    this.onTap,
-    this.padding = const EdgeInsets.all(AppSpacing.xl),
-  });
-  final Widget child;
-  final VoidCallback? onTap;
-  final EdgeInsetsGeometry padding;
-
-  @override
-  Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(AppSpacing.radiusCard);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        gradient: const LinearGradient(
-          colors: AppColors.energyGradient,
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          borderRadius: radius,
-          onTap: onTap,
-          child: Padding(padding: padding, child: child),
-        ),
-      ),
-    );
-  }
-}
-
-/// Title row with an optional trailing action ("See all").
+/// Section title with an optional trailing action ("See all").
 class SectionHeader extends StatelessWidget {
   const SectionHeader({
     super.key,
@@ -97,9 +43,48 @@ class SectionHeader extends StatelessWidget {
           ),
         ),
         if (actionLabel != null)
-          TextButton(onPressed: onAction, child: Text(actionLabel!)),
+          TextButton(
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.only(left: AppSpacing.md),
+            ),
+            onPressed: onAction,
+            child: Text(actionLabel!),
+          ),
       ],
     ),
+  );
+}
+
+/// A short explanation next to an icon, with an optional action.
+class InfoRow extends StatelessWidget {
+  const InfoRow({
+    super.key,
+    required this.icon,
+    required this.text,
+    this.color,
+    this.actionLabel,
+    this.onAction,
+  });
+  final IconData icon;
+  final String text;
+  final Color? color;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Icon(icon, size: 22, color: color ?? AppColors.textSecondary),
+      const SizedBox(width: AppSpacing.lg),
+      Expanded(
+        child: Text(
+          text,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: color),
+        ),
+      ),
+      if (actionLabel != null)
+        TextButton(onPressed: onAction, child: Text(actionLabel!)),
+    ],
   );
 }
 
@@ -127,21 +112,7 @@ class SettingsTile extends StatelessWidget {
     final color = danger ? AppColors.danger : AppColors.text;
     return ListTile(
       onTap: onTap,
-      leading: Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          color: danger
-              ? AppColors.soft(AppColors.danger)
-              : AppColors.surfaceRaised,
-          borderRadius: BorderRadius.circular(AppSpacing.radiusInput),
-        ),
-        child: Icon(
-          icon,
-          size: 20,
-          color: danger ? AppColors.danger : AppColors.flameBright,
-        ),
-      ),
+      leading: Icon(icon, size: 24, color: color),
       title: Text(
         title,
         style: Theme.of(context).textTheme.titleSmall?.copyWith(color: color),
@@ -159,7 +130,23 @@ class SettingsTile extends StatelessWidget {
   }
 }
 
-/// Grouped container for SettingsTiles with dividers.
+/// Something that isn't built yet: shown, clearly off, and impossible to
+/// mistake for a working row.
+class ComingLaterTile extends StatelessWidget {
+  const ComingLaterTile({super.key, required this.icon, required this.title});
+  final IconData icon;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    enabled: false,
+    leading: Icon(icon, size: 24, color: AppColors.textDisabled),
+    title: Text(title),
+    subtitle: const Text('Not available yet'),
+  );
+}
+
+/// A titled list of [SettingsTile]s.
 class SettingsGroup extends StatelessWidget {
   const SettingsGroup({super.key, required this.children, this.title});
   final List<Widget> children;
@@ -167,29 +154,10 @@ class SettingsGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      if (title != null)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            4,
-            AppSpacing.lg,
-            4,
-            AppSpacing.sm,
-          ),
-          child: Text(title!.toUpperCase(), style: AppTypography.overline),
-        ),
-      RepsiCard(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-        child: Column(
-          children: [
-            for (var i = 0; i < children.length; i++) ...[
-              if (i > 0) const Divider(indent: 72),
-              children[i],
-            ],
-          ],
-        ),
-      ),
+      if (title != null) SectionHeader(title: title!),
+      DividedColumn(children: children),
     ],
   );
 }

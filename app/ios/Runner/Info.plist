@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSHealthShareUsageDescription</key>
+	<string>REPSI TRACK reads the heart rate your watch app saved to Health during a ride, to show it on the ride summary. It stays on this phone.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>REPSI TRACK does not write to Health.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>REPSI TRACK records your route, speed and distance while a ride is active, and shares your position only with your group or people you send a link to.</string>
 	<key>UIBackgroundModes</key>
@@ -73,6 +77,8 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>FlutterDeepLinkingEnabled</key>
+	<false/>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

@@ -56,6 +56,8 @@ dependencies:
   latlong2: ^0.10.1
   url_launcher: ^6.3.3
   http: ^1.7.0
+  health: ^14.0.0 # Health Connect / HealthKit: watch heart rate (ADR-016)
+  wakelock_plus: ^1.8.0
 
 dev_dependencies:
   flutter_test:
@@ -89,6 +91,10 @@ flutter:
     - assets/images/
 
   fonts:
+    # Headlines, numbers and buttons (OFL, licence next to the file).
+    - family: SofiaSansExtraCondensed
+      fonts:
+        - asset: assets/fonts/SofiaSansExtraCondensed.ttf
     - family: IBMPlexSans
       fonts:
         - asset: assets/fonts/IBMPlexSans-Regular.ttf

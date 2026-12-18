@@ -54,7 +54,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     return AuthScaffold(
       title: 'Welcome back',
-      subtitle: 'Sign in with your email. We\'ll send you a 6-digit code — no password needed.',
+      subtitle: 'Sign in with your email. We\'ll send you a 6-digit code, so there\'s no password to remember.',
       footer: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -83,12 +83,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ),
         AuthErrorText(_error),
         const SizedBox(height: AppSpacing.xl),
-        PrimaryButton(
-          label: 'Send code',
-          icon: Icons.arrow_forward_rounded,
-          loading: _busy,
-          onPressed: _submit,
-        ),
+        PrimaryButton(label: 'Send code', loading: _busy, onPressed: _submit),
         const SizedBox(height: AppSpacing.xxl),
         const SocialSignIn(),
       ],

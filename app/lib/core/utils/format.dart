@@ -17,6 +17,11 @@ abstract final class Fmt {
     return '${d.inMinutes}m';
   }
 
+  /// Minutes and seconds per kilometre: "3:05".
+  static String pace(Duration d) => d == Duration.zero
+      ? '0:00'
+      : '${d.inMinutes}:${d.inSeconds.remainder(60).toString().padLeft(2, '0')}';
+
   /// "now", "45 s ago", "3 min ago", "2 h ago".
   static String ago(Duration d) {
     if (d.inSeconds < 10) return 'now';

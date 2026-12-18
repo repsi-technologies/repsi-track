@@ -5,8 +5,11 @@ import 'package:go_router/go_router.dart';
 import '../../../core/routing/router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/buttons.dart';
+import '../../../core/widgets/cards.dart';
 import '../../../core/widgets/photos.dart';
+import '../../../core/widgets/readable_width.dart';
 import '../../../core/widgets/repsi_logo.dart';
+import '../../../core/widgets/slash.dart';
 import '../../profile/application/profile_providers.dart';
 import '../../profile/domain/profile.dart';
 
@@ -26,22 +29,19 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   static const _intro = [
     (
-      Icons.route_rounded,
       RidePhotos.golden,
-      'Every ride, recorded',
-      'Distance, speed, climbing and your route — even when the network drops. Points are saved on your phone first and sync later.',
+      'Every ride counts',
+      'Distance, speed, climbing and your route. Points are saved on your phone first, so a dead zone never costs you a ride.',
     ),
     (
-      Icons.groups_2_rounded,
       RidePhotos.group,
-      'Ride together',
-      'Riders heading the same way can form a group. You choose whether you\'re discoverable, and nobody sees your exact location until you join.',
+      'Better together',
+      'Ride with people heading your way. You choose whether you can be found, and nobody sees exactly where you are until you join them.',
     ),
     (
-      Icons.share_location_rounded,
       RidePhotos.cliff,
-      'Share your ride live',
-      'Send a link to family. They follow you in a browser, no app needed. Links expire and you can stop sharing any time.',
+      'Home can follow',
+      'Send a link and family can follow you in a browser, without an app. Stop sharing whenever you like.',
     ),
   ];
 
@@ -86,84 +86,86 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.ink,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.xxl,
-                AppSpacing.lg,
-                AppSpacing.sm,
-                0,
+      body: Stack(
+        children: [
+          PageView(
+            controller: _pages,
+            onPageChanged: (i) => setState(() => _index = i),
+            children: [
+              for (final p in _intro)
+                _IntroPage(photo: p.$1, title: p.$2, body: p.$3),
+              _ProfilePage(
+                experience: _experience,
+                bike: _bike,
+                onExperience: (e) => setState(() => _experience = e),
+                onBike: (b) => setState(() => _bike = b),
               ),
-              child: Row(
-                children: [
-                  const RepsiLogo(height: 24),
-                  const Spacer(),
-                  if (!_onProfilePage)
-                    TextButton(
-                      onPressed: () => _pages.animateToPage(
-                        _intro.length,
-                        duration: const Duration(milliseconds: 420),
-                        curve: Curves.easeOutCubic,
-                      ),
-                      child: const Text('Skip'),
-                    ),
-                ],
+            ],
+          ),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.page,
+                vertical: AppSpacing.md,
               ),
-            ),
-            Expanded(
-              child: PageView(
-                controller: _pages,
-                onPageChanged: (i) => setState(() => _index = i),
-                children: [
-                  for (final p in _intro)
-                    _IntroPage(
-                      icon: p.$1,
-                      photo: p.$2,
-                      title: p.$3,
-                      body: p.$4,
-                    ),
-                  _ProfilePage(
-                    experience: _experience,
-                    bike: _bike,
-                    onExperience: (e) => setState(() => _experience = e),
-                    onBike: (b) => setState(() => _bike = b),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(AppSpacing.xxl),
               child: Column(
                 children: [
-                  _Dots(count: _pageCount, index: _index),
-                  const SizedBox(height: AppSpacing.xl),
-                  PrimaryButton(
-                    label: _onProfilePage ? 'Continue' : 'Next',
-                    icon: Icons.arrow_forward_rounded,
-                    loading: _saving,
-                    onPressed: _next,
+                  SizedBox(
+                    height: AppSpacing.minTouchTarget,
+                    child: Row(
+                      children: [
+                        const RepsiLogo(height: 22),
+                        const Spacer(),
+                        if (!_onProfilePage)
+                          TextButton(
+                            onPressed: () => _pages.animateToPage(
+                              _intro.length,
+                              duration: const Duration(milliseconds: 420),
+                              curve: Curves.easeOutCubic,
+                            ),
+                            child: const Text('Skip'),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const Spacer(),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _Steps(count: _pageCount, index: _index),
+                      const SizedBox(width: AppSpacing.xxl),
+                      Flexible(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 360),
+                          child: PrimaryButton(
+                            label: _onProfilePage ? 'Continue' : 'Next',
+                            loading: _saving,
+                            onPressed: _next,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
+/// Space the logo row and the button row take over each page.
+const _topBar = 72.0;
+const _bottomBar = 96.0;
+
 class _IntroPage extends StatelessWidget {
   const _IntroPage({
-    required this.icon,
     required this.photo,
     required this.title,
     required this.body,
   });
-  final IconData icon;
   final String photo;
   final String title;
   final String body;
@@ -171,33 +173,42 @@ class _IntroPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    return LayoutBuilder(
-      builder: (context, c) {
-        // Photo shrinks on short screens so text never overflows.
-        final photoH = (c.maxHeight * 0.48).clamp(0.0, 320.0);
-        return SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: c.maxHeight),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (photoH >= 110) ...[
-                  PhotoBadge(asset: photo, icon: icon, height: photoH - 22),
-                  const SizedBox(height: AppSpacing.xxl),
-                ],
-                Text(title, style: t.displaySmall),
-                const SizedBox(height: AppSpacing.lg),
-                Text(
-                  body,
-                  style: t.bodyLarge?.copyWith(color: AppColors.textSecondary),
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        PhotoBackdrop(asset: photo, fadeStart: 0.35),
+        SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.page,
+              _topBar,
+              AppSpacing.page,
+              _bottomBar,
+            ),
+            child: Align(
+              alignment: Alignment.bottomLeft,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: SingleChildScrollView(
+                  reverse: true,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title.toUpperCase(),
+                        semanticsLabel: title,
+                        style: t.displayLarge,
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      Text(body, style: t.bodyLarge),
+                    ],
+                  ),
                 ),
-              ],
+              ),
             ),
           ),
-        );
-      },
+        ),
+      ],
     );
   }
 }
@@ -217,57 +228,57 @@ class _ProfilePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    return ListView(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.xxl,
-        vertical: AppSpacing.xl,
-      ),
-      children: [
-        Text('About your riding', style: t.headlineMedium),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          'Helps us suggest groups at your pace. You can change this later.',
-          style: t.bodyMedium,
-        ),
-        const SizedBox(height: AppSpacing.xxl),
-        Text('EXPERIENCE', style: AppTypography.overline),
-        const SizedBox(height: AppSpacing.sm),
-        for (final e in Experience.values) ...[
-          _ChoiceCard(
-            selected: e == experience,
-            title: e.label,
-            subtitle: e.description,
-            onTap: () => onExperience(e),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-        ],
-        const SizedBox(height: AppSpacing.lg),
-        Text('BIKE', style: AppTypography.overline),
-        const SizedBox(height: AppSpacing.sm),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final b in BikeType.values)
-              ChoiceChip(
-                label: Text(b.label),
-                selected: b == bike,
-                onSelected: (_) => onBike(b),
-                labelStyle: TextStyle(
-                  color: b == bike
-                      ? AppColors.flameBright
-                      : AppColors.textSecondary,
-                ),
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.only(top: _topBar, bottom: _bottomBar),
+        child: ReadableWidth(
+          child: ListView(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
+            children: [
+              Text('How you ride', style: t.displaySmall),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                'Helps us suggest groups at your pace. You can change this later.',
+                style: t.bodyMedium,
               ),
-          ],
+              const SizedBox(height: AppSpacing.xxxl),
+              const SectionHeader(title: 'Experience'),
+              DividedColumn(
+                children: [
+                  for (final e in Experience.values)
+                    _Choice(
+                      selected: e == experience,
+                      title: e.label,
+                      subtitle: e.description,
+                      onTap: () => onExperience(e),
+                    ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xxl),
+              const SectionHeader(title: 'Bike'),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final b in BikeType.values)
+                    ChoiceChip(
+                      label: Text(b.label),
+                      selected: b == bike,
+                      onSelected: (_) => onBike(b),
+                    ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.lg),
+            ],
+          ),
         ),
-      ],
+      ),
     );
   }
 }
 
-class _ChoiceCard extends StatelessWidget {
-  const _ChoiceCard({
+class _Choice extends StatelessWidget {
+  const _Choice({
     required this.selected,
     required this.title,
     required this.subtitle,
@@ -279,73 +290,37 @@ class _ChoiceCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Semantics(
+  Widget build(BuildContext context) => ListTile(
     selected: selected,
-    button: true,
-    child: AnimatedContainer(
-      duration: const Duration(milliseconds: 180),
-      decoration: BoxDecoration(
-        color: selected ? AppColors.flameSoft : AppColors.surface,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusInput),
-        border: Border.all(
-          color: selected ? AppColors.flame : AppColors.border,
-          width: selected ? 1.5 : 1,
-        ),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppSpacing.radiusInput),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: Theme.of(context).textTheme.titleSmall),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-              Icon(
-                selected
-                    ? Icons.radio_button_checked_rounded
-                    : Icons.radio_button_off_rounded,
-                color: selected ? AppColors.flame : AppColors.textMuted,
-              ),
-            ],
-          ),
-        ),
-      ),
+    selectedColor: AppColors.text,
+    onTap: onTap,
+    title: Text(title),
+    subtitle: Text(subtitle),
+    trailing: Icon(
+      selected ? Icons.check_circle_rounded : Icons.circle_outlined,
+      color: selected ? AppColors.text : AppColors.borderStrong,
     ),
   );
 }
 
-class _Dots extends StatelessWidget {
-  const _Dots({required this.count, required this.index});
+/// Where you are in the introduction: one slash per page.
+class _Steps extends StatelessWidget {
+  const _Steps({required this.count, required this.index});
   final int count;
   final int index;
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisAlignment: MainAxisAlignment.center,
-    children: [
-      for (var i = 0; i < count; i++)
-        AnimatedContainer(
-          duration: const Duration(milliseconds: 250),
-          margin: const EdgeInsets.symmetric(horizontal: 3),
-          width: i == index ? 22 : 7,
-          height: 7,
-          decoration: BoxDecoration(
-            color: i == index ? AppColors.flame : AppColors.surfaceHigh,
-            borderRadius: BorderRadius.circular(4),
+  Widget build(BuildContext context) => Semantics(
+    label: 'Step ${index + 1} of $count',
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < count; i++)
+          SlashMark(
+            height: 12,
+            color: i == index ? AppColors.flame : AppColors.borderStrong,
           ),
-        ),
-    ],
+      ],
+    ),
   );
 }

@@ -8,9 +8,7 @@ import '../../../core/routing/router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/buttons.dart';
 import '../../../core/widgets/cards.dart';
-import '../../../core/widgets/photos.dart';
 import '../../../core/widgets/states.dart';
-import '../../../core/widgets/status.dart';
 import '../application/groups_providers.dart';
 import '../data/groups_repository.dart';
 import '../domain/group_models.dart';
@@ -24,14 +22,12 @@ class GroupsScreen extends ConsumerWidget {
     final groups = ref.watch(myGroupsProvider);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Groups'),
-        centerTitle: false,
         actions: [
-          IconButton(
-            tooltip: 'Nearby riders',
-            icon: const Icon(Icons.radar_rounded),
+          TextButton(
             onPressed: () => context.push(Routes.nearby),
+            child: const Text('Nearby riders'),
           ),
+          const SizedBox(width: AppSpacing.sm),
         ],
       ),
       body: RefreshIndicator(
@@ -39,62 +35,34 @@ class GroupsScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.page,
-            AppSpacing.sm,
+            0,
             AppSpacing.page,
             AppSpacing.xxxl,
           ),
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: _ActionCard(
-                    icon: Icons.add_rounded,
-                    title: 'Create group',
-                    subtitle: 'Get an invite code',
-                    onTap: () => _createGroup(context, ref),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: _ActionCard(
-                    icon: Icons.qr_code_2_rounded,
-                    title: 'Join with code',
-                    subtitle: '8-character code',
-                    onTap: () => _joinGroup(context, ref),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            RepsiCard(
-              onTap: () => context.push(Routes.discovery),
-              child: Row(
-                children: [
-                  const LiveDot(),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Find riders on your route',
-                          style: Theme.of(context).textTheme.titleSmall,
-                        ),
-                        Text(
-                          'Riders heading the same way, matched automatically',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    color: AppColors.textMuted,
-                  ),
-                ],
-              ),
+            Text(
+              'GROUPS',
+              semanticsLabel: 'Groups',
+              style: Theme.of(context).textTheme.displayLarge,
             ),
             const SizedBox(height: AppSpacing.xxl),
+            PrimaryButton(
+              label: 'Create a group',
+              onPressed: () => _createGroup(context, ref),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            SecondaryButton(
+              label: 'Join with a code',
+              onPressed: () => _joinGroup(context, ref),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            SettingsTile(
+              icon: Icons.radar_rounded,
+              title: 'Find riders on your route',
+              subtitle: 'Suggests riders heading the same way',
+              onTap: () => context.push(Routes.discovery),
+            ),
+            const SizedBox(height: AppSpacing.xxxl),
             const SectionHeader(title: 'Your groups'),
             groups.when(
               loading: () => const Padding(
@@ -106,24 +74,17 @@ class GroupsScreen extends ConsumerWidget {
                 onRetry: () => ref.invalidate(myGroupsProvider),
               ),
               data: (list) => list.isEmpty
-                  ? const Padding(
-                      padding: EdgeInsets.only(top: AppSpacing.xl),
-                      child: EmptyState(
-                        photo: RidePhotos.group,
-                        icon: Icons.groups_2_outlined,
-                        title: 'No groups yet',
-                        message: 'Create a group and share the code with friends, or join one with a code.',
-                      ),
+                  ? Text(
+                      'None yet. Create a group and share its code with friends, or join one with a code.',
+                      style: Theme.of(context).textTheme.bodyMedium,
                     )
-                  : Column(
+                  : DividedColumn(
                       children: [
-                        for (final g in list) ...[
+                        for (final g in list)
                           _GroupTile(
                             group: g,
                             onLeave: () => _leave(context, ref, g),
                           ),
-                          const SizedBox(height: AppSpacing.sm),
-                        ],
                       ],
                     ),
             ),
@@ -247,7 +208,7 @@ Future<String?> _askText(
                   ]
                 : null,
             style: caps
-                ? AppTypography.metricM.copyWith(letterSpacing: 4)
+                ? AppTypography.metricM.copyWith(letterSpacing: 3)
                 : null,
             decoration: InputDecoration(hintText: hint),
             onSubmitted: (v) =>
@@ -293,25 +254,22 @@ Future<void> _showInvite(
       children: [
         Text(
           '${g.name} is ready',
-          style: Theme.of(ctx).textTheme.titleLarge,
-          textAlign: TextAlign.center,
+          style: Theme.of(ctx).textTheme.headlineMedium,
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
           'Share this code with your riders.',
           style: Theme.of(ctx).textTheme.bodyMedium,
-          textAlign: TextAlign.center,
         ),
         const SizedBox(height: AppSpacing.xl),
         _InviteCode(code: g.inviteCode),
         const SizedBox(height: AppSpacing.xl),
         PrimaryButton(
           label: 'Share invite',
-          icon: Icons.ios_share_rounded,
           onPressed: () => SharePlus.instance.share(
             ShareParams(
               text:
-                  'Ride with me on REPSI TRACK — join "${g.name}" with code ${g.inviteCode}',
+                  'Ride with me on REPSI TRACK. Join "${g.name}" with code ${g.inviteCode}',
             ),
           ),
         ),
@@ -327,9 +285,9 @@ class _InviteCode extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: AppColors.surfaceRaised,
-    borderRadius: BorderRadius.circular(AppSpacing.radiusInput),
+    borderRadius: BorderRadius.circular(AppSpacing.radius),
     child: InkWell(
-      borderRadius: BorderRadius.circular(AppSpacing.radiusInput),
+      borderRadius: BorderRadius.circular(AppSpacing.radius),
       onTap: () {
         Clipboard.setData(ClipboardData(text: code));
         _snack(context, 'Code copied');
@@ -339,13 +297,7 @@ class _InviteCode extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(
-              code,
-              style: AppTypography.metricL.copyWith(
-                letterSpacing: 6,
-                color: AppColors.flameBright,
-              ),
-            ),
+            Text(code, style: AppTypography.metricL.copyWith(letterSpacing: 5)),
             const SizedBox(width: AppSpacing.md),
             const Icon(
               Icons.copy_rounded,
@@ -359,44 +311,6 @@ class _InviteCode extends StatelessWidget {
   );
 }
 
-class _ActionCard extends StatelessWidget {
-  const _ActionCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    return RepsiCard(
-      onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: AppColors.flameSoft,
-              borderRadius: BorderRadius.circular(AppSpacing.radiusInput),
-            ),
-            child: Icon(icon, color: AppColors.flameBright),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Text(title, style: t.titleSmall),
-          Text(subtitle, style: t.bodySmall),
-        ],
-      ),
-    );
-  }
-}
-
 class _GroupTile extends StatelessWidget {
   const _GroupTile({required this.group, required this.onLeave});
   final RideGroup group;
@@ -404,70 +318,34 @@ class _GroupTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    return RepsiCard(
+    return ListTile(
       onTap: () => context.push(Routes.liveGroup(group.id)),
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        AppSpacing.md,
-        AppSpacing.xs,
-        AppSpacing.md,
+      title: Text(group.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(
+        '${group.isLeader ? 'You lead. ' : ''}Code ${group.inviteCode}',
       ),
-      child: Row(
-        children: [
-          const Icon(Icons.groups_2_rounded, color: AppColors.flameBright),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        group.name,
-                        style: t.titleSmall,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (group.isLeader) ...[
-                      const SizedBox(width: AppSpacing.sm),
-                      const StatusPill(
-                        label: 'Leader',
-                        color: AppColors.flame,
-                        dense: true,
-                      ),
-                    ],
-                  ],
-                ),
-                Text('Code ${group.inviteCode}', style: t.bodySmall),
-              ],
-            ),
-          ),
-          PopupMenuButton<String>(
-            tooltip: 'Group options',
-            onSelected: (v) {
-              if (v == 'share') {
-                SharePlus.instance.share(
-                  ShareParams(
-                    text:
-                        'Join "${group.name}" on REPSI TRACK with code ${group.inviteCode}',
-                  ),
-                );
-              } else if (v == 'leave') {
-                onLeave();
-              }
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'share', child: Text('Share invite')),
-              PopupMenuItem(
-                value: 'leave',
-                child: Text(
-                  'Leave group',
-                  style: TextStyle(color: AppColors.danger),
-                ),
+      trailing: PopupMenuButton<String>(
+        tooltip: 'Group options',
+        onSelected: (v) {
+          if (v == 'share') {
+            SharePlus.instance.share(
+              ShareParams(
+                text:
+                    'Join "${group.name}" on REPSI TRACK with code ${group.inviteCode}',
               ),
-            ],
+            );
+          } else if (v == 'leave') {
+            onLeave();
+          }
+        },
+        itemBuilder: (_) => const [
+          PopupMenuItem(value: 'share', child: Text('Share invite')),
+          PopupMenuItem(
+            value: 'leave',
+            child: Text(
+              'Leave group',
+              style: TextStyle(color: AppColors.danger),
+            ),
           ),
         ],
       ),

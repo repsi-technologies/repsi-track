@@ -2,58 +2,47 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
-/// Icon + text status chip. Colour is never the only signal.
+/// Icon + text status tag. The words are always white; only the mark in
+/// front carries a colour, and only when something needs attention or is live.
 class StatusPill extends StatelessWidget {
   const StatusPill({
     super.key,
     required this.label,
-    required this.color,
+    this.color = AppColors.text,
     this.icon,
-    this.dense = false,
   });
 
   final String label;
   final Color color;
   final IconData? icon;
-  final bool dense;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: EdgeInsets.symmetric(
-      horizontal: dense ? 8 : 10,
-      vertical: dense ? 4 : 6,
-    ),
+  Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      color: AppColors.soft(color),
-      borderRadius: BorderRadius.circular(999),
+      color: AppColors.surfaceRaised,
+      borderRadius: BorderRadius.circular(AppSpacing.radius),
     ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (icon != null)
-          Icon(icon, size: dense ? 12 : 14, color: color)
-        else
-          _Dot(color: color),
-        const SizedBox(width: 6),
-        Text(
-          label,
-          style: Theme.of(context).textTheme.labelSmall
-              ?.copyWith(color: color, fontWeight: FontWeight.w600),
-        ),
-      ],
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 15, color: color),
+            const SizedBox(width: 6),
+          ],
+          Flexible(
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: AppColors.text,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
     ),
-  );
-}
-
-class _Dot extends StatelessWidget {
-  const _Dot({required this.color});
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 7,
-    height: 7,
-    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
   );
 }
 
@@ -111,7 +100,7 @@ class _LiveDotState extends State<LiveDot> with SingleTickerProviderStateMixin {
 
 /// GPS fix quality buckets shown in the status strip.
 enum GpsQuality {
-  strong('GPS strong', AppColors.success),
+  strong('GPS strong', AppColors.text),
   fair('GPS fair', AppColors.warning),
   weak('GPS weak', AppColors.danger),
   none('No GPS', AppColors.textMuted);

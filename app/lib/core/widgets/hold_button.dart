@@ -58,6 +58,7 @@ class _HoldToConfirmButtonState extends State<HoldToConfirmButton>
 
   @override
   Widget build(BuildContext context) {
+    final ink = widget.color == AppColors.text ? AppColors.ink : AppColors.text;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -80,7 +81,7 @@ class _HoldToConfirmButtonState extends State<HoldToConfirmButton>
                     Container(
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: AppColors.soft(widget.color),
+                        color: AppColors.surfaceHigh,
                       ),
                     ),
                     SizedBox.square(
@@ -100,31 +101,18 @@ class _HoldToConfirmButtonState extends State<HoldToConfirmButton>
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: widget.color,
-                          boxShadow: [
-                            BoxShadow(
-                              color: widget.color.withValues(alpha: 0.4),
-                              blurRadius: 24,
-                              spreadRadius: 2,
-                            ),
-                          ],
                         ),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Icon(
                               widget.icon,
-                              color: Colors.white,
+                              color: ink,
                               size: widget.size * 0.24,
                             ),
                             Text(
                               widget.label,
-                              style: const TextStyle(
-                                fontFamily: AppTypography.family,
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 15,
-                                letterSpacing: 1,
-                              ),
+                              style: AppTypography.button.copyWith(color: ink),
                             ),
                           ],
                         ),

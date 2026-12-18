@@ -18,6 +18,8 @@ Options:
 
 Stage 4 outcome (2026-12-18): option 1 implemented. Known limits of option 1, accepted for V1: the notification text is static and has no Pause/Finish actions; the location request can't change mid-ride without restarting the foreground service (forbidden from the background on Android 12+), so adaptive cadence is deferred to Stage 10. Both are reasons to move Android to option 3 if field tests also show gaps.
 
+Amended 2026-12-18: geolocator's service is only bound to the Flutter engine, so it ended when the app was swiped away. Instead of moving to option 3, the engine is kept alive while a ride records (`RideFlutterFragment`, docs/04). iOS has no equivalent: a force-quit ends location updates, and recovery on launch applies.
+
 ## ADR-004 Client-generated UUIDv7 for rides and points — Accepted
 Makes uploads idempotent with `on conflict do nothing`, keeps IDs time-ordered (good index locality), allows offline creation.
 
@@ -40,6 +42,8 @@ An active ride started by the user qualifies for background updates under When-I
 
 Decision: `flutter_map` with CARTO `dark_all` raster tiles (matches the REPSI dark/flame look) behind the `RepsiMap` widget (`core/widgets/map_view.dart`), so the provider can be swapped without touching screens. Attribution "© OpenStreetMap · © CARTO" is always shown.
 Constraint: CARTO basemaps are free for non-commercial use only; before a commercial launch, switch the tile URL to a paid/self-hosted provider (MapTiler, Stadia, or own tiles) — a one-line change in `RepsiMap`. Tests disable tiles via `mapTilesEnabledProvider`.
+Amended 2026-12-18: CARTO now requires an API key (keyless requests get an "API key required" placeholder tile; terms in force for everyone since 1 Dec 2026). Free tiers: non-commercial up to 5M tile requests/month, commercial up to 1M/month, paid plans above that; attribution required; no proxying, device caching ≤ 30 days. The key is requested by the project owner (email sign-up at carto.com/basemaps/apikey) and passed as `MAP_TILES_KEY` (env/dev.json locally, the `MAP_TILES_KEY` repository secret for releases, a Vercel environment variable for the web build). It is a public client key that ships in every build, so restrict it to our app and domains in the CARTO dashboard. Tile URL: `basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}.png?key=…`. Builds without a key use OpenStreetMap (below).
+Amended 2026-12-18 (second): **a build without a key now shows OpenStreetMap's own tiles** instead of an empty grid, which riders read as a broken map. `MapTileSource.forKey` picks the source: key → CARTO dark, no key → `tile.openstreetmap.org`, darkened on the device with a colour matrix (`MapTileSource.night`). OSM's tile policy allows this for light use only and can block an app without notice: we send an app-specific User-Agent, show "© OpenStreetMap contributors", keep flutter_map's built-in caching and never prefetch. **Before a public launch, set `MAP_TILES_KEY` (or move to a paid or self-hosted source).**
 
 ## ADR-010 SMS provider for SOS — Proposed
 MSG91 (India, DLT-friendly) vs Twilio (global, simpler setup, pricier in India). Needed by Stage 7. Until then SOS uses push + native SMS composer fallback.
@@ -63,10 +67,10 @@ FCM (required for push) + Crashlytics. Firebase Analytics deferred (not needed f
 
 ## Packages in use (verified on Flutter 3.47.7 stable, Android + iOS)
 
-`flutter_riverpod` 3 (manual providers; codegen optional later), `go_router` 18, `drift` + `drift_flutter` (replaced EOL `sqlite3_flutter_libs`), `supabase_flutter` 2 (publishable key), `geolocator`, `permission_handler` (needs Android compileSdk 37), `connectivity_plus`, `internet_connection_checker_plus`, `battery_plus`, `device_info_plus`, `share_plus`, `uuid` (v7), `logging`, `flutter_map` + `latlong2` (ADR-009), `url_launcher` (tel: links for SOS / emergency contacts), `http` (reads public auth settings to show Google sign-in only when enabled).
+`flutter_riverpod` 3 (manual providers; codegen optional later), `go_router` 18, `drift` + `drift_flutter` (replaced EOL `sqlite3_flutter_libs`), `supabase_flutter` 2 (publishable key), `geolocator`, `permission_handler` (needs Android compileSdk 37), `connectivity_plus`, `internet_connection_checker_plus`, `battery_plus`, `device_info_plus`, `share_plus`, `uuid` (v7), `logging`, `flutter_map` + `latlong2` (ADR-009), `wakelock_plus` (keeps the screen on during a ride, ADR-018), `url_launcher` (tel: links for SOS / emergency contacts), `http` (reads public auth settings to show Google sign-in only when enabled).
 Dev: `build_runner`, `drift_dev`, `freezed`, `json_serializable`, `riverpod_generator`.
 Still to add when their stage starts: `firebase_core` + `firebase_messaging` + `firebase_crashlytics` (Stage 7), `sensors_plus` (barometer, verify support).
-Fonts: IBM Plex Sans (OFL), bundled in `app/assets/fonts` to match the REPSI brand.
+Fonts: IBM Plex Sans and Sofia Sans Extra Condensed (both OFL), bundled in `app/assets/fonts` (ADR-017).
 
 ## ADR-014 Ride upload as a SQL function, not an Edge Function — Accepted (2026-12-18)
 Amends ADR-005 for history upload only. `sync_ride(p_ride, p_points)` is a `security definer` Postgres function called over PostgREST with the rider's JWT.
@@ -75,3 +79,32 @@ Amends ADR-005 for history upload only. `sync_ride(p_ride, p_points)` is a `secu
 - **Costs:** no request gzip (PostgREST doesn't decode it) — ~270 KB per riding hour instead of ~110 KB; rate limiting is a per-user counter row (`private.rate_hits`) rather than a gateway limit.
 - **Revisit** if upload volume makes the JSON size matter or if uploads need side effects beyond Postgres.
 
+## ADR-015 Opt-in auto-join — Accepted (2026-12-18)
+Riders asked for groups to form by themselves when people ride together. Amends the V1 rule "auto-join is off".
+- **Decision:** auto-join exists, but only as a second opt-in on top of discovery (`profiles.auto_join_nearby`, off by default), and only into groups that allow it (`cycling_groups.accepts_auto_join`). The rider is told on the live ride screen and can leave in one tap; leaving stops auto-join for the rest of that ride. Rules and thresholds: docs/05 → Auto-join.
+- **Why opt-in twice:** joining a group shows precise positions to strangers. Discovery alone only shares a first name and a rough distance, so it can't imply this.
+- **V1 shape:** a `security definer` SQL function (`auto_join_nearby`, same pattern as ADR-014) that the app calls every 30 s while recording; it matches on the `ride_points` sync already uploads. No new package, no Edge Function, no service-role key.
+- **Costs / limits:** a match can lag up to ~1 min (30 s upload + 30 s check); it scans recording rides without a spatial index, fine for hundreds of riders. Tells riders in the app only (no push yet).
+- **Revisit** in Stage 8: move the rules onto `live_positions` + `discovery-tick` (pg_cron, GiST index) and add FCM push for the "you joined" notice.
+
+## ADR-016 Watch data through the phone's health store — Accepted (2026-12-18)
+Riders asked for Garmin watch data. Garmin's own Health/Activity API needs a business approval and a server integration; instead REPSI reads what Garmin Connect already shares with the phone.
+- **Decision:** read **heart rate only**, on demand, from Health Connect (Android) / Apple Health (iOS) for the ride's time window, and show average and max on the ride summary. Nothing is stored or uploaded; nothing is written back.
+- **What Garmin shares (checked 2026-12-18):** Android, after each workout: heart rate, distance, elevation, calories, cycling cadence — not HRV, VO2 max or running power. iOS: workouts without the GPS route, and only min/max heart rate for workouts (all-day heart rate does sync). So the iOS numbers are coarse; Android is the main target.
+- **Package:** `health` ^14.0.0 (carp.dk, verified publisher, MIT, 150 pub points; Flutter ≥ 3.44, Android API 26+, iOS 15+; uses the Health Connect client 1.2.0-alpha). Fits our existing build (AGP 9.1, Gradle 9.3.1, compileSdk 37). Requires `MainActivity : FlutterFragmentActivity`.
+- **Permissions:** Android `android.permission.health.READ_HEART_RATE` only, plus the Health Connect rationale intent-filter and `ViewPermissionUsageActivity` alias. Health Connect only returns data from 30 days before the permission was first granted (no `READ_HEALTH_DATA_HISTORY`).
+- **Before a store release:** Play Console Health Connect declaration (and the privacy policy it links to); on iOS, enable the HealthKit capability in Xcode with the Apple developer account — until then iOS reports "unsupported" and the card stays hidden.
+- **Revisit** if riders want live heart rate during the ride (BLE heart-rate strap/watch broadcast is the supported route, not the health store, which only fills in after the watch syncs).
+
+## ADR-017 Visual direction: sports brand, not dashboard — Accepted (2026-12-18)
+The first UI (rounded bordered cards, gradients, glows, icon boxes, tracked-out capitals) looked generated. The owner asked for an Adidas/Nike level of finish.
+- **Colour:** true black and white; photos bring the colour. Flame orange marks only what is live, current or on the route (recording, today's bar, the route line, your own dot), never a button or decoration. Amber and red mean "needs attention"; anything that is fine has no colour. No green.
+- **Type:** Sofia Sans Extra Condensed (OFL, variable, tabular figures) for headlines, numbers and buttons; IBM Plex Sans in sentence case for everything you read. At most one all-capitals headline per screen.
+- **Layout:** left-aligned, edge to edge, lists split by thin lines (`DividedColumn`); no stacks of cards, no entrance animations. Plain pages stop at 760 px (`ReadableWidth`, applied in the router). The live ride screen puts the numbers beside the map when the phone is sideways.
+- **Signature:** the slash from the REPSI logo (`SlashMark`) marks "now": the selected tab, a ride being recorded, the current step.
+- **Honest controls:** anything not built yet uses `ComingLaterTile` ("Not available yet"), never a switch that does nothing.
+- Screen tests run every screen at five sizes, including large system text and landscape (`test/features/screens_smoke_test.dart`).
+
+## ADR-018 Keep the screen on during a ride: `wakelock_plus` — Accepted (2026-12-18)
+- **Why a package:** it sets Android's `FLAG_KEEP_SCREEN_ON` / iOS's `isIdleTimerDisabled`, needs no permission, and covers web and desktop too. Maintained by Flutter Community; 1.8.0 targets Flutter 3.47.
+- **Rule:** on only while the live ride screen is open, the ride is recording and the rider's "Keep screen on" switch is on. Off when paused, finished or left. Asked for again when the app returns, because Android can rebuild the screen. A failure is logged and never touches recording.

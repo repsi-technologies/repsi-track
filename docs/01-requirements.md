@@ -19,7 +19,7 @@ Three pillars define V1. Everything else is secondary.
 | Emergency contacts (max 5) | Auto-pause | Group chat, voice |
 | Permission onboarding incl. per-OEM battery guidance | Voice announcements | Crash detection |
 | Start / pause / resume / finish / discard ride | Route deviation warning | Group split / reunion detection |
-| Live dashboard: distance, speed (cur/avg/max), duration, elevation, GPS + network + battery status strip | Long-stop / inactivity alert | Auto-join |
+| Live dashboard: distance, speed (cur/avg/max), duration, elevation, GPS + network + battery status strip | Long-stop / inactivity alert | ~~Auto-join~~ — pulled into V1 as an opt-in (ADR-015) |
 | Background tracking (Android FGS, iOS background location) | Weekly / monthly stats | Admin dashboard |
 | Offline storage + automatic idempotent sync | Ride notes | Offline maps |
 | Ride recovery after app kill / reboot | | REPSI hardware provider |

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
-import 'photos.dart';
 import 'buttons.dart';
+import 'photos.dart';
 
 /// Centered spinner with optional caption.
 class LoadingView extends StatelessWidget {
@@ -27,68 +27,79 @@ class LoadingView extends StatelessWidget {
   );
 }
 
-/// Empty state that tells the user what to do next.
+/// Empty state: what this place is for, and the next thing to do.
+///
+/// On its own page it fills the space, with the [photo] edge to edge above
+/// the text. Set [compact] inside a list that already has its own content.
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
-    required this.icon,
     required this.title,
     required this.message,
     this.actionLabel,
     this.onAction,
     this.photo,
+    this.compact = false,
   });
 
-  /// Optional cycling photo (see RidePhotos) shown instead of the plain icon.
+  /// Cycling photo, see [RidePhotos].
   final String? photo;
-  final IconData icon;
   final String title;
   final String message;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final bool compact;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(AppSpacing.xxxl),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (photo != null)
-            PhotoBadge(asset: photo!, icon: icon, width: 280, height: 150)
-          else
-            Container(
-              width: 72,
-              height: 72,
-              decoration: const BoxDecoration(
-                color: AppColors.flameSoft,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, size: 32, color: AppColors.flameBright),
-            ),
-          const SizedBox(height: AppSpacing.xl),
-          Text(
-            title,
-            style: Theme.of(context).textTheme.titleLarge,
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            message,
-            style: Theme.of(context).textTheme.bodyMedium,
-            textAlign: TextAlign.center,
-          ),
-          if (actionLabel != null) ...[
-            const SizedBox(height: AppSpacing.xxl),
-            SizedBox(
-              width: 220,
-              child: PrimaryButton(label: actionLabel!, onPressed: onAction),
-            ),
-          ],
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final words = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: compact ? t.headlineSmall : t.displaySmall),
+        const SizedBox(height: AppSpacing.md),
+        Text(message, style: t.bodyMedium),
+        if (actionLabel != null) ...[
+          const SizedBox(height: AppSpacing.xxl),
+          PrimaryButton(label: actionLabel!, onPressed: onAction),
         ],
-      ),
-    ),
-  );
+      ],
+    );
+    if (compact) return words;
+    return LayoutBuilder(
+      builder: (context, c) {
+        final photoH = photo == null ? 0.0 : c.maxHeight * 0.55;
+        return SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: c.maxHeight),
+            child: Column(
+              mainAxisAlignment: photo == null
+                  ? MainAxisAlignment.center
+                  : MainAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (photoH > 0)
+                  SizedBox(
+                    height: photoH,
+                    child: PhotoBackdrop(asset: photo!),
+                  ),
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 560),
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.page),
+                      child: SizedBox(width: double.infinity, child: words),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
 }
 
 /// Error with retry.
@@ -100,32 +111,20 @@ class ErrorState extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Center(
     child: Padding(
-      padding: const EdgeInsets.all(AppSpacing.xxxl),
+      padding: const EdgeInsets.all(AppSpacing.page),
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
-            Icons.error_outline_rounded,
-            size: 40,
-            color: AppColors.danger,
-          ),
-          const SizedBox(height: AppSpacing.md),
+          Text(message, style: Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height: AppSpacing.sm),
           Text(
-            'Something went wrong',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            message,
-            style: Theme.of(context).textTheme.bodySmall,
-            textAlign: TextAlign.center,
+            'Check your connection, then try again.',
+            style: Theme.of(context).textTheme.bodyMedium,
           ),
           if (onRetry != null) ...[
-            const SizedBox(height: AppSpacing.lg),
-            SizedBox(
-              width: 160,
-              child: SecondaryButton(label: 'Try again', onPressed: onRetry),
-            ),
+            const SizedBox(height: AppSpacing.xl),
+            SecondaryButton(label: 'Try again', onPressed: onRetry),
           ],
         ],
       ),
@@ -133,64 +132,20 @@ class ErrorState extends StatelessWidget {
   );
 }
 
-/// Thin banner shown at the top of screens while offline.
-class OfflineBanner extends StatelessWidget {
-  const OfflineBanner({
-    super.key,
-    this.message = 'Offline — your ride keeps recording and will sync later',
-  });
-  final String message;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.symmetric(
-      horizontal: AppSpacing.lg,
-      vertical: 10,
-    ),
-    color: AppColors.soft(AppColors.warning),
-    child: Row(
-      children: [
-        const Icon(Icons.cloud_off_rounded, size: 18, color: AppColors.warning),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            message,
-            style: Theme.of(context).textTheme.labelMedium
-                ?.copyWith(color: AppColors.warning),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-/// Small banner marking screens that show sample data in dev builds.
+/// Marks screens that show sample data in dev builds.
 class PreviewBanner extends StatelessWidget {
   const PreviewBanner({super.key, required this.message});
   final String message;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 8),
-    decoration: BoxDecoration(
-      color: AppColors.surfaceRaised,
-      border: Border.all(color: AppColors.border),
-      borderRadius: BorderRadius.circular(AppSpacing.radiusInput),
-    ),
-    child: Row(
-      children: [
-        const Icon(
-          Icons.science_outlined,
-          size: 16,
-          color: AppColors.textMuted,
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(message, style: Theme.of(context).textTheme.labelSmall),
-        ),
-      ],
+  Widget build(BuildContext context) => ColoredBox(
+    color: AppColors.surfaceRaised,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      child: Text(message, style: Theme.of(context).textTheme.labelSmall),
     ),
   );
 }

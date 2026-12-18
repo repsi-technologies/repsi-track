@@ -4,7 +4,7 @@ import '../theme/app_theme.dart';
 
 enum MetricSize { small, medium, large }
 
-/// Label + value + unit, the basic building block of every ride stat.
+/// A number with its unit, and its name underneath.
 class MetricTile extends StatelessWidget {
   const MetricTile({
     super.key,
@@ -12,8 +12,6 @@ class MetricTile extends StatelessWidget {
     required this.value,
     this.unit,
     this.size = MetricSize.medium,
-    this.icon,
-    this.align = CrossAxisAlignment.start,
     this.valueColor,
   });
 
@@ -21,8 +19,6 @@ class MetricTile extends StatelessWidget {
   final String value;
   final String? unit;
   final MetricSize size;
-  final IconData? icon;
-  final CrossAxisAlignment align;
   final Color? valueColor;
 
   @override
@@ -32,37 +28,21 @@ class MetricTile extends StatelessWidget {
       MetricSize.medium => AppTypography.metricL,
       MetricSize.large => AppTypography.metricXL,
     }.copyWith(color: valueColor);
-    final unitStyle = Theme.of(context).textTheme.labelMedium?.copyWith(
-      fontSize: size == MetricSize.large ? 18 : 13,
-      color: AppColors.textSecondary,
-    );
+    final unitSize = switch (size) {
+      MetricSize.small => 20.0,
+      MetricSize.medium => 26.0,
+      MetricSize.large => 36.0,
+    };
     return Semantics(
       label: '$label $value ${unit ?? ''}',
       excludeSemantics: true,
       child: Column(
-        crossAxisAlignment: align,
+        crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                Icon(icon, size: 14, color: AppColors.flameBright),
-                const SizedBox(width: 6),
-              ],
-              Flexible(
-                child: Text(
-                  label.toUpperCase(),
-                  style: AppTypography.overline,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
           FittedBox(
             fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -70,11 +50,24 @@ class MetricTile extends StatelessWidget {
               children: [
                 Text(value, style: style),
                 if (unit != null) ...[
-                  const SizedBox(width: 4),
-                  Text(unit!, style: unitStyle),
+                  SizedBox(width: size == MetricSize.large ? 10 : 4),
+                  Text(
+                    unit!,
+                    style: AppTypography.metricM.copyWith(
+                      fontSize: unitSize,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
                 ],
               ],
             ),
+          ),
+          SizedBox(height: size == MetricSize.large ? AppSpacing.md : 4),
+          Text(
+            label,
+            style: AppTypography.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ],
       ),
@@ -82,25 +75,24 @@ class MetricTile extends StatelessWidget {
   }
 }
 
-/// Evenly spaced metrics separated by hairlines (used in cards and sheets).
+/// Evenly spaced metrics on one line.
 class MetricRow extends StatelessWidget {
   const MetricRow({super.key, required this.children});
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => IntrinsicHeight(
-    child: Row(
-      children: [
-        for (var i = 0; i < children.length; i++) ...[
-          if (i > 0) const VerticalDivider(width: 24, color: AppColors.border),
-          Expanded(child: children[i]),
-        ],
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      for (var i = 0; i < children.length; i++) ...[
+        if (i > 0) const SizedBox(width: AppSpacing.lg),
+        Expanded(child: children[i]),
       ],
-    ),
+    ],
   );
 }
 
-/// Simple bar chart for weekly/monthly distances. Highlight bar in flame.
+/// Distances per day or month. The current one is flame.
 class BarChart extends StatelessWidget {
   const BarChart({
     super.key,
@@ -117,56 +109,55 @@ class BarChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final max = values.fold<double>(0, (a, b) => b > a ? b : a);
-    return SizedBox(
-      height: height,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          for (var i = 0; i < values.length; i++)
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
+    final small = Theme.of(context).textTheme.labelSmall;
+    return Semantics(
+      label: [
+        for (var i = 0; i < values.length; i++)
+          '${labels[i]} ${values[i].toStringAsFixed(1)} km',
+      ].join(', '),
+      excludeSemantics: true,
+      child: SizedBox(
+        height: height,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            for (var i = 0; i < values.length; i++) ...[
+              if (i > 0) const SizedBox(width: 6),
+              Expanded(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    Flexible(
-                      child: TweenAnimationBuilder<double>(
-                        tween: Tween(
-                          begin: 0,
-                          end: max == 0 ? 0 : values[i] / max,
-                        ),
-                        duration: Duration(milliseconds: 500 + i * 60),
-                        curve: Curves.easeOutCubic,
-                        builder: (context, f, _) => FractionallySizedBox(
-                          heightFactor: f.clamp(0.02, 1.0),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(6),
-                              gradient: i == highlightIndex
-                                  ? const LinearGradient(
-                                      colors: AppColors.energyGradient,
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                    )
-                                  : null,
-                              color: i == highlightIndex
-                                  ? null
-                                  : AppColors.surfaceHigh,
-                            ),
-                          ),
+                    Expanded(
+                      child: FractionallySizedBox(
+                        alignment: Alignment.bottomCenter,
+                        // A day without a ride still shows a thin base line.
+                        heightFactor: max == 0
+                            ? 0.02
+                            : (values[i] / max).clamp(0.02, 1.0),
+                        child: ColoredBox(
+                          color: i == highlightIndex
+                              ? AppColors.flame
+                              : AppColors.surfaceHigh,
+                          child: const SizedBox(width: double.infinity),
                         ),
                       ),
                     ),
                     const SizedBox(height: 8),
                     Text(
                       labels[i],
-                      style: Theme.of(context).textTheme.labelSmall,
+                      style: i == highlightIndex
+                          ? small?.copyWith(
+                              color: AppColors.text,
+                              fontWeight: FontWeight.w600,
+                            )
+                          : small,
                     ),
                   ],
                 ),
               ),
-            ),
-        ],
+            ],
+          ],
+        ),
       ),
     );
   }

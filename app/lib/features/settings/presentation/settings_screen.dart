@@ -11,104 +11,18 @@ import '../../auth/application/auth_providers.dart';
 import '../../tracking/application/tracking_providers.dart';
 import '../../../core/di/providers.dart';
 
-enum Units { metric, imperial }
-
-class _SettingsState {
-  const _SettingsState({
-    this.units = Units.metric,
-    this.voiceCues = false,
-    this.autoPause = true,
-    this.highAccuracy = true,
-  });
-  final Units units;
-  final bool voiceCues;
-  final bool autoPause;
-  final bool highAccuracy;
-  _SettingsState copyWith({
-    Units? units,
-    bool? voiceCues,
-    bool? autoPause,
-    bool? highAccuracy,
-  }) => _SettingsState(
-    units: units ?? this.units,
-    voiceCues: voiceCues ?? this.voiceCues,
-    autoPause: autoPause ?? this.autoPause,
-    highAccuracy: highAccuracy ?? this.highAccuracy,
-  );
-}
-
-/// Local UI preferences. Persisted with the ride engine (Stage 4).
-class _SettingsNotifier extends Notifier<_SettingsState> {
-  @override
-  _SettingsState build() => const _SettingsState();
-  void update(_SettingsState s) => state = s;
-}
-
-final _settingsProvider = NotifierProvider<_SettingsNotifier, _SettingsState>(
-  _SettingsNotifier.new,
-);
-
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final s = ref.watch(_settingsProvider);
-    final set = ref.read(_settingsProvider.notifier).update;
-
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
         padding: const EdgeInsets.all(AppSpacing.page),
         children: [
           SettingsGroup(
-            title: 'Ride',
-            children: [
-              SettingsTile(
-                icon: Icons.straighten_rounded,
-                title: 'Units',
-                trailing: SegmentedButton<Units>(
-                  segments: const [
-                    ButtonSegment(value: Units.metric, label: Text('km')),
-                    ButtonSegment(value: Units.imperial, label: Text('mi')),
-                  ],
-                  selected: {s.units},
-                  showSelectedIcon: false,
-                  onSelectionChanged: (v) => set(s.copyWith(units: v.first)),
-                ),
-              ),
-              SettingsTile(
-                icon: Icons.pause_circle_outline_rounded,
-                title: 'Auto-pause',
-                subtitle: 'Pause the timer when you stop',
-                trailing: Switch(
-                  value: s.autoPause,
-                  onChanged: (v) => set(s.copyWith(autoPause: v)),
-                ),
-              ),
-              SettingsTile(
-                icon: Icons.record_voice_over_outlined,
-                title: 'Voice cues',
-                subtitle: 'Distance and speed every km',
-                trailing: Switch(
-                  value: s.voiceCues,
-                  onChanged: (v) => set(s.copyWith(voiceCues: v)),
-                ),
-              ),
-              SettingsTile(
-                icon: Icons.gps_fixed_rounded,
-                title: 'High-accuracy GPS',
-                subtitle: 'Best route detail, uses more battery',
-                trailing: Switch(
-                  value: s.highAccuracy,
-                  onChanged: (v) => set(s.copyWith(highAccuracy: v)),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          SettingsGroup(
-            title: 'Privacy & safety',
+            title: 'Privacy and safety',
             children: [
               SettingsTile(
                 icon: Icons.lock_outline_rounded,
@@ -123,7 +37,7 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.xl),
+          const SizedBox(height: AppSpacing.section),
           SettingsGroup(
             title: 'Device',
             children: [
@@ -141,7 +55,7 @@ class SettingsScreen extends ConsumerWidget {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
                         content: Text(
-                          'Click the icon left of the address bar → Site settings to change location access.',
+                          'Click the icon left of the address bar, then Site settings, to change location access.',
                         ),
                       ),
                     );
@@ -150,12 +64,12 @@ class SettingsScreen extends ConsumerWidget {
               ),
               SettingsTile(
                 icon: Icons.wifi_rounded,
-                title: 'Connection & sync',
+                title: 'Connection and upload',
                 onTap: () => context.push(Routes.network),
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.xl),
+          const SizedBox(height: AppSpacing.section),
           SettingsGroup(
             title: 'Account',
             children: [
@@ -168,6 +82,7 @@ class SettingsScreen extends ConsumerWidget {
                 icon: Icons.logout_rounded,
                 title: 'Sign out',
                 danger: true,
+                trailing: const SizedBox.shrink(),
                 onTap: () async {
                   if (ref.read(rideRecorderProvider).active) {
                     ScaffoldMessenger.of(context).showSnackBar(
@@ -186,6 +101,8 @@ class SettingsScreen extends ConsumerWidget {
                       content: Text(
                         pending == 0
                             ? 'Your rides are uploaded.'
+                            : pending == 1
+                            ? '1 ride point hasn\'t uploaded yet. It stays on this phone and uploads after you sign back in with this account.'
                             : '$pending ride points haven\'t uploaded yet. They stay on this phone and upload after you sign back in with this account.',
                       ),
                       actions: [
@@ -208,6 +125,24 @@ class SettingsScreen extends ConsumerWidget {
                     if (context.mounted) context.go(Routes.login);
                   }
                 },
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.section),
+          const SettingsGroup(
+            title: 'Coming later',
+            children: [
+              ComingLaterTile(
+                icon: Icons.straighten_rounded,
+                title: 'Miles instead of kilometres',
+              ),
+              ComingLaterTile(
+                icon: Icons.pause_circle_outline_rounded,
+                title: 'Auto-pause',
+              ),
+              ComingLaterTile(
+                icon: Icons.record_voice_over_outlined,
+                title: 'Voice cues',
               ),
             ],
           ),

@@ -47,6 +47,7 @@ Effects: upsert `live_positions`, append to `recent_track`, update `group_member
 | `join_group` | `p_invite_code text, p_ride_id uuid = null` | `uuid` group id; `P0002` if unknown/closed; refuses if blocked |
 | `leave_group` | `p_group_id uuid` | `void`; transfers leadership or closes the group |
 | `group_member_profiles` | `p_group_id uuid` | members' display name, role, status, last_seen_at (members only) |
+| `auto_join_nearby` | `p_ride_id uuid` | `table(group_id, group_name)` — one row when the rider was just put in a group (by their own match or another rider's), else none. Opt-in only; rules in docs/05 → Auto-join |
 
 Still planned (Edge Function or RPC, decided at Stage 8): `transfer_leader`, `respond_suggestion`. Original Edge Function design kept for reference:
 

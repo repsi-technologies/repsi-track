@@ -56,6 +56,22 @@ class GroupsRepository {
   Future<void> leave(String groupId) =>
       _client.rpc('leave_group', params: {'p_group_id': groupId});
 
+  /// Opt-in auto-join (ADR-015): asks the server whether this ride now
+  /// belongs to a nearby group on the same route. The server does all the
+  /// matching and consent checks; null means nothing changed.
+  Future<AutoJoined?> autoJoinNearby(String rideId) async {
+    final rows = await _client.rpc(
+      'auto_join_nearby',
+      params: {'p_ride_id': rideId},
+    ) as List<dynamic>;
+    if (rows.isEmpty) return null;
+    final r = rows.first as Map<String, dynamic>;
+    return AutoJoined(
+      groupId: r['group_id'] as String,
+      groupName: r['group_name'] as String,
+    );
+  }
+
   Future<List<GroupMember>> members(String groupId) async {
     final rows = await _client.rpc(
       'group_member_profiles',

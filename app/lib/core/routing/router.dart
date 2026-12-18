@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../widgets/readable_width.dart';
 import '../../features/auth/application/auth_providers.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/signup_screen.dart';
@@ -82,6 +83,16 @@ class _AuthRefresh extends ChangeNotifier {
   }
 }
 
+/// Any location without a route — including an OAuth return link like
+/// `app.repsi.track://login-callback?code=…` handed over by the platform —
+/// goes to the splash, which sends the rider to login, onboarding or home.
+/// The default error page would be a dead end with no way back.
+void goToSplashOnUnknownRoute(
+  BuildContext context,
+  GoRouterState state,
+  GoRouter router,
+) => router.go(Routes.splash);
+
 final routerProvider = Provider<GoRouter>((ref) {
   final auth = ref.watch(authRepositoryProvider);
   final refresh = _AuthRefresh(auth?.authChanges());
@@ -90,6 +101,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: Routes.splash,
     refreshListenable: refresh,
+    onException: goToSplashOnUnknownRoute,
     redirect: (context, state) {
       final loc = state.matchedLocation;
       if (!Env.isBackendConfigured) {
@@ -124,7 +136,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: Routes.permissions,
-        builder: (_, _) => const PermissionsScreen(),
+        builder: (_, _) => const ReadableWidth(child: PermissionsScreen()),
       ),
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => AppShell(shell: shell),
@@ -138,7 +150,8 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: Routes.rides,
-                builder: (_, _) => const RideHistoryScreen(),
+                builder: (_, _) =>
+                    const ReadableWidth(child: RideHistoryScreen()),
               ),
             ],
           ),
@@ -146,7 +159,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: Routes.groups,
-                builder: (_, _) => const GroupsScreen(),
+                builder: (_, _) => const ReadableWidth(child: GroupsScreen()),
               ),
             ],
           ),
@@ -154,7 +167,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: Routes.profile,
-                builder: (_, _) => const ProfileScreen(),
+                builder: (_, _) => const ReadableWidth(child: ProfileScreen()),
               ),
             ],
           ),
@@ -162,12 +175,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: Routes.startRide,
-        builder: (_, _) => const StartRideScreen(),
+        builder: (_, _) => const ReadableWidth(child: StartRideScreen()),
       ),
       GoRoute(path: Routes.liveRide, builder: (_, _) => const LiveRideScreen()),
       GoRoute(
         path: Routes.network,
-        builder: (_, _) => const NetworkStatusScreen(),
+        builder: (_, _) => const ReadableWidth(child: NetworkStatusScreen()),
       ),
       GoRoute(
         path: '/ride/summary/:id',
@@ -175,15 +188,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: Routes.analytics,
-        builder: (_, _) => const RideAnalyticsScreen(),
+        builder: (_, _) => const ReadableWidth(child: RideAnalyticsScreen()),
       ),
       GoRoute(
         path: Routes.nearby,
-        builder: (_, _) => const NearbyCyclistsScreen(),
+        builder: (_, _) => const ReadableWidth(child: NearbyCyclistsScreen()),
       ),
       GoRoute(
         path: Routes.discovery,
-        builder: (_, _) => const GroupDiscoveryScreen(),
+        builder: (_, _) => const ReadableWidth(child: GroupDiscoveryScreen()),
       ),
       GoRoute(
         path: '/group/:id',
@@ -191,26 +204,37 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/group/:id/member/:memberId',
-        builder: (_, s) => MemberDetailsScreen(
-          groupId: s.pathParameters['id']!,
-          memberId: s.pathParameters['memberId']!,
+        builder: (_, s) => ReadableWidth(
+          child: MemberDetailsScreen(
+            groupId: s.pathParameters['id']!,
+            memberId: s.pathParameters['memberId']!,
+          ),
         ),
       ),
-      GoRoute(path: Routes.share, builder: (_, _) => const LiveSharingScreen()),
+      GoRoute(
+        path: Routes.share,
+        builder: (_, _) => const ReadableWidth(child: LiveSharingScreen()),
+      ),
       GoRoute(
         path: Routes.safety,
-        builder: (_, _) => const SafetyCentreScreen(),
+        builder: (_, _) => const ReadableWidth(child: SafetyCentreScreen()),
       ),
       GoRoute(
         path: Routes.notifications,
-        builder: (_, _) => const NotificationsScreen(),
+        builder: (_, _) => const ReadableWidth(child: NotificationsScreen()),
       ),
-      GoRoute(path: Routes.settings, builder: (_, _) => const SettingsScreen()),
+      GoRoute(
+        path: Routes.settings,
+        builder: (_, _) => const ReadableWidth(child: SettingsScreen()),
+      ),
       GoRoute(
         path: Routes.privacy,
-        builder: (_, _) => const PrivacySettingsScreen(),
+        builder: (_, _) => const ReadableWidth(child: PrivacySettingsScreen()),
       ),
-      GoRoute(path: Routes.about, builder: (_, _) => const AboutScreen()),
+      GoRoute(
+        path: Routes.about,
+        builder: (_, _) => const ReadableWidth(child: AboutScreen()),
+      ),
     ],
   );
 });

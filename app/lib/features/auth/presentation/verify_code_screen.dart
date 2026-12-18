@@ -190,14 +190,14 @@ class _CodeBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AnimatedContainer(
     duration: const Duration(milliseconds: 160),
-    height: 60,
+    height: 68,
     alignment: Alignment.center,
     decoration: BoxDecoration(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(AppSpacing.radiusInput),
+      color: AppColors.surfaceRaised,
+      borderRadius: BorderRadius.circular(AppSpacing.radius),
       border: Border.all(
-        color: active ? AppColors.flame : AppColors.border,
-        width: active ? 1.6 : 1,
+        color: active ? AppColors.text : Colors.transparent,
+        width: 2,
       ),
     ),
     child: Text(char, style: AppTypography.metricM),

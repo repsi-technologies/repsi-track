@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/config/env.dart';
 import '../../../core/theme/app_theme.dart';
@@ -20,50 +21,36 @@ class AboutScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(AppSpacing.page),
         children: [
-          const SizedBox(height: AppSpacing.xl),
-          const Center(child: RepsiMark(size: 72)),
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: RepsiLogo(height: 36),
+          ),
           const SizedBox(height: AppSpacing.lg),
-          const Center(child: RepsiLogo(height: 30)),
-          const SizedBox(height: 4),
-          Center(
-            child: Text(
-              'TRACK',
-              style: AppTypography.overline.copyWith(
-                letterSpacing: 6,
-                color: AppColors.flameBright,
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Center(
-            child: Text(
-              Env.isDev
-                  ? 'Version ${Env.appVersion} · ${Env.flavor.name}'
-                  : 'Version ${Env.appVersion}',
-              style: t.bodySmall,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xxl),
           Text(
-            'REPSI TRACK records your rides reliably — even without signal — shares your live location with people you trust, '
-            'and helps you find riders heading the same way. It\'s part of the REPSI family, built for riders in India first.',
-            style: t.bodyMedium,
-            textAlign: TextAlign.center,
+            Env.isDev
+                ? 'Version ${Env.appVersion} (${Env.flavor.name})'
+                : 'Version ${Env.appVersion}',
+            style: t.bodySmall,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Text(
+            'REPSI TRACK records your rides even without signal, shares them live with people you trust, and helps you find riders heading the same way. Built for riders in India first.',
+            style: t.bodyLarge,
           ),
           const SizedBox(height: AppSpacing.xxl),
           const SettingsGroup(children: [_UpdateTile()]),
           const SizedBox(height: AppSpacing.xl),
           const SettingsGroup(
             children: [
-              SettingsTile(
+              ComingLaterTile(
                 icon: Icons.description_outlined,
                 title: 'Terms of service',
               ),
-              SettingsTile(
+              ComingLaterTile(
                 icon: Icons.privacy_tip_outlined,
                 title: 'Privacy policy',
               ),
-              SettingsTile(
+              ComingLaterTile(
                 icon: Icons.mail_outline_rounded,
                 title: 'Contact support',
               ),
@@ -81,10 +68,11 @@ class AboutScreen extends StatelessWidget {
                   applicationVersion: Env.appVersion,
                 ),
               ),
-              const SettingsTile(
+              SettingsTile(
                 icon: Icons.map_outlined,
                 title: 'Map data',
-                subtitle: '© OpenStreetMap contributors · © CARTO',
+                subtitle: '© OpenStreetMap contributors. Tap to report a map mistake.',
+                onTap: _reportMap,
               ),
               const SettingsTile(
                 icon: Icons.photo_outlined,
@@ -93,13 +81,17 @@ class AboutScreen extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.xxl),
-          Center(child: Text('Made for riders. 🔥', style: t.bodySmall)),
         ],
       ),
     );
   }
 }
+
+/// OpenStreetMap's own page for fixing mistakes on the map.
+void _reportMap() => launchUrl(
+  Uri.parse('https://www.openstreetmap.org/fixthemap'),
+  mode: LaunchMode.externalApplication,
+);
 
 class _UpdateTile extends ConsumerWidget {
   const _UpdateTile();
@@ -115,7 +107,7 @@ class _UpdateTile extends ConsumerWidget {
           ? 'Checking…'
           : u != null
           ? (u.reload
-                ? 'A new version is live — tap to reload'
+                ? 'A new version is live. Tap to reload.'
                 : 'Tap to download and install')
           : Env.appVersion == 'dev'
           ? 'Off in development builds'

@@ -5,8 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:repsi_track/core/db/app_database.dart';
 import 'package:repsi_track/core/di/providers.dart';
+import 'package:repsi_track/features/tracking/application/location_access_providers.dart';
 import 'package:repsi_track/features/tracking/application/ride_recorder.dart';
 import 'package:repsi_track/features/tracking/application/tracking_providers.dart';
+import 'package:repsi_track/features/tracking/domain/location_access.dart';
 import 'package:repsi_track/features/tracking/domain/location_provider.dart';
 
 import 'track_helpers.dart';
@@ -14,6 +16,8 @@ import 'track_helpers.dart';
 void main() {
   late AppDatabase db;
   late FakeGps gps;
+  late FakeLocationAccess access;
+  late FakeNotificationAccess notifications;
   late DateTime now;
 
   ProviderContainer boot() {
@@ -24,6 +28,8 @@ void main() {
         clockProvider.overrideWithValue(() => now),
         riderWeightProvider.overrideWithValue(70),
         currentUserIdProvider.overrideWithValue('u1'),
+        locationAccessServiceProvider.overrideWithValue(access),
+        notificationAccessServiceProvider.overrideWithValue(notifications),
       ],
     );
     addTearDown(c.dispose);
@@ -53,6 +59,8 @@ void main() {
   setUp(() {
     db = AppDatabase(NativeDatabase.memory());
     gps = FakeGps();
+    access = FakeLocationAccess();
+    notifications = FakeNotificationAccess();
     now = DateTime.utc(2026, 12, 18, 6);
   });
   tearDown(() => db.close());
@@ -195,6 +203,82 @@ void main() {
     expect(c.read(rideRecorderProvider).gpsIssue, isNull);
     expect(gps.starts, 2);
   });
+
+  Future<ProviderContainer> pausedByRevokedPermission() async {
+    final c = boot();
+    await rec(c).start();
+    await ride(c, fixes: 3);
+    gps.fail(
+      Exception("User denied permissions to access the device's location."),
+    );
+    await Future<void>.delayed(Duration.zero);
+    await rec(c).drained;
+    expect(c.read(rideRecorderProvider).gpsIssue, contains('removed'));
+    return c;
+  }
+
+  test('Resume asks for a removed location permission again', () async {
+    final c = await pausedByRevokedPermission();
+    gps.readiness = ProviderReadiness.permissionDenied;
+    access.onRequest = () => gps.readiness = ProviderReadiness.ready;
+
+    await rec(c).retryGps(); // the banner's Resume
+    final s = c.read(rideRecorderProvider);
+    expect(access.requests, 1);
+    expect(s.phase, RecorderPhase.recording);
+    expect(s.gpsIssue, isNull);
+    expect(gps.starts, 2);
+  });
+
+  test('Resume stays paused when the rider says no again', () async {
+    final c = await pausedByRevokedPermission();
+    gps.readiness = ProviderReadiness.permissionDenied;
+
+    await rec(c).resume(); // the big Resume button
+    final s = c.read(rideRecorderProvider);
+    expect(access.requests, 1);
+    expect(s.phase, RecorderPhase.paused);
+    expect(s.gpsIssue, contains('needed to keep recording'));
+    expect(gps.starts, 1, reason: 'GPS must not restart without permission');
+    expect(
+      (await db.select(db.localRides).getSingle()).status,
+      RideStatus.paused,
+    );
+  });
+
+  test('Resume opens Settings when Android no longer asks', () async {
+    final c = await pausedByRevokedPermission();
+    gps.readiness = ProviderReadiness.permissionDeniedForever;
+
+    await rec(c).retryGps();
+    expect(access.requests, 0);
+    expect(access.settingsOpened, 1);
+    expect(c.read(rideRecorderProvider).phase, RecorderPhase.paused);
+    expect(c.read(rideRecorderProvider).gpsIssue, contains('Settings'));
+  });
+
+  test('start asks for the notification permission when Android can', () async {
+    final c = boot();
+    notifications
+      ..status = LocationAccess.denied
+      ..answer = LocationAccess.denied; // rider says no
+    await rec(c).start();
+    expect(notifications.requests, 1);
+    expect(c.read(rideRecorderProvider).phase, RecorderPhase.recording);
+  });
+
+  test(
+    'start does not ask again once notifications are allowed or blocked',
+    () async {
+      for (final status in [LocationAccess.granted, LocationAccess.blocked]) {
+        notifications = FakeNotificationAccess()..status = status;
+        final c = boot();
+        await rec(c).start();
+        expect(notifications.requests, 0, reason: '$status');
+        await rec(c).discard();
+      }
+    },
+  );
 
   test('no ride is created when location is not allowed', () async {
     final c = boot();

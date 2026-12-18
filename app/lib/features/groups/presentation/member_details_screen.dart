@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
-import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/buttons.dart';
 import '../../../core/widgets/cards.dart';
 import '../../../core/widgets/map_view.dart';
@@ -35,137 +34,97 @@ class MemberDetailsScreen extends ConsumerWidget {
       return Scaffold(
         appBar: AppBar(),
         body: const EmptyState(
-          icon: Icons.person_off_outlined,
           title: 'Rider not found',
           message: 'They may have left the group.',
         ),
       );
     }
     final statusColor = switch (m.status) {
-      MemberStatus.active => AppColors.success,
+      MemberStatus.active => AppColors.flame,
       MemberStatus.paused => AppColors.warning,
       _ => AppColors.textMuted,
     };
 
     return Scaffold(
-      appBar: AppBar(title: Text(m.name)),
+      appBar: AppBar(),
       body: ListView(
-        padding: const EdgeInsets.all(AppSpacing.page),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.page,
+          0,
+          AppSpacing.page,
+          AppSpacing.page,
+        ),
         children: [
-          Row(
+          Text(m.name, style: t.displaySmall),
+          const SizedBox(height: AppSpacing.md),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
             children: [
-              RiderAvatar(
-                name: m.name,
-                size: 64,
-                ringColor: m.isLeader ? AppColors.flame : null,
+              StatusPill(
+                label: m.status.label,
+                color: statusColor,
+                icon: Icons.circle,
               ),
-              const SizedBox(width: AppSpacing.lg),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(m.name, style: t.titleLarge),
-                    const SizedBox(height: 4),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        StatusPill(
-                          label: m.status.label,
-                          color: statusColor,
-                          dense: true,
-                        ),
-                        if (m.isLeader)
-                          const StatusPill(
-                            label: 'Leader',
-                            color: AppColors.flame,
-                            icon: Icons.star_rounded,
-                            dense: true,
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
+              if (m.isLeader) const StatusPill(label: 'Leader'),
             ],
           ),
-          const SizedBox(height: AppSpacing.xl),
+          const SizedBox(height: AppSpacing.xxl),
           if (m.position != null) ...[
-            ClipRRect(
-              borderRadius: BorderRadius.circular(AppSpacing.radiusCard),
-              child: SizedBox(
-                height: 200,
-                child: RepsiMap(
-                  center: m.position!,
-                  zoom: 16,
-                  interactive: false,
-                  riders: [
-                    MapRider(
-                      id: m.userId,
-                      name: m.name,
-                      position: m.position!,
-                      online: m.isOnline,
-                      isLeader: m.isLeader,
-                    ),
-                  ],
-                ),
+            SizedBox(
+              height: 220,
+              child: RepsiMap(
+                center: m.position!,
+                zoom: 16,
+                interactive: false,
+                riders: [
+                  MapRider(
+                    id: m.userId,
+                    name: m.name,
+                    position: m.position!,
+                    online: m.isOnline,
+                    isLeader: m.isLeader,
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacing.xxl),
           ],
-          RepsiCard(
-            child: MetricRow(
-              children: [
-                MetricTile(
-                  label: 'Speed',
-                  value: m.speedMps == null ? '—' : Fmt.kmh(m.speedMps!),
-                  unit: 'km/h',
-                  size: MetricSize.small,
-                ),
+          MetricRow(
+            children: [
+              MetricTile(
+                label: 'Speed',
+                value: m.speedMps == null ? '0.0' : Fmt.kmh(m.speedMps!),
+                unit: 'km/h',
+                size: MetricSize.small,
+              ),
+              if (m.rideDistanceM != null)
                 MetricTile(
                   label: 'Ridden',
-                  value: m.rideDistanceM == null
-                      ? '—'
-                      : Fmt.km(m.rideDistanceM!),
+                  value: Fmt.km(m.rideDistanceM!),
                   unit: 'km',
                   size: MetricSize.small,
                 ),
+              if (m.distanceFromLeaderM != null)
                 MetricTile(
                   label: 'From leader',
-                  value: m.distanceFromLeaderM == null
-                      ? '—'
-                      : Fmt.metres(m.distanceFromLeaderM!),
+                  value: Fmt.metres(m.distanceFromLeaderM!),
                   size: MetricSize.small,
                 ),
-              ],
-            ),
+            ],
           ),
-          const SizedBox(height: AppSpacing.md),
-          RepsiCard(
-            child: Row(
-              children: [
-                Icon(
-                  m.isOnline
-                      ? Icons.wifi_tethering_rounded
-                      : Icons.portable_wifi_off_rounded,
-                  color: statusColor,
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Text(
-                    m.isOnline
-                        ? 'Last update ${Fmt.ago(DateTime.now().toUtc().difference(m.lastSeen))}'
-                        : 'Offline since ${Fmt.ago(DateTime.now().toUtc().difference(m.lastSeen))}. They stay in the group — their phone may be in a dead zone.',
-                    style: t.bodySmall,
-                  ),
-                ),
-              ],
-            ),
+          const SizedBox(height: AppSpacing.xxl),
+          InfoRow(
+            icon: m.isOnline
+                ? Icons.wifi_tethering_rounded
+                : Icons.portable_wifi_off_rounded,
+            text: m.isOnline
+                ? 'Last update ${Fmt.ago(DateTime.now().toUtc().difference(m.lastSeen))}'
+                : 'Last seen ${Fmt.ago(DateTime.now().toUtc().difference(m.lastSeen))}. They stay in the group, as their phone may just be out of signal.',
           ),
           const SizedBox(height: AppSpacing.xxl),
           SecondaryButton(
             label: 'Report or block',
-            icon: Icons.flag_outlined,
             onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
                 content: Text(

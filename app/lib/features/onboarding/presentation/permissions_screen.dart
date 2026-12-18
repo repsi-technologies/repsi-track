@@ -7,7 +7,7 @@ import 'package:permission_handler/permission_handler.dart';
 import '../../../core/routing/router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/buttons.dart';
-import '../../../core/widgets/status.dart';
+import '../../../core/widgets/cards.dart';
 import '../../tracking/application/location_access_providers.dart';
 import '../../tracking/domain/location_access.dart';
 
@@ -141,7 +141,7 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-              'Location is blocked for this site. Click the icon left of the address bar → Site settings → Location → Allow.',
+              'Location is blocked for this site. Click the icon left of the address bar, open Site settings, and set Location to Allow.',
             ),
           ),
         );
@@ -161,39 +161,39 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     return Scaffold(
-      backgroundColor: AppColors.ink,
       body: SafeArea(
         child: Column(
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.all(AppSpacing.xxl),
+                padding: const EdgeInsets.all(AppSpacing.page),
                 children: [
-                  Text('Before your first ride', style: t.headlineMedium),
+                  Text('Before your first ride', style: t.displaySmall),
                   const SizedBox(height: AppSpacing.sm),
                   Text(
                     'REPSI TRACK only uses your location during a ride you start. Your exact position is shared only with your group and people you send a link to.',
                     style: t.bodyMedium,
                   ),
                   const SizedBox(height: AppSpacing.xxl),
-                  for (final item in _visible) ...[
-                    _PermissionCard(
-                      item: item,
-                      status: _status[item.kind],
-                      onAllow: () => _request(item),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                  ],
+                  DividedColumn(
+                    children: [
+                      for (final item in _visible)
+                        _PermissionRow(
+                          item: item,
+                          status: _status[item.kind],
+                          onAllow: () => _request(item),
+                        ),
+                    ],
+                  ),
                 ],
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(AppSpacing.xxl),
+              padding: const EdgeInsets.all(AppSpacing.page),
               child: Column(
                 children: [
                   PrimaryButton(
                     label: 'Start riding',
-                    icon: Icons.pedal_bike_rounded,
                     onPressed: () => context.go(Routes.home),
                   ),
                   if (!_locationGranted)
@@ -214,8 +214,8 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
   }
 }
 
-class _PermissionCard extends StatelessWidget {
-  const _PermissionCard({
+class _PermissionRow extends StatelessWidget {
+  const _PermissionRow({
     required this.item,
     required this.status,
     required this.onAllow,
@@ -226,67 +226,29 @@ class _PermissionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
     final granted = status == LocationAccess.granted;
     final blocked = status == LocationAccess.blocked;
     final unsupported = status == LocationAccess.unsupported;
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusCard),
-        border: Border.all(
-          color: granted
-              ? AppColors.flame.withValues(alpha: 0.5)
-              : AppColors.border,
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      child: ListTile(
+        leading: Icon(item.icon),
+        title: Text(item.optional ? '${item.title} (optional)' : item.title),
+        subtitle: Text(
+          unsupported
+              ? 'Not available on this device. Recording rides needs the phone app.'
+              : item.why,
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(item.icon, color: AppColors.flameBright),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(child: Text(item.title, style: t.titleMedium)),
-              if (granted)
-                const StatusPill(
-                  label: 'Allowed',
-                  color: AppColors.success,
-                  icon: Icons.check_rounded,
-                  dense: true,
-                )
-              else if (item.optional)
-                Text('Optional', style: t.labelSmall),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            unsupported
-                ? 'Not available on this device — ride tracking needs the phone app.'
-                : item.why,
-            style: t.bodySmall,
-          ),
-          if (!granted && !unsupported) ...[
-            const SizedBox(height: AppSpacing.md),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: FilledButton.tonal(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 44),
-                  backgroundColor: AppColors.flameSoft,
-                  foregroundColor: AppColors.flameBright,
-                ),
+        trailing: granted
+            ? const Icon(Icons.check_rounded, semanticLabel: 'Allowed')
+            : unsupported
+            ? null
+            : FilledButton(
                 onPressed: onAllow,
                 child: Text(
-                  blocked
-                      ? (kIsWeb ? 'How to allow' : 'Open settings')
-                      : 'Allow',
+                  blocked ? (kIsWeb ? 'How to' : 'Settings') : 'Allow',
                 ),
               ),
-            ),
-          ],
-        ],
       ),
     );
   }

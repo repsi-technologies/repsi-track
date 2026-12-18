@@ -25,6 +25,7 @@ class ProfileRepository {
     double? weightKg,
     bool clearWeight = false,
     bool? discoveryEnabled,
+    bool? autoJoinNearby,
     int? privacyZoneM,
     bool markOnboarded = false,
   }) async {
@@ -35,6 +36,7 @@ class ProfileRepository {
       'weight_kg': ?weightKg,
       if (clearWeight) 'weight_kg': null,
       'discovery_enabled': ?discoveryEnabled,
+      'auto_join_nearby': ?autoJoinNearby,
       'privacy_zone_m': ?privacyZoneM,
       if (markOnboarded)
         'onboarded_at': DateTime.now().toUtc().toIso8601String(),

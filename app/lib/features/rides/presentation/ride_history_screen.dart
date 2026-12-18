@@ -7,7 +7,6 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/cards.dart';
 import '../../../core/widgets/metrics.dart';
-import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/photos.dart';
 import '../../../core/widgets/states.dart';
 import '../application/rides_providers.dart';
@@ -36,17 +35,17 @@ class RideHistoryScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Rides'),
-        centerTitle: false,
         actions: [
-          IconButton(
-            tooltip: 'Analytics',
-            icon: const Icon(Icons.insights_rounded),
+          TextButton(
             onPressed: () => context.push(Routes.analytics),
+            child: const Text('All stats'),
           ),
+          const SizedBox(width: AppSpacing.sm),
         ],
       ),
       body: rides.when(
+        // Rides are re-read after every upload; keep showing them.
+        skipLoadingOnReload: true,
         loading: () => const LoadingView(),
         error: (e, _) => ErrorState(
           message: 'Couldn\'t load rides',
@@ -56,9 +55,8 @@ class RideHistoryScreen extends ConsumerWidget {
           if (all.isEmpty) {
             return EmptyState(
               photo: RidePhotos.fog,
-              icon: Icons.route_outlined,
               title: 'No rides yet',
-              message: 'Your rides appear here with route, speed and climbing — even ones recorded offline.',
+              message: 'Your rides appear here with route, speed and climbing, even when you record them offline.',
               actionLabel: 'Start a ride',
               onAction: () => context.push(Routes.startRide),
             );
@@ -78,34 +76,38 @@ class RideHistoryScreen extends ConsumerWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.page,
-                AppSpacing.sm,
+                0,
                 AppSpacing.page,
                 AppSpacing.xxxl,
               ),
               children: [
-                RepsiCard(
-                  child: MetricRow(
-                    children: [
-                      MetricTile(
-                        label: 'Total',
-                        value: totalKm.toStringAsFixed(0),
-                        unit: 'km',
-                        size: MetricSize.small,
-                      ),
-                      MetricTile(
-                        label: 'Rides',
-                        value: '${all.length}',
-                        size: MetricSize.small,
-                      ),
-                      MetricTile(
-                        label: 'Time',
-                        value: Fmt.durationShort(totalTime),
-                        size: MetricSize.small,
-                      ),
-                    ],
-                  ),
+                Text(
+                  'RIDES',
+                  semanticsLabel: 'Rides',
+                  style: Theme.of(context).textTheme.displayLarge,
                 ),
-                const SizedBox(height: AppSpacing.lg),
+                const SizedBox(height: AppSpacing.xxl),
+                MetricRow(
+                  children: [
+                    MetricTile(
+                      label: 'Total',
+                      value: totalKm.toStringAsFixed(0),
+                      unit: 'km',
+                      size: MetricSize.small,
+                    ),
+                    MetricTile(
+                      label: 'Rides',
+                      value: '${all.length}',
+                      size: MetricSize.small,
+                    ),
+                    MetricTile(
+                      label: 'Time',
+                      value: Fmt.durationShort(totalTime),
+                      size: MetricSize.small,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.xxl),
                 SegmentedButton<_Filter>(
                   segments: const [
                     ButtonSegment(value: _Filter.all, label: Text('All')),
@@ -137,38 +139,23 @@ class RideHistoryScreen extends ConsumerWidget {
   }
 
   List<Widget> _grouped(BuildContext context, List<RideRecord> list) {
-    final out = <Widget>[];
-    String? lastHeader;
-    var i = 0;
+    final now = DateTime.now().toUtc();
+    final weeks = <String, List<RideRecord>>{};
     for (final r in list) {
-      final days = DateTime.now().toUtc().difference(r.startedAt).inDays;
-      final header = days < 7
-          ? 'THIS WEEK'
+      final days = now.difference(r.startedAt).inDays;
+      final name = days < 7
+          ? 'This week'
           : days < 14
-          ? 'LAST WEEK'
-          : 'EARLIER';
-      if (header != lastHeader) {
-        out.add(
-          Padding(
-            padding: const EdgeInsets.only(
-              top: AppSpacing.md,
-              bottom: AppSpacing.sm,
-            ),
-            child: Text(header, style: AppTypography.overline),
-          ),
-        );
-        lastHeader = header;
-      }
-      out.add(
-        FadeSlideIn(
-          delay: Duration(milliseconds: 40 * i++),
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-            child: RideCard(ride: r),
-          ),
-        ),
-      );
+          ? 'Last week'
+          : 'Earlier';
+      weeks.putIfAbsent(name, () => []).add(r);
     }
-    return out;
+    return [
+      for (final MapEntry(key: name, value: rides) in weeks.entries) ...[
+        const SizedBox(height: AppSpacing.xl),
+        SectionHeader(title: name),
+        DividedColumn(children: [for (final r in rides) RideCard(ride: r)]),
+      ],
+    ];
   }
 }

@@ -31,18 +31,8 @@ class RiderAvatar extends StatelessWidget {
         .toUpperCase();
   }
 
-  // Stable, warm tints derived from the name (no green/teal to keep one accent).
-  static const _tints = [
-    Color(0xFF3A2A22),
-    Color(0xFF33281F),
-    Color(0xFF2E2A33),
-    Color(0xFF2A2F36),
-    Color(0xFF3A2526),
-  ];
-
   @override
   Widget build(BuildContext context) {
-    final bg = _tints[name.hashCode.abs() % _tints.length];
     final avatar = Container(
       width: size,
       height: size,
@@ -54,15 +44,10 @@ class RiderAvatar extends StatelessWidget {
             : Border.all(color: ringColor!, width: 2),
       ),
       child: CircleAvatar(
-        backgroundColor: bg,
+        backgroundColor: AppColors.surfaceHigh,
         child: Text(
           _initials,
-          style: TextStyle(
-            fontFamily: AppTypography.family,
-            fontWeight: FontWeight.w600,
-            fontSize: size * 0.34,
-            color: AppColors.text,
-          ),
+          style: AppTypography.metricM.copyWith(fontSize: size * 0.46),
         ),
       ),
     );

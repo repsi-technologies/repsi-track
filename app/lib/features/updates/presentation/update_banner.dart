@@ -23,47 +23,29 @@ class UpdateBanner extends ConsumerWidget {
     if (u == null) return const SizedBox.shrink();
     final t = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.md,
-          AppSpacing.md,
-          AppSpacing.md,
-        ),
-        decoration: BoxDecoration(
-          color: AppColors.flameSoft,
-          borderRadius: BorderRadius.circular(AppSpacing.radiusCard),
-          border: Border.all(color: AppColors.flame.withValues(alpha: 0.6)),
-        ),
-        child: Row(
-          children: [
-            const Icon(
-              Icons.system_update_alt_rounded,
-              color: AppColors.flameBright,
+      padding: const EdgeInsets.only(top: AppSpacing.lg),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Update available', style: t.titleSmall),
+                Text(
+                  u.reload
+                      ? 'A new version of REPSI TRACK is live.'
+                      : 'Version ${u.version} is ready to install.',
+                  style: t.bodySmall,
+                ),
+              ],
             ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Update available', style: t.titleSmall),
-                  Text(
-                    u.reload
-                        ? 'A new version of REPSI TRACK is live.'
-                        : 'Version ${u.version} is ready to install.',
-                    style: t.bodySmall,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            FilledButton(
-              onPressed: () => installUpdate(u),
-              child: Text(u.reload ? 'Reload' : 'Update'),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          FilledButton(
+            onPressed: () => installUpdate(u),
+            child: Text(u.reload ? 'Reload' : 'Update'),
+          ),
+        ],
       ),
     );
   }

@@ -4,12 +4,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/routing/router.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/buttons.dart';
 import '../../../core/widgets/cards.dart';
 import '../../../core/widgets/metrics.dart';
 import '../../../core/widgets/states.dart';
-import '../../../core/widgets/status.dart';
 import '../../auth/application/auth_providers.dart';
 import '../../rides/application/rides_providers.dart';
 import '../application/profile_providers.dart';
@@ -29,8 +27,6 @@ class ProfileScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Profile'),
-        centerTitle: false,
         actions: [
           IconButton(
             tooltip: 'Settings',
@@ -47,118 +43,71 @@ class ProfileScreen extends ConsumerWidget {
         ),
         data: (p) => p == null
             ? const EmptyState(
-                icon: Icons.person_off_outlined,
                 title: 'Signed out',
                 message: 'Sign in to see your profile.',
               )
             : ListView(
-                padding: const EdgeInsets.all(AppSpacing.page),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.page,
+                  0,
+                  AppSpacing.page,
+                  AppSpacing.section,
+                ),
                 children: [
-                  Center(
-                    child: RiderAvatar(
-                      name: p.displayName,
-                      size: 88,
-                      ringColor: AppColors.flame,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
                   Text(
-                    p.displayName,
-                    style: t.headlineSmall,
-                    textAlign: TextAlign.center,
+                    p.displayName.toUpperCase(),
+                    semanticsLabel: p.displayName,
+                    style: t.displayLarge,
                   ),
-                  if (email != null)
-                    Text(
-                      email,
-                      style: t.bodySmall,
-                      textAlign: TextAlign.center,
-                    ),
-                  const SizedBox(height: AppSpacing.md),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 6,
-                    runSpacing: 6,
+                  if (email != null) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(email, style: t.bodyMedium),
+                  ],
+                  const SizedBox(height: AppSpacing.xxxl),
+                  MetricRow(
                     children: [
-                      if (p.experience != null)
-                        StatusPill(
-                          label: p.experience!.label,
-                          color: AppColors.flame,
-                          dense: true,
-                        ),
-                      if (p.bikeType != null)
-                        StatusPill(
-                          label: '${p.bikeType!.label} bike',
-                          color: AppColors.textSecondary,
-                          dense: true,
-                        ),
-                      StatusPill(
-                        label: p.discoveryEnabled ? 'Discoverable' : 'Hidden',
-                        color: p.discoveryEnabled
-                            ? AppColors.success
-                            : AppColors.textMuted,
-                        icon: p.discoveryEnabled
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined,
-                        dense: true,
+                      MetricTile(
+                        label: 'Ridden',
+                        value: totalKm.toStringAsFixed(0),
+                        unit: 'km',
+                      ),
+                      MetricTile(label: 'Rides', value: '${rides.length}'),
+                      MetricTile(
+                        label: 'Climbed',
+                        value: climb.toStringAsFixed(0),
+                        unit: 'm',
                       ),
                     ],
                   ),
-                  const SizedBox(height: AppSpacing.xl),
-                  RepsiCard(
-                    child: MetricRow(
-                      children: [
-                        MetricTile(
-                          label: 'Total',
-                          value: totalKm.toStringAsFixed(0),
-                          unit: 'km',
-                          size: MetricSize.small,
-                        ),
-                        MetricTile(
-                          label: 'Rides',
-                          value: '${rides.length}',
-                          size: MetricSize.small,
-                        ),
-                        MetricTile(
-                          label: 'Climbed',
-                          value: climb.toStringAsFixed(0),
-                          unit: 'm',
-                          size: MetricSize.small,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
-                  SettingsGroup(
+                  const SizedBox(height: AppSpacing.section),
+                  DividedColumn(
                     children: [
                       SettingsTile(
-                        icon: Icons.edit_outlined,
+                        icon: Icons.person_outline_rounded,
                         title: 'Edit profile',
+                        subtitle: [
+                          if (p.experience != null) p.experience!.label,
+                          if (p.bikeType != null) '${p.bikeType!.label} bike',
+                        ].join(', ').nullIfEmpty,
                         onTap: () => _edit(context, p),
                       ),
                       SettingsTile(
-                        icon: Icons.insights_rounded,
-                        title: 'Analytics',
+                        icon: Icons.bar_chart_rounded,
+                        title: 'All stats',
                         onTap: () => context.push(Routes.analytics),
+                      ),
+                      SettingsTile(
+                        icon: Icons.lock_outline_rounded,
+                        title: 'Privacy',
+                        subtitle: p.discoveryEnabled
+                            ? 'Nearby riders can find you'
+                            : 'Hidden from nearby riders',
+                        onTap: () => context.push(Routes.privacy),
                       ),
                       SettingsTile(
                         icon: Icons.health_and_safety_outlined,
                         title: 'Safety centre',
                         onTap: () => context.push(Routes.safety),
-                      ),
-                      SettingsTile(
-                        icon: Icons.lock_outline_rounded,
-                        title: 'Privacy',
-                        onTap: () => context.push(Routes.privacy),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
-                  SettingsGroup(
-                    children: [
-                      SettingsTile(
-                        icon: Icons.settings_outlined,
-                        title: 'Settings',
-                        onTap: () => context.push(Routes.settings),
                       ),
                       SettingsTile(
                         icon: Icons.info_outline_rounded,
@@ -179,6 +128,10 @@ class ProfileScreen extends ConsumerWidget {
         isScrollControlled: true,
         builder: (_) => _EditProfileSheet(profile: p),
       );
+}
+
+extension on String {
+  String? get nullIfEmpty => isEmpty ? null : this;
 }
 
 class _EditProfileSheet extends ConsumerStatefulWidget {
@@ -251,7 +204,7 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Edit profile', style: t.titleLarge),
+              Text('Edit profile', style: t.headlineMedium),
               const SizedBox(height: AppSpacing.lg),
               TextFormField(
                 controller: _name,
@@ -284,7 +237,7 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
                 },
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('EXPERIENCE', style: AppTypography.overline),
+              const Text('Experience', style: AppTypography.label),
               const SizedBox(height: AppSpacing.sm),
               Wrap(
                 spacing: 8,
@@ -299,7 +252,7 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
                 ],
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('BIKE', style: AppTypography.overline),
+              const Text('Bike', style: AppTypography.label),
               const SizedBox(height: AppSpacing.sm),
               Wrap(
                 spacing: 8,

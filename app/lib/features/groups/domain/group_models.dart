@@ -98,3 +98,11 @@ class GroupSuggestion {
   final DateTime expiresAt;
   final String? existingGroupName;
 }
+
+/// The group a rider was just put in by opt-in auto-join (ADR-015).
+class AutoJoined {
+  const AutoJoined({required this.groupId, required this.groupName});
+
+  final String groupId;
+  final String groupName;
+}

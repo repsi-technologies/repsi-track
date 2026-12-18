@@ -11,12 +11,14 @@ import '../../../core/models/geo_point.dart';
 import '../../../core/utils/geo.dart';
 import '../../../core/utils/ids.dart';
 import '../data/local_ride_store.dart';
+import '../domain/location_access.dart';
 import '../domain/location_provider.dart';
 import '../domain/location_sample.dart';
 import '../domain/point_filter.dart';
 import '../domain/ride_metrics.dart';
 import '../domain/ride_summary.dart';
 import '../domain/track_point.dart';
+import 'location_access_providers.dart';
 import 'tracking_providers.dart';
 
 final _log = Logger('recorder');
@@ -160,6 +162,7 @@ class RideRecorder extends Notifier<RecorderState> {
     if (readiness != ProviderReadiness.ready) {
       throw RideStartException(readiness);
     }
+    await _askForRideNotification();
     final id = newId();
     final now = _now();
     await _store.createRide(
@@ -197,6 +200,11 @@ class RideRecorder extends Notifier<RecorderState> {
   /// Resumes recording. Foreground only (see [start]).
   Future<void> resume() async {
     if (state.phase != RecorderPhase.paused) return;
+    final issue = await _ensureLocation();
+    if (issue != null) {
+      state = state.copyWith(gpsIssue: () => issue);
+      return;
+    }
     final now = _now();
     final pauses = [...state.pauses];
     if (pauses.isNotEmpty && pauses.last.end == null) {
@@ -218,6 +226,41 @@ class RideRecorder extends Notifier<RecorderState> {
     if (state.phase != RecorderPhase.recording) return;
     state = state.copyWith(gpsIssue: () => null);
     _listen();
+  }
+
+  /// Before GPS restarts mid-ride: asks again for a location permission that
+  /// was removed, or opens Settings when Android won't ask any more. Returns
+  /// why recording can't continue, or null when it can.
+  Future<String?> _ensureLocation() async {
+    var readiness = await _gps.checkReadiness();
+    final access = ref.read(locationAccessServiceProvider);
+    if (readiness == ProviderReadiness.permissionDenied) {
+      await access.request();
+      readiness = await _gps.checkReadiness();
+    }
+    switch (readiness) {
+      case ProviderReadiness.ready:
+        return null;
+      case ProviderReadiness.permissionDenied:
+        return 'Location permission is needed to keep recording.';
+      case ProviderReadiness.permissionDeniedForever:
+        await access.openSettings();
+        return 'Location is blocked for REPSI TRACK. Allow it in Settings, then tap Resume.';
+      case ProviderReadiness.servicesDisabled:
+        return 'Location is turned off. Turn it on, then tap Resume.';
+      case ProviderReadiness.deviceUnavailable:
+        return "Location isn't available on this device.";
+    }
+  }
+
+  /// Android 13+: without the notification permission the ride notification
+  /// is hidden, so ask once per start while Android still shows the prompt.
+  /// Recording never depends on the answer.
+  Future<void> _askForRideNotification() async {
+    final notifications = ref.read(notificationAccessServiceProvider);
+    if (await notifications.check() == LocationAccess.denied) {
+      await notifications.request();
+    }
   }
 
   /// Location failed mid-ride (permission revoked, GPS switched off): pause

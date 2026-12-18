@@ -47,11 +47,10 @@ class _GroupDiscoveryScreenState extends ConsumerState<GroupDiscoveryScreen> {
     final s = ref.watch(previewSuggestionProvider);
     if (s == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Group discovery')),
+        appBar: AppBar(),
         body: EmptyState(
-          icon: Icons.groups_2_outlined,
           title: 'No suggestions right now',
-          message: 'When opted-in riders are heading the same way within ~300 m for a couple of minutes, you\'ll get a suggestion here.',
+          message: 'Ride within about 300 m of others heading the same way for a couple of minutes, and you\'ll get a suggestion here. Both of you need to allow it.',
           actionLabel: 'Privacy settings',
           onAction: () => context.push(Routes.privacy),
         ),
@@ -61,108 +60,54 @@ class _GroupDiscoveryScreenState extends ConsumerState<GroupDiscoveryScreen> {
     final secs = left.isNegative ? 0 : left.inSeconds;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Group discovery')),
+      appBar: AppBar(),
       body: SafeArea(
         child: Column(
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.all(AppSpacing.page),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.page,
+                ),
                 children: [
-                  GradientCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'RIDERS HEADING YOUR WAY',
-                          style: AppTypography.overline.copyWith(
-                            color: Colors.white.withValues(alpha: 0.85),
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-                        Text(
-                          '${s.riders.length} riders nearby',
-                          style: t.headlineMedium?.copyWith(
-                            color: Colors.white,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          s.routeHint,
-                          style: t.bodyMedium?.copyWith(
-                            color: Colors.white.withValues(alpha: 0.9),
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.lg),
-                        SizedBox(
-                          height: 44,
-                          child: Stack(
-                            children: [
-                              for (var i = 0; i < s.riders.length; i++)
-                                Positioned(
-                                  left: i * 30.0,
-                                  child: RiderAvatar(
-                                    name: s.riders[i].firstName,
-                                    size: 44,
-                                    ringColor: Colors.white,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
-                  const SectionHeader(title: 'Who\'s there'),
-                  RepsiCard(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppSpacing.xs,
-                    ),
-                    child: Column(
-                      children: [
-                        for (final r in s.riders)
-                          ListTile(
-                            leading: RiderAvatar(name: r.firstName, size: 36),
-                            title: Text(r.firstName),
-                            subtitle: Text(
-                              '${r.distanceBucket} ${r.direction == RelativeDirection.ahead
-                                  ? 'ahead'
-                                  : r.direction == RelativeDirection.behind
-                                  ? 'behind'
-                                  : 'alongside'}',
-                            ),
-                            trailing: Text(
-                              '~${r.speedKmh} km/h',
-                              style: t.labelMedium,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
-                  RepsiCard(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Icon(
-                          Icons.lock_outline_rounded,
-                          color: AppColors.flameBright,
-                        ),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(
-                          child: Text(
-                            'If you join, group members see your live position on the map. You can leave at any time and sharing stops immediately.',
-                            style: t.bodySmall,
-                          ),
-                        ),
-                      ],
-                    ),
+                  Text(
+                    '${s.riders.length} RIDERS GOING YOUR WAY',
+                    style: t.displayLarge,
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  const PreviewBanner(
-                    message: 'Preview suggestion — live matching arrives in Stage 8.',
+                  Text(s.routeHint, style: t.bodyMedium),
+                  const SizedBox(height: AppSpacing.xxl),
+                  DividedColumn(
+                    children: [
+                      for (final r in s.riders)
+                        ListTile(
+                          leading: RiderAvatar(name: r.firstName),
+                          title: Text(r.firstName),
+                          subtitle: Text(
+                            '${r.distanceBucket} ${r.direction == RelativeDirection.ahead
+                                ? 'ahead'
+                                : r.direction == RelativeDirection.behind
+                                ? 'behind'
+                                : 'alongside'}',
+                          ),
+                          trailing: Text(
+                            '${r.speedKmh} km/h',
+                            style: AppTypography.metricM.copyWith(fontSize: 24),
+                          ),
+                        ),
+                    ],
                   ),
+                  const SizedBox(height: AppSpacing.xxl),
+                  const InfoRow(
+                    icon: Icons.lock_outline_rounded,
+                    text: 'If you join, group members see your live position on the map. Leave at any time and sharing stops immediately.',
+                  ),
+                  const SizedBox(height: AppSpacing.xl),
+                  const PreviewBanner(
+                    message:
+                        'Sample suggestion, shown in development builds only.',
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
                 ],
               ),
             ),
@@ -182,7 +127,6 @@ class _GroupDiscoveryScreenState extends ConsumerState<GroupDiscoveryScreen> {
                   const SizedBox(height: AppSpacing.sm),
                   PrimaryButton(
                     label: 'Join group ride',
-                    icon: Icons.group_add_rounded,
                     onPressed: secs == 0
                         ? null
                         : () => context.pushReplacement(

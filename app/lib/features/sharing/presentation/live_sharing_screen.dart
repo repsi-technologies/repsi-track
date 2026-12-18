@@ -7,8 +7,6 @@ import '../../../core/di/providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/buttons.dart';
 import '../../../core/widgets/cards.dart';
-import '../../../core/widgets/states.dart';
-import '../../../core/widgets/status.dart';
 
 enum ShareExpiry {
   rideEnd('When ride ends'),
@@ -36,83 +34,43 @@ class _LiveSharingScreenState extends ConsumerState<LiveSharingScreen> {
 
   String get _link => 'https://track.repsi.app/s/preview-7KQ2';
 
-  void _start() {
-    if (!ref.read(previewDataProvider)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Live links arrive with live sharing (Stage 6).'),
-        ),
-      );
-      return;
-    }
-    setState(() => _active = true);
-  }
-
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final ready = ref.watch(previewDataProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Share live location')),
+      appBar: AppBar(),
       body: ListView(
-        padding: const EdgeInsets.all(AppSpacing.page),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.page,
+          0,
+          AppSpacing.page,
+          AppSpacing.page,
+        ),
         children: [
-          Center(
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 300),
-              width: 120,
-              height: 120,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: _active
-                    ? const LinearGradient(colors: AppColors.energyGradient)
-                    : null,
-                color: _active ? null : AppColors.surface,
-                border: Border.all(
-                  color: _active ? Colors.transparent : AppColors.border,
-                ),
-                boxShadow: _active
-                    ? [
-                        BoxShadow(
-                          color: AppColors.flame.withValues(alpha: 0.4),
-                          blurRadius: 36,
-                        ),
-                      ]
-                    : null,
-              ),
-              child: Icon(
-                Icons.share_location_rounded,
-                size: 52,
-                color: _active ? Colors.white : AppColors.textMuted,
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          Center(
-            child: _active
-                ? const StatusPill(
-                    label: 'SHARING LIVE',
-                    color: AppColors.flame,
-                    icon: Icons.podcasts_rounded,
-                  )
-                : Text('Not sharing', style: t.titleMedium),
-          ),
-          const SizedBox(height: AppSpacing.sm),
+          Text(_active ? 'SHARING LIVE' : 'SHARE LIVE', style: t.displayLarge),
+          const SizedBox(height: AppSpacing.md),
           Text(
-            'Anyone with the link can follow your ride in a browser — no app or account needed.',
+            'Anyone with the link can follow your ride in a browser. They don\'t need the app or an account.',
             style: t.bodyMedium,
-            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          InfoRow(
+            icon: Icons.schedule_rounded,
+            color: AppColors.text,
+            text: ready ? 'Sample link, shown in development builds only.' : 'Live links aren\'t ready yet. They arrive in a coming update.',
           ),
           const SizedBox(height: AppSpacing.xxl),
           if (_active) ...[
-            RepsiCard(
+            ColoredBox(
+              color: AppColors.surfaceRaised,
               child: Row(
                 children: [
+                  const SizedBox(width: AppSpacing.lg),
                   Expanded(
                     child: Text(
                       _link,
-                      style: t.bodyMedium?.copyWith(
-                        color: AppColors.flameBright,
-                      ),
+                      style: t.titleSmall,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -132,7 +90,6 @@ class _LiveSharingScreenState extends ConsumerState<LiveSharingScreen> {
             const SizedBox(height: AppSpacing.md),
             PrimaryButton(
               label: 'Send link',
-              icon: Icons.send_rounded,
               onPressed: () => SharePlus.instance.share(
                 ShareParams(text: 'Follow my ride live on REPSI TRACK: $_link'),
               ),
@@ -140,7 +97,6 @@ class _LiveSharingScreenState extends ConsumerState<LiveSharingScreen> {
             const SizedBox(height: AppSpacing.md),
             SecondaryButton(
               label: 'Stop sharing',
-              icon: Icons.stop_circle_outlined,
               onPressed: () => setState(() => _active = false),
             ),
             const SizedBox(height: AppSpacing.xl),
@@ -161,41 +117,24 @@ class _LiveSharingScreenState extends ConsumerState<LiveSharingScreen> {
             ],
           ),
           const SizedBox(height: AppSpacing.xl),
-          RepsiCard(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-            child: Column(
-              children: [
-                SwitchListTile(
-                  value: _showSpeed,
-                  onChanged: (v) => setState(() => _showSpeed = v),
-                  title: const Text('Show speed and distance'),
-                ),
-                const Divider(indent: 16),
-                const ListTile(
-                  leading: Icon(
-                    Icons.privacy_tip_outlined,
-                    color: AppColors.flameBright,
-                  ),
-                  title: Text('Start and end hidden'),
-                  subtitle: Text(
-                    'The first and last ~300 m of your ride are never shown, so your home stays private.',
-                  ),
-                ),
-              ],
-            ),
+          SwitchListTile(
+            value: _showSpeed,
+            onChanged: (v) => setState(() => _showSpeed = v),
+            title: const Text('Show speed and distance'),
+          ),
+          const Divider(),
+          const SizedBox(height: AppSpacing.lg),
+          const InfoRow(
+            icon: Icons.lock_outline_rounded,
+            text: 'The first and last 300 m or so of your ride are never shown, so your home stays private.',
           ),
           if (!_active) ...[
             const SizedBox(height: AppSpacing.xxl),
             PrimaryButton(
               label: 'Create live link',
-              icon: Icons.link_rounded,
-              onPressed: _start,
+              onPressed: ready ? () => setState(() => _active = true) : null,
             ),
           ],
-          const SizedBox(height: AppSpacing.md),
-          const PreviewBanner(
-            message: 'Preview — real links are created server-side in Stage 6.',
-          ),
         ],
       ),
     );

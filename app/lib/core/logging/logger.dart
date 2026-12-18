@@ -6,6 +6,7 @@ import 'package:logging/logging.dart';
 void configureLogging() {
   Logger.root.level = kReleaseMode ? Level.WARNING : Level.ALL;
   Logger.root.onRecord.listen((r) {
+    if (!shouldPrint(r)) return;
     final error = r.error == null ? '' : ' | ${r.error}';
     debugPrint(
       '${r.time.toIso8601String()} ${r.level.name} ${r.loggerName}: ${r.message}$error',
@@ -15,5 +16,12 @@ void configureLogging() {
     }
   });
 }
+
+/// Supabase's FINE/FINEST records contain whole sessions (access, refresh
+/// and Google provider tokens, email). They never reach the device log,
+/// not even in debug builds — logcat is readable over USB.
+@visibleForTesting
+bool shouldPrint(LogRecord r) =>
+    !(r.loggerName.startsWith('supabase') && r.level < Level.INFO);
 
 Logger appLogger(String name) => Logger(name);

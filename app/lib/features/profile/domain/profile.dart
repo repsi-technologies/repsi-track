@@ -28,6 +28,7 @@ class Profile {
     this.bikeType,
     this.weightKg,
     this.discoveryEnabled = false,
+    this.autoJoinNearby = false,
     this.privacyZoneM = 300,
     this.onboardedAt,
   });
@@ -38,6 +39,10 @@ class Profile {
   final BikeType? bikeType;
   final double? weightKg;
   final bool discoveryEnabled;
+
+  /// Joins a nearby group on the same route without a prompt (ADR-015).
+  /// Only possible while [discoveryEnabled].
+  final bool autoJoinNearby;
   final int privacyZoneM;
   final DateTime? onboardedAt;
 
@@ -50,6 +55,7 @@ class Profile {
     bikeType: _enumByName(BikeType.values, r['bike_type'] as String?),
     weightKg: (r['weight_kg'] as num?)?.toDouble(),
     discoveryEnabled: r['discovery_enabled'] as bool? ?? false,
+    autoJoinNearby: r['auto_join_nearby'] as bool? ?? false,
     privacyZoneM: r['privacy_zone_m'] as int? ?? 300,
     onboardedAt: r['onboarded_at'] == null
         ? null

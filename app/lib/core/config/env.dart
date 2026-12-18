@@ -34,6 +34,12 @@ abstract final class Env {
   /// self-update (Play policy), so they leave this unset.
   static const String distribution = String.fromEnvironment('DISTRIBUTION');
 
+  /// CARTO basemaps key (ADR-009). A public client key like the publishable
+  /// one: it ships in every build, so restrict it to our app and domains in
+  /// the CARTO dashboard. Without it the map uses OpenStreetMap's
+  /// own tiles, which are for light use only.
+  static const String mapTilesKey = String.fromEnvironment('MAP_TILES_KEY');
+
   static Flavor get flavor => _flavor == 'prod' ? Flavor.prod : Flavor.dev;
   static bool get isDev => flavor == Flavor.dev;
 

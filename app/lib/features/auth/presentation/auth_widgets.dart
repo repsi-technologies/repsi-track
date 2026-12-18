@@ -5,7 +5,6 @@ import '../application/auth_providers.dart';
 import '../data/auth_repository.dart';
 
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/photos.dart';
 import '../../../core/widgets/repsi_logo.dart';
 
@@ -18,7 +17,7 @@ String? validateEmail(String? v) {
   return null;
 }
 
-/// Shared layout for login / sign-up / verify: brand header + form card.
+/// Shared layout for login / sign-up / verify: photo, one big line, the form.
 class AuthScaffold extends StatelessWidget {
   const AuthScaffold({
     super.key,
@@ -44,35 +43,48 @@ class AuthScaffold extends StatelessWidget {
     final form = LayoutBuilder(
       builder: (context, c) => SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: c.maxHeight),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(height: showBack ? AppSpacing.lg : AppSpacing.xxxl),
-                  ...staggered([
-                    const Align(
-                      alignment: Alignment.centerLeft,
-                      child: RepsiLogo(height: 30),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: c.maxHeight, maxWidth: 440),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.lg),
+                  child: SizedBox(
+                    height: 24,
+                    child: showBack
+                        ? null
+                        : const Align(
+                            alignment: Alignment.centerLeft,
+                            child: RepsiLogo(height: 24),
+                          ),
+                  ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Keeps the photo in view; gives way on short screens and
+                    // when the keyboard is open.
+                    SizedBox(height: (c.maxHeight * 0.26).clamp(32.0, 260.0)),
+                    Text(
+                      title.toUpperCase(),
+                      semanticsLabel: title,
+                      style: t.displayLarge,
                     ),
-                    const SizedBox(height: AppSpacing.xxxl),
-                    Text(title, style: t.headlineMedium),
-                    const SizedBox(height: AppSpacing.sm),
+                    const SizedBox(height: AppSpacing.md),
                     Text(subtitle, style: t.bodyMedium),
                     const SizedBox(height: AppSpacing.xxl),
                     ...children,
-                  ]),
-                  if (footer != null) ...[
+                    if (footer != null) ...[
+                      const SizedBox(height: AppSpacing.xxl),
+                      footer!,
+                    ],
                     const SizedBox(height: AppSpacing.xxl),
-                    footer!,
                   ],
-                  const SizedBox(height: AppSpacing.xxl),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
@@ -106,8 +118,8 @@ class AuthScaffold extends StatelessWidget {
                 top: 0,
                 left: 0,
                 right: 0,
-                height: (c.maxHeight * 0.42).clamp(180.0, 360.0),
-                child: const PhotoBackdrop(asset: photo),
+                height: (c.maxHeight * 0.55).clamp(240.0, 520.0),
+                child: const PhotoBackdrop(asset: photo, fadeStart: 0.3),
               ),
               SafeArea(child: form),
             ],
@@ -210,7 +222,11 @@ class _SocialSignInState extends ConsumerState<SocialSignIn> {
               )
             : const Text(
                 'G',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+                style: TextStyle(
+                  fontFamily: AppTypography.family,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 18,
+                ),
               ),
         label: const Text('Continue with Google'),
       ),

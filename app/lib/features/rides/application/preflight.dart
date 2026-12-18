@@ -58,10 +58,10 @@ final preflightProvider = FutureProvider.autoDispose<PreflightResult>((
         LocationAccess.denied => 'Needed to record your route',
         LocationAccess.blocked =>
           kIsWeb
-              ? 'Blocked — allow location for this site in your browser'
-              : 'Blocked — allow location in Settings',
+              ? 'Blocked. Allow location for this site in your browser'
+              : 'Blocked. Allow location in Settings',
         LocationAccess.unsupported =>
-          'Not available on this device — use the phone app to ride',
+          'Not available on this device. Use the phone app to ride',
       },
       permOk ? CheckState.ok : CheckState.fail,
       blocking: true,
@@ -99,7 +99,7 @@ final preflightProvider = FutureProvider.autoDispose<PreflightResult>((
       checks.add(
         PreflightCheck(
           'GPS signal',
-          '±${p.accuracy.round()} m${good ? '' : (kIsWeb ? ' — browsers estimate location; the phone app uses GPS' : ' — move to open sky for a better fix')}',
+          'Within ${p.accuracy.round()} m${good ? '' : (kIsWeb ? '. Browsers only estimate location; the phone app uses GPS' : '. Move to open sky for a better fix')}',
           good ? CheckState.ok : CheckState.warn,
         ),
       );
@@ -107,7 +107,7 @@ final preflightProvider = FutureProvider.autoDispose<PreflightResult>((
       checks.add(
         const PreflightCheck(
           'GPS signal',
-          'Still searching — you can start anyway',
+          'Still searching. You can start anyway',
           CheckState.warn,
         ),
       );
@@ -118,6 +118,26 @@ final preflightProvider = FutureProvider.autoDispose<PreflightResult>((
         'GPS signal',
         'Waiting for location access',
         CheckState.warn,
+      ),
+    );
+  }
+
+  // Android only; other platforms report unsupported and get no row.
+  final notifications = await ref
+      .read(notificationAccessServiceProvider)
+      .check();
+  if (notifications != LocationAccess.unsupported) {
+    checks.add(
+      PreflightCheck(
+        'Ride notification',
+        switch (notifications) {
+          LocationAccess.granted => 'Shows while you ride, even when locked',
+          LocationAccess.blocked => 'Off. Recording still works; allow notifications in Settings to see it',
+          _ => "Off. You'll be asked when you start",
+        },
+        notifications == LocationAccess.granted
+            ? CheckState.ok
+            : CheckState.warn,
       ),
     );
   }
@@ -138,8 +158,8 @@ final preflightProvider = FutureProvider.autoDispose<PreflightResult>((
       PreflightCheck(
         'Internet',
         online
-            ? '$kind — live sharing on'
-            : 'Offline — ride records and syncs later',
+            ? '$kind. Your ride uploads as you go'
+            : 'Offline. Your ride records and uploads later',
         online ? CheckState.ok : CheckState.warn,
       ),
     );
@@ -152,7 +172,7 @@ final preflightProvider = FutureProvider.autoDispose<PreflightResult>((
     checks.add(
       PreflightCheck(
         'Battery',
-        '$level%${level < 15 ? ' — consider charging' : ''}',
+        '$level%${level < 15 ? '. Consider charging' : ''}',
         level < 15 ? CheckState.warn : CheckState.ok,
       ),
     );
@@ -167,9 +187,7 @@ final preflightProvider = FutureProvider.autoDispose<PreflightResult>((
     checks.add(
       PreflightCheck(
         'Active ride',
-        active.isEmpty
-            ? 'None — ready to start'
-            : 'Finish or discard your current ride first',
+        active.isEmpty ? 'None' : 'Finish or discard your current ride first',
         active.isEmpty ? CheckState.ok : CheckState.fail,
         blocking: true,
       ),

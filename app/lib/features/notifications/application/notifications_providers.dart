@@ -10,7 +10,7 @@ enum NotificationKind {
   memberOffline(Icons.signal_wifi_off_rounded),
   sos(Icons.sos_rounded),
   rideCompleted(Icons.flag_rounded),
-  weeklySummary(Icons.insights_rounded),
+  weeklySummary(Icons.bar_chart_rounded),
   linkOpened(Icons.link_rounded);
 
   const NotificationKind(this.icon);
@@ -60,7 +60,7 @@ final notificationsProvider = Provider<List<AppNotification>>((ref) {
     AppNotification(
       kind: NotificationKind.rideCompleted,
       title: 'Ride saved',
-      body: 'Cubbon Park morning loop · 18.9 km in 52 min.',
+      body: 'Cubbon Park morning loop, 18.9 km in 52 min.',
       at: now.subtract(const Duration(hours: 5)),
     ),
     AppNotification(

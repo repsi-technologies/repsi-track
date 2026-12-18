@@ -31,33 +31,26 @@ class SafetyCentreScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(AppSpacing.page),
         children: [
-          RepsiCard(
-            borderColor: AppColors.danger.withValues(alpha: 0.4),
-            padding: const EdgeInsets.all(AppSpacing.xxl),
-            child: Column(
-              children: [
-                HoldToConfirmButton(
-                  label: 'SOS',
-                  icon: Icons.sos_rounded,
-                  color: AppColors.danger,
-                  size: 148,
-                  holdDuration: const Duration(seconds: 2),
-                  caption: 'Hold for 2 seconds to call 112',
-                  onConfirmed: () {
-                    HapticFeedback.heavyImpact();
-                    _call('112');
-                  },
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Text(
-                  'Opens your dialer with the emergency number. Alerts to your contacts with your live location arrive in a later update.',
-                  style: t.bodySmall,
-                  textAlign: TextAlign.center,
-                ),
-              ],
-            ),
+          const SizedBox(height: AppSpacing.lg),
+          HoldToConfirmButton(
+            label: 'SOS',
+            icon: Icons.call_rounded,
+            color: AppColors.danger,
+            size: 200,
+            holdDuration: const Duration(seconds: 2),
+            caption: 'Hold for 2 seconds to call 112',
+            onConfirmed: () {
+              HapticFeedback.heavyImpact();
+              _call('112');
+            },
           ),
-          const SizedBox(height: AppSpacing.xxl),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            'Opens your phone\'s dialer with the emergency number. It doesn\'t alert your contacts yet.',
+            style: t.bodySmall,
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: AppSpacing.section),
           SectionHeader(
             title: 'Emergency contacts',
             actionLabel: 'Add',
@@ -74,70 +67,41 @@ class SafetyCentreScreen extends ConsumerWidget {
               onRetry: () => ref.invalidate(contactsProvider),
             ),
             data: (list) => list.isEmpty
-                ? RepsiCard(
-                    onTap: () => _addContact(context, ref, 0),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.person_add_alt_1_rounded,
-                          color: AppColors.flameBright,
-                        ),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(
-                          child: Text(
-                            'Add up to 5 people we can alert if something goes wrong.',
-                            style: t.bodyMedium,
-                          ),
-                        ),
-                      ],
-                    ),
+                ? Text(
+                    'Keep up to 5 people here, so you can call them in one tap.',
+                    style: t.bodyMedium,
                   )
-                : RepsiCard(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppSpacing.xs,
-                    ),
-                    child: Column(
-                      children: [
-                        for (var i = 0; i < list.length; i++) ...[
-                          if (i > 0) const Divider(indent: 72),
-                          ListTile(
-                            leading: const CircleAvatar(
-                              backgroundColor: AppColors.flameSoft,
-                              child: Icon(
-                                Icons.person_rounded,
-                                color: AppColors.flameBright,
+                : DividedColumn(
+                    children: [
+                      for (final person in list)
+                        ListTile(
+                          title: Text(person.name),
+                          subtitle: Text(person.phoneE164),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: 'Remove ${person.name}',
+                                icon: const Icon(
+                                  Icons.delete_outline_rounded,
+                                  color: AppColors.textMuted,
+                                ),
+                                onPressed: () => _remove(context, ref, person),
                               ),
-                            ),
-                            title: Text(list[i].name),
-                            subtitle: Text(list[i].phoneE164),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  tooltip: 'Call ${list[i].name}',
-                                  icon: const Icon(Icons.call_rounded),
-                                  onPressed: () => _call(list[i].phoneE164),
-                                ),
-                                IconButton(
-                                  tooltip: 'Remove ${list[i].name}',
-                                  icon: const Icon(
-                                    Icons.delete_outline_rounded,
-                                    color: AppColors.textMuted,
-                                  ),
-                                  onPressed: () =>
-                                      _remove(context, ref, list[i]),
-                                ),
-                              ],
-                            ),
+                              IconButton(
+                                tooltip: 'Call ${person.name}',
+                                icon: const Icon(Icons.call_rounded),
+                                onPressed: () => _call(person.phoneE164),
+                              ),
+                            ],
                           ),
-                        ],
-                      ],
-                    ),
+                        ),
+                    ],
                   ),
           ),
-          const SizedBox(height: AppSpacing.xxl),
-          const SectionHeader(title: 'Quick dial'),
+          const SizedBox(height: AppSpacing.section),
           SettingsGroup(
+            title: 'Quick dial',
             children: [
               SettingsTile(
                 icon: Icons.local_police_outlined,
@@ -159,20 +123,17 @@ class SafetyCentreScreen extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.xxl),
-          const SectionHeader(title: 'Coming soon'),
+          const SizedBox(height: AppSpacing.section),
           const SettingsGroup(
+            title: 'Coming later',
             children: [
-              SettingsTile(
+              ComingLaterTile(
                 icon: Icons.car_crash_outlined,
                 title: 'Crash detection',
-                subtitle: 'Alerts contacts if a hard fall is detected and you don\'t respond',
               ),
-              SettingsTile(
+              ComingLaterTile(
                 icon: Icons.timer_outlined,
                 title: 'Check-in timer',
-                subtitle:
-                    'Alert contacts if you haven\'t finished by a set time',
               ),
             ],
           ),
@@ -284,7 +245,7 @@ class _AddContactSheetState extends ConsumerState<_AddContactSheet> {
         children: [
           Text(
             'Add emergency contact',
-            style: Theme.of(context).textTheme.titleLarge,
+            style: Theme.of(context).textTheme.headlineMedium,
           ),
           const SizedBox(height: AppSpacing.lg),
           TextFormField(

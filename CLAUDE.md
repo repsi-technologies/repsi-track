@@ -38,7 +38,7 @@ Run format + analyze + the relevant tests before calling any task done.
 ## Conventions
 
 - State: Riverpod 3 (manual `Provider`/`Notifier` today; `@riverpod` codegen allowed). Models: plain classes or `freezed`. Local DB: Drift.
-- UI: dark-only REPSI theme (`core/theme`) — flame orange accent, never green; reuse `core/widgets`. Sample data only via `previewDataProvider` (dev flavor).
+- UI: dark-only REPSI theme (`core/theme`, ADR-017) — black, white and photos; flame orange only for what is live or current, never green; reuse `core/widgets`. Sample data only via `previewDataProvider` (dev flavor).
 - Dependency direction: presentation → application → domain ← data. Domain has no Flutter/Supabase imports.
 - Widgets hold no business logic; they read providers and call application-layer controllers.
 - All location input goes through the `LocationProvider` interface (`features/tracking/domain`). Phone GPS, GPX replay and future REPSI hardware are implementations.
@@ -51,7 +51,7 @@ Run format + analyze + the relevant tests before calling any task done.
 - Uploads are idempotent: `on conflict (id) do nothing`. Never delete a local point until the server has acknowledged it.
 - The `anon` role never reads location tables. Public share links go through the `share-view` Edge Function, which checks token hash, expiry and revocation.
 - Never ship the service-role key in the app or web page. RLS is enabled on every table in `public`.
-- Discovery is opt-in; non-members only ever see coarse info (approx. distance, first name). Auto-join is off in V1.
+- Discovery is opt-in; non-members only ever see coarse info (approx. distance, first name). Auto-join is a second, separate opt-in (off by default, needs discovery on, and the joined group must allow it); the rider is told and can leave in one tap (ADR-015).
 - Privacy zones: the first/last ~300 m of a ride are hidden from share links and other riders.
 - A member who goes silent is marked `offline`, not removed; removal only after the inactivity timeout.
 - No SIM detection or SIM switching. Network module = online/offline, wifi/cellular, last sync, pending count.

@@ -3,13 +3,56 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../config/env.dart';
 import '../models/geo_point.dart';
 import '../theme/app_theme.dart';
 import 'avatar.dart';
+import 'buttons.dart';
 
-/// Tiles can be switched off (tests, data saver). When off, the map shows a
-/// dark grid so layouts stay identical.
+/// Tiles can be switched off (tests, data saver). The map then shows a dark
+/// grid so layouts stay identical.
 final mapTilesEnabledProvider = Provider<bool>((ref) => true);
+
+/// Where map pictures come from (ADR-009).
+class MapTileSource {
+  const MapTileSource({
+    required this.urlTemplate,
+    required this.attribution,
+    required this.darken,
+  });
+
+  /// CARTO's dark map when the build has a key; otherwise OpenStreetMap's own
+  /// server, which needs none. Its light style is recoloured in the app.
+  factory MapTileSource.forKey(String key) => key.isEmpty
+      ? const MapTileSource(
+          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+          attribution: '© OpenStreetMap contributors',
+          darken: true,
+        )
+      : MapTileSource(
+          urlTemplate:
+              'https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}.png?key=${Uri.encodeQueryComponent(key)}',
+          attribution: '© OpenStreetMap contributors, © CARTO',
+          darken: false,
+        );
+
+  final String urlTemplate;
+  final String attribution;
+  final bool darken;
+
+  /// OSM asks every app to identify itself; library defaults may be blocked.
+  static const userAgent =
+      'RepsiTrack/${Env.appVersion} (+https://track.repsi.app)';
+
+  /// Light map → black and white night map: brightness inverted, contrast
+  /// raised so streets and names stay readable in sunlight.
+  static const night = ColorFilter.matrix(<double>[
+    -0.308, -1.037, -0.105, 0, 364, //
+    -0.308, -1.037, -0.105, 0, 364, //
+    -0.308, -1.037, -0.105, 0, 364, //
+    0, 0, 0, 1, 0,
+  ]);
+}
 
 /// A rider marker on the map.
 class MapRider {
@@ -31,7 +74,7 @@ class MapRider {
 
 /// REPSI dark map. Wraps flutter_map so screens never depend on the map
 /// library directly (Google Maps can replace it later, ADR-009).
-class RepsiMap extends ConsumerWidget {
+class RepsiMap extends ConsumerStatefulWidget {
   const RepsiMap({
     super.key,
     required this.center,
@@ -43,8 +86,12 @@ class RepsiMap extends ConsumerWidget {
     this.finish,
     this.interactive = true,
     this.fitRoute = false,
+    this.follow = false,
     this.onRiderTap,
   });
+
+  @visibleForTesting
+  static const meKey = ValueKey('map-me');
 
   final GeoPoint center;
   final double zoom;
@@ -55,18 +102,88 @@ class RepsiMap extends ConsumerWidget {
   final GeoPoint? finish;
   final bool interactive;
   final bool fitRoute;
+
+  /// Keeps [me] in the middle until the rider drags the map away.
+  final bool follow;
   final void Function(MapRider rider)? onRiderTap;
+
+  @override
+  ConsumerState<RepsiMap> createState() => _RepsiMapState();
+}
+
+class _RepsiMapState extends ConsumerState<RepsiMap> {
+  final _map = MapController();
+  final _source = MapTileSource.forKey(Env.mapTilesKey);
+  late final _tiles = NetworkTileProvider(
+    headers: {'User-Agent': MapTileSource.userAgent},
+  );
+  bool _ready = false;
+  bool _following = true;
 
   static LatLng _ll(GeoPoint p) => LatLng(p.lat, p.lng);
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void didUpdateWidget(RepsiMap old) {
+    super.didUpdateWidget(old);
+    if (widget.me != old.me) {
+      // After this frame: moving the camera rebuilds the map's layers.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _centreOnMe());
+    }
+  }
+
+  void _centreOnMe() {
+    final me = widget.me;
+    if (!mounted || !_ready || !widget.follow || !_following || me == null) {
+      return;
+    }
+    _map.move(_ll(me), _map.camera.zoom);
+  }
+
+  void _onMapEvent(MapEvent e) {
+    // Only a drag means "let me look around"; zooming keeps following.
+    if (widget.follow &&
+        _following &&
+        e is MapEventMoveStart &&
+        e.source == MapEventSource.dragStart) {
+      setState(() => _following = false);
+    }
+  }
+
+  Widget _tileLayer() => TileLayer(
+    urlTemplate: _source.urlTemplate,
+    tileProvider: _tiles,
+    maxNativeZoom: 19,
+  );
+
+  @override
+  void dispose() {
+    _map.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final tiles = ref.watch(mapTilesEnabledProvider);
+    final RepsiMap(
+      :center,
+      :zoom,
+      :route,
+      :me,
+      :riders,
+      :start,
+      :finish,
+      :interactive,
+      :fitRoute,
+      :onRiderTap,
+    ) = widget;
     final routeLl = route.map(_ll).toList();
-    return Semantics(
+    final map = Semantics(
       label: 'Map',
       child: FlutterMap(
+        mapController: _map,
         options: MapOptions(
+          onMapReady: () => _ready = true,
+          onMapEvent: _onMapEvent,
           initialCenter: _ll(center),
           initialZoom: zoom,
           backgroundColor: AppColors.ink,
@@ -84,14 +201,12 @@ class RepsiMap extends ConsumerWidget {
         ),
         children: [
           if (tiles)
-            TileLayer(
-              // CARTO dark basemap (OSM data). Attribution shown below.
-              urlTemplate:
-                  'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png',
-              subdomains: const ['a', 'b', 'c', 'd'],
-              userAgentPackageName: 'app.repsi.repsi_track',
-              maxZoom: 19,
-            )
+            _source.darken
+                ? ColorFiltered(
+                    colorFilter: MapTileSource.night,
+                    child: _tileLayer(),
+                  )
+                : _tileLayer()
           else
             const _GridBackdrop(),
           if (routeLl.length > 1)
@@ -99,13 +214,11 @@ class RepsiMap extends ConsumerWidget {
               polylines: [
                 Polyline(
                   points: routeLl,
-                  strokeWidth: 9,
-                  color: AppColors.flame.withValues(alpha: 0.25),
-                ),
-                Polyline(
-                  points: routeLl,
-                  strokeWidth: 4.5,
+                  strokeWidth: 5.5,
                   color: AppColors.flame,
+                  // Separates the route from busy streets.
+                  borderStrokeWidth: 2,
+                  borderColor: AppColors.ink,
                 ),
               ],
             ),
@@ -113,14 +226,14 @@ class RepsiMap extends ConsumerWidget {
             markers: [
               if (start != null)
                 Marker(
-                  point: _ll(start!),
+                  point: _ll(start),
                   width: 22,
                   height: 22,
                   child: const _EndpointDot(color: AppColors.text),
                 ),
               if (finish != null)
                 Marker(
-                  point: _ll(finish!),
+                  point: _ll(finish),
                   width: 26,
                   height: 26,
                   child: const _FinishFlag(),
@@ -131,19 +244,20 @@ class RepsiMap extends ConsumerWidget {
                   width: 48,
                   height: 48,
                   child: GestureDetector(
-                    onTap: onRiderTap == null ? null : () => onRiderTap!(r),
+                    onTap: onRiderTap == null ? null : () => onRiderTap(r),
                     child: RiderAvatar(
                       name: r.name,
                       size: 40,
                       ringColor: r.online
-                          ? (r.isLeader ? AppColors.ember : AppColors.flame)
+                          ? (r.isLeader ? AppColors.flame : AppColors.text)
                           : AppColors.textMuted,
                     ),
                   ),
                 ),
               if (me != null)
                 Marker(
-                  point: _ll(me!),
+                  key: RepsiMap.meKey,
+                  point: _ll(me),
                   width: 44,
                   height: 44,
                   child: const _MeMarker(),
@@ -152,15 +266,34 @@ class RepsiMap extends ConsumerWidget {
           ),
           if (tiles)
             SimpleAttributionLayer(
-              backgroundColor: const Color(0x99000000),
+              backgroundColor: const Color(0xB3000000),
               foregroundColor: AppColors.textSecondary,
-              builder: (_) => const Text(
-                '© OpenStreetMap · © CARTO',
-                style: TextStyle(fontSize: 10),
+              builder: (_) => Text(
+                _source.attribution,
+                style: const TextStyle(fontSize: 10),
               ),
             ),
         ],
       ),
+    );
+    if (!widget.follow || _following || me == null) return map;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        map,
+        Positioned(
+          right: AppSpacing.lg,
+          bottom: AppSpacing.xxxl,
+          child: MapButton(
+            tooltip: 'Centre on me',
+            icon: Icons.my_location_rounded,
+            onTap: () {
+              setState(() => _following = true);
+              _centreOnMe();
+            },
+          ),
+        ),
+      ],
     );
   }
 }
@@ -177,13 +310,6 @@ class _MeMarker extends StatelessWidget {
         shape: BoxShape.circle,
         color: AppColors.flame,
         border: Border.all(color: Colors.white, width: 3),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.flame.withValues(alpha: 0.6),
-            blurRadius: 16,
-            spreadRadius: 4,
-          ),
-        ],
       ),
     ),
   );

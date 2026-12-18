@@ -43,6 +43,7 @@ create table profiles (
   bike_type text check (bike_type in ('road','mountain','hybrid','electric','other')),
   weight_kg numeric(5,1) check (weight_kg between 25 and 250),
   discovery_enabled boolean not null default false,
+  auto_join_nearby boolean not null default false,   -- ADR-015; check: needs discovery_enabled
   privacy_zone_m int not null default 300 check (privacy_zone_m between 0 and 1000),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -74,7 +75,7 @@ create table rides (
   status text not null check (status in ('recording','paused','finished','discarded')),
   started_at timestamptz not null,
   ended_at timestamptz,
-  start_point geography(Point,4326),
+  start_point geography(Point,4326),   -- written when the ride finishes; null while recording
   end_point geography(Point,4326),
   distance_m double precision not null default 0,
   moving_time_s int not null default 0,
@@ -126,6 +127,7 @@ create table cycling_groups (
   origin text not null check (origin in ('manual','discovery')),
   status text not null default 'active' check (status in ('active','closed')),
   accepts_discovery boolean not null default false,
+  accepts_auto_join boolean not null default false, -- ADR-015; check: needs accepts_discovery
   created_by uuid not null references profiles,
   created_at timestamptz not null default now(),
   closed_at timestamptz
@@ -141,6 +143,8 @@ create table group_members (
   joined_at timestamptz not null default now(),
   last_seen_at timestamptz not null default now(),
   left_at timestamptz,
+  joined_via text not null default 'invite' check (joined_via in ('invite','auto')),
+  announced boolean not null default true,  -- false until an auto-joined rider has been told
   primary key (group_id, user_id)
 );
 create index group_members_user_idx on group_members (user_id) where status <> 'left';

@@ -54,74 +54,92 @@ class PrivacySettingsScreen extends ConsumerWidget {
                       SettingsTile(
                         icon: Icons.radar_rounded,
                         title: 'Let nearby riders find me',
-                        subtitle: 'Only while you\'re riding. Others see your first name and rough distance — never your exact location.',
+                        subtitle: 'Only while you\'re riding. Others see your first name and rough distance, never your exact location.',
                         trailing: Switch(
                           value: p.discoveryEnabled,
+                          // Auto-join needs discovery (DB constraint): both go off together.
                           onChanged: (v) => _save(
                             context,
-                            () => notifier.save(discoveryEnabled: v),
+                            () => notifier.save(
+                              discoveryEnabled: v,
+                              autoJoinNearby: v ? null : false,
+                            ),
                           ),
+                        ),
+                      ),
+                      SettingsTile(
+                        icon: Icons.group_add_rounded,
+                        title: 'Auto-join nearby groups',
+                        subtitle: p.discoveryEnabled
+                            ? 'When you ride the same route close to riders who also allow it, join their group without being asked. You can leave in one tap.'
+                            : 'Turn on "Let nearby riders find me" first.',
+                        trailing: Switch(
+                          value: p.autoJoinNearby,
+                          onChanged: p.discoveryEnabled
+                              ? (v) => _save(
+                                  context,
+                                  () => notifier.save(autoJoinNearby: v),
+                                )
+                              : null,
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: AppSpacing.xl),
-                  const SectionHeader(title: 'Hidden start & finish'),
-                  RepsiCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'The start and end of every ride are hidden from share links and other riders, so your home and workplace stay private.',
-                          style: t.bodySmall,
-                        ),
-                        const SizedBox(height: AppSpacing.lg),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
+                  const SizedBox(height: AppSpacing.section),
+                  const SectionHeader(title: 'Hidden start and finish'),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'The start and end of every ride are hidden from share links and other riders, so your home and workplace stay private.',
+                        style: t.bodySmall,
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final z in _zones)
+                            ChoiceChip(
+                              label: Text(
+                                z == 0
+                                    ? 'Off'
+                                    : z >= 1000
+                                    ? '1 km'
+                                    : '$z m',
+                              ),
+                              selected: p.privacyZoneM == z,
+                              onSelected: (_) => _save(
+                                context,
+                                () => notifier.save(privacyZoneM: z),
+                              ),
+                            ),
+                        ],
+                      ),
+                      if (p.privacyZoneM == 0) ...[
+                        const SizedBox(height: AppSpacing.md),
+                        Row(
                           children: [
-                            for (final z in _zones)
-                              ChoiceChip(
-                                label: Text(
-                                  z == 0
-                                      ? 'Off'
-                                      : z >= 1000
-                                      ? '1 km'
-                                      : '$z m',
-                                ),
-                                selected: p.privacyZoneM == z,
-                                onSelected: (_) => _save(
-                                  context,
-                                  () => notifier.save(privacyZoneM: z),
+                            const Icon(
+                              Icons.warning_amber_rounded,
+                              size: 18,
+                              color: AppColors.warning,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Your exact start and end points will be visible.',
+                                style: t.bodySmall?.copyWith(
+                                  color: AppColors.warning,
                                 ),
                               ),
+                            ),
                           ],
                         ),
-                        if (p.privacyZoneM == 0) ...[
-                          const SizedBox(height: AppSpacing.md),
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.warning_amber_rounded,
-                                size: 18,
-                                color: AppColors.warning,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  'Your exact start and end points will be visible.',
-                                  style: t.bodySmall?.copyWith(
-                                    color: AppColors.warning,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
                       ],
-                    ),
+                    ],
                   ),
-                  const SizedBox(height: AppSpacing.xl),
+                  const SizedBox(height: AppSpacing.section),
                   const SettingsGroup(
                     title: 'Who sees what',
                     children: [
@@ -142,7 +160,7 @@ class PrivacySettingsScreen extends ConsumerWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: AppSpacing.xl),
+                  const SizedBox(height: AppSpacing.section),
                   SettingsGroup(
                     title: 'Your data',
                     children: [

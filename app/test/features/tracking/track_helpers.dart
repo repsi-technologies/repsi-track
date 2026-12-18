@@ -1,5 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+import 'package:repsi_track/features/tracking/data/location_access_service.dart';
+import 'package:repsi_track/features/tracking/data/notification_access_service.dart';
+import 'package:repsi_track/features/tracking/domain/location_access.dart';
 import 'package:repsi_track/features/tracking/domain/location_provider.dart';
 import 'package:repsi_track/features/tracking/domain/location_sample.dart';
 
@@ -53,4 +57,55 @@ class FakeGps implements LocationProvider {
 
   @override
   Future<void> stop() async => stops++;
+}
+
+/// The OS location prompt. [onRequest] plays the rider's answer.
+class FakeLocationAccess implements LocationAccessService {
+  int requests = 0;
+  int settingsOpened = 0;
+  void Function()? onRequest;
+
+  @override
+  Future<LocationAccess> check() async => LocationAccess.granted;
+
+  @override
+  Future<LocationAccess> request() async {
+    requests++;
+    onRequest?.call();
+    return LocationAccess.granted;
+  }
+
+  @override
+  Future<bool?> servicesEnabled() async => true;
+
+  @override
+  Future<bool> openSettings() async {
+    settingsOpened++;
+    return true;
+  }
+}
+
+/// The Android 13+ notification permission.
+class FakeNotificationAccess implements NotificationAccessService {
+  LocationAccess status = LocationAccess.granted;
+  LocationAccess answer = LocationAccess.granted;
+  int requests = 0;
+
+  @override
+  TargetPlatform? get platform => TargetPlatform.android;
+
+  @override
+  bool get web => false;
+
+  @override
+  Future<LocationAccess> check() async => status;
+
+  @override
+  Future<LocationAccess> request() async {
+    requests++;
+    return status = answer;
+  }
+
+  @override
+  Future<bool> openSettings() async => true;
 }

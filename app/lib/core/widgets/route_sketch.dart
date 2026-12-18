@@ -4,7 +4,7 @@ import '../models/geo_point.dart';
 import '../theme/app_theme.dart';
 
 /// Lightweight route thumbnail (no tiles) for lists. Draws the polyline
-/// normalised into the box, flame stroke with a soft glow.
+/// normalised into the box.
 class RouteSketch extends StatelessWidget {
   const RouteSketch({
     super.key,
@@ -15,16 +15,8 @@ class RouteSketch extends StatelessWidget {
   final Size size;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: size.width,
-    height: size.height,
-    decoration: BoxDecoration(
-      color: AppColors.ink,
-      borderRadius: BorderRadius.circular(AppSpacing.radiusInput),
-      border: Border.all(color: AppColors.border),
-    ),
-    child: CustomPaint(painter: _RoutePainter(route)),
-  );
+  Widget build(BuildContext context) =>
+      CustomPaint(size: size, painter: _RoutePainter(route));
 }
 
 class _RoutePainter extends CustomPainter {
@@ -44,7 +36,7 @@ class _RoutePainter extends CustomPainter {
       if (p.lng < minLng) minLng = p.lng;
       if (p.lng > maxLng) maxLng = p.lng;
     }
-    const pad = 10.0;
+    const pad = 4.0;
     final w = size.width - pad * 2, h = size.height - pad * 2;
     final spanLat = (maxLat - minLat).abs() < 1e-9 ? 1e-9 : maxLat - minLat;
     final spanLng = (maxLng - minLng).abs() < 1e-9 ? 1e-9 : maxLng - minLng;
@@ -63,18 +55,9 @@ class _RoutePainter extends CustomPainter {
     canvas.drawPath(
       path,
       Paint()
-        ..color = AppColors.flame.withValues(alpha: 0.25)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 6
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round,
-    );
-    canvas.drawPath(
-      path,
-      Paint()
         ..color = AppColors.flame
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.4
+        ..strokeWidth = 3
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
     );
@@ -89,6 +72,19 @@ class ElevationChart extends StatelessWidget {
   const ElevationChart({super.key, required this.values, this.height = 96});
   final List<double> values;
   final double height;
+
+  /// Smallest height the chart spans, so GPS wobble on a flat road isn't
+  /// drawn as a climb.
+  static const double minSpanM = 20;
+
+  /// Lowest and highest metres on the chart.
+  static (double, double) scale(List<double> values) {
+    final low = values.reduce((a, b) => a < b ? a : b);
+    final high = values.reduce((a, b) => a > b ? a : b);
+    if (high - low >= minSpanM) return (low, high);
+    final middle = (low + high) / 2;
+    return (middle - minSpanM / 2, middle + minSpanM / 2);
+  }
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -105,9 +101,8 @@ class _ElevationPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (values.length < 2) return;
-    final minV = values.reduce((a, b) => a < b ? a : b);
-    final maxV = values.reduce((a, b) => a > b ? a : b);
-    final span = (maxV - minV) == 0 ? 1 : maxV - minV;
+    final (minV, maxV) = ElevationChart.scale(values);
+    final span = maxV - minV;
     Offset at(int i) => Offset(
       size.width * i / (values.length - 1),
       size.height - (values[i] - minV) / span * (size.height - 8) - 4,
@@ -120,24 +115,13 @@ class _ElevationPainter extends CustomPainter {
       ..lineTo(size.width, size.height)
       ..lineTo(0, size.height)
       ..close();
-    canvas.drawPath(
-      area,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            AppColors.flame.withValues(alpha: 0.35),
-            AppColors.flame.withValues(alpha: 0),
-          ],
-        ).createShader(Offset.zero & size),
-    );
+    canvas.drawPath(area, Paint()..color = AppColors.surfaceHigh);
     canvas.drawPath(
       line,
       Paint()
-        ..color = AppColors.flameBright
+        ..color = AppColors.text
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2,
+        ..strokeWidth = 2.5,
     );
   }
 

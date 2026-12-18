@@ -11,7 +11,6 @@ class SetupNeededScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     return Scaffold(
-      backgroundColor: AppColors.ink,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.xxl),
@@ -32,14 +31,13 @@ class SetupNeededScreen extends StatelessWidget {
                 padding: const EdgeInsets.all(AppSpacing.lg),
                 decoration: BoxDecoration(
                   color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(AppSpacing.radiusInput),
-                  border: Border.all(color: AppColors.border),
+                  borderRadius: BorderRadius.circular(AppSpacing.radius),
                 ),
                 child: const SelectableText(
                   'flutter run --dart-define-from-file=env/dev.json',
                   style: TextStyle(
                     fontFamily: 'monospace',
-                    color: AppColors.flameBright,
+                    color: AppColors.text,
                     fontSize: 13,
                   ),
                 ),

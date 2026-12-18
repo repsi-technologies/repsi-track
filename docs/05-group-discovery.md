@@ -50,6 +50,36 @@ Riders on parallel streets 150 m apart fail this; riders on the same road pass e
 - Existing group: accepter joins directly.
 - Only after joining do riders see each other's precise live positions.
 
+## Auto-join (opt-in, ADR-015)
+
+Suggestions above ask first. Auto-join skips the question, so it needs consent on both sides:
+
+- **Rider:** Settings → Privacy → *Auto-join nearby groups* (`profiles.auto_join_nearby`). Off by default; only possible while *Let nearby riders find me* is on (DB check constraint). Turning discovery off turns it off.
+- **Ride:** *Find riders heading my way* on the start screen (`rides.discovery_enabled`, FR-24). Off by default; a ride with it off is never matched, for the caller or the other rider.
+- **Group:** `cycling_groups.accepts_auto_join` (needs `accepts_discovery`). Groups formed by auto-join accept it; manual groups default to off.
+
+**Match rules** — same as discovery, applied by `public.auto_join_nearby(p_ride_id)`:
+
+| Rule | Value |
+|---|---|
+| Both rides `recording`, newest uploaded point ≤ 90 s old | sync uploads every 30 s |
+| Distance between newest points | ≤ 300 m |
+| Moving | ≥ 2 m/s average over the last 2 min (both riders) |
+| Direction (first → last point, last 2–3 min) | within 30° |
+| Same road | every point of one rider's last 2 min lies within 50 m of the other's last 3 min track (works for a rider up to ~250 m behind; parallel streets fail) |
+| Not already in a group | a rider in any active group is not auto-joined |
+| Hidden start zone | neither rider is still inside their `privacy_zone_m` around the ride start. `rides.start_point` is only written when a ride finishes, so while recording the start is the first uploaded point |
+| Blocks | no block either way with the rider or any member of their group |
+| Left a group this ride | not auto-joined again for the rest of that ride; never back into a group they left |
+
+**Outcome:** a nearby group that accepts auto-join is preferred over a lone rider, then the closest match wins. If the match is in such a group, the caller joins it. If neither is in a group and both opted in, a new group is made ("Ben & Asha ride", leader = the rider already there, `origin = 'discovery'`, accepts auto-join). The other rider is told on their next check (`group_members.announced`). An advisory lock runs one match at a time, so two riders can't put each other in two groups.
+
+**App:** `AutoJoinController` calls the RPC every 30 s while a ride is recording, online and opted in. The live ride screen shows *Riding with "…" — joined automatically* with **Leave**. V1 tells the rider in the app only (no push); push comes with FCM in Stage 8.
+
+**V1 vs Stage 8:** V1 matches on uploaded `ride_points` (no `live_positions` yet) and only when a rider's app asks. Stage 8 moves the same rules into `discovery-tick` over `live_positions` with the GiST index, which scales beyond a few hundred riders.
+
+Smoke test: `supabase/tests/auto_join_smoke.sql` (7 throwaway riders, 26 checks: same road, parallel street, oncoming, no consent, discovery off for the ride, start zone, block, leave, rate limit). Passed on Track 2026-12-18. Also run end to end in the app on an Android 16 emulator the same day with one simulated rider: joined 19 s after the rider appeared, Leave worked in one tap, and the app was not put back in a group over the next 100 s with that rider still 150 m away. Not yet tried with two real phones. The RPC allows 10 calls a minute per rider (`private.rate_hits`).
+
 ## Group lifecycle
 
 | Event | Rule (configurable) |

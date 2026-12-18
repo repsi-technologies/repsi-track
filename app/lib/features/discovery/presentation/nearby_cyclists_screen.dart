@@ -33,57 +33,42 @@ class NearbyCyclistsScreen extends ConsumerWidget {
         children: [
           if (!discoverable)
             Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-              child: RepsiCard(
-                borderColor: AppColors.flame.withValues(alpha: 0.4),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.visibility_off_outlined,
-                      color: AppColors.flameBright,
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Text(
-                        'You\'re hidden from other riders. Turn on discovery in Privacy to be matched.',
-                        style: t.bodySmall,
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () => context.push(Routes.privacy),
-                      child: const Text('Turn on'),
-                    ),
-                  ],
-                ),
+              padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+              child: InfoRow(
+                icon: Icons.visibility_off_outlined,
+                text: 'You\'re hidden, so riders can\'t find you and you won\'t be matched.',
+                actionLabel: 'Change',
+                onAction: () => context.push(Routes.privacy),
               ),
             ),
           AspectRatio(aspectRatio: 1, child: _Radar(riders: riders)),
           const SizedBox(height: AppSpacing.xl),
           if (riders.isEmpty)
             const EmptyState(
-              icon: Icons.radar_rounded,
+              compact: true,
               title: 'No riders nearby',
-              message: 'Riders who opt in to discovery appear here while you\'re both riding.',
+              message:
+                  'Riders who allow it appear here while you\'re both riding.',
             )
           else ...[
             const SectionHeader(title: 'Around you'),
-            for (final r in riders) _RiderRow(rider: r),
+            DividedColumn(
+              children: [for (final r in riders) _RiderRow(rider: r)],
+            ),
             const SizedBox(height: AppSpacing.xl),
             PrimaryButton(
               label: 'See group suggestion',
-              icon: Icons.groups_2_rounded,
               onPressed: () => context.push(Routes.discovery),
             ),
             const SizedBox(height: AppSpacing.md),
             const PreviewBanner(
-              message: 'Preview riders — live discovery arrives in Stage 8.',
+              message: 'Sample riders, shown in development builds only.',
             ),
           ],
           const SizedBox(height: AppSpacing.lg),
           Text(
-            'Other riders only see your first name and rough distance — never your exact location — until you both join a group.',
+            'Other riders see only your first name and rough distance, never your exact location, until you\'re in the same group.',
             style: t.bodySmall,
-            textAlign: TextAlign.center,
           ),
         ],
       ),
@@ -97,32 +82,20 @@ class _RiderRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
     final dir = switch (rider.direction) {
       RelativeDirection.ahead => 'ahead',
       RelativeDirection.behind => 'behind',
       RelativeDirection.alongside => 'alongside',
     };
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-      child: Row(
-        children: [
-          RiderAvatar(name: rider.firstName, size: 40),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(rider.firstName, style: t.titleSmall),
-                Text(
-                  '${rider.distanceBucket} $dir · ${rider.sameHeading ? 'same direction' : 'different direction'}',
-                  style: t.bodySmall,
-                ),
-              ],
-            ),
-          ),
-          Text('~${rider.speedKmh} km/h', style: t.labelMedium),
-        ],
+    return ListTile(
+      leading: RiderAvatar(name: rider.firstName),
+      title: Text(rider.firstName),
+      subtitle: Text(
+        '${rider.distanceBucket} $dir, ${rider.sameHeading ? 'same direction' : 'different direction'}',
+      ),
+      trailing: Text(
+        '${rider.speedKmh} km/h',
+        style: AppTypography.metricM.copyWith(fontSize: 24),
       ),
     );
   }
@@ -200,8 +173,8 @@ class _RadarPainter extends CustomPainter {
           startAngle: sweepAngle - 0.9,
           endAngle: sweepAngle,
           colors: [
-            AppColors.flame.withValues(alpha: 0),
-            AppColors.flame.withValues(alpha: 0.28),
+            AppColors.text.withValues(alpha: 0),
+            AppColors.text.withValues(alpha: 0.14),
           ],
           transform: GradientRotation(0),
         ).createShader(Rect.fromCircle(center: c, radius: r)),
@@ -222,17 +195,15 @@ class _RadarPainter extends CustomPainter {
       };
       final a = base + (i.isEven ? 0.35 : -0.35) * (i + 1) / riders.length;
       final p = c + Offset(math.cos(a), math.sin(a)) * r * dist;
-      final color = rd.sameHeading
-          ? AppColors.flameBright
-          : AppColors.textMuted;
-      canvas.drawCircle(p, 11, Paint()..color = color.withValues(alpha: 0.25));
+      final color = rd.sameHeading ? AppColors.text : AppColors.textMuted;
       canvas.drawCircle(p, 6, Paint()..color = color);
       final tp = TextPainter(
         text: TextSpan(
           text: rd.firstName,
           style: const TextStyle(
             color: AppColors.text,
-            fontSize: 11,
+            fontFamily: AppTypography.family,
+            fontSize: 12.5,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -242,11 +213,6 @@ class _RadarPainter extends CustomPainter {
     }
 
     // You.
-    canvas.drawCircle(
-      c,
-      14,
-      Paint()..color = AppColors.flame.withValues(alpha: 0.3),
-    );
     canvas.drawCircle(c, 8, Paint()..color = AppColors.flame);
     canvas.drawCircle(
       c,

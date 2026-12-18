@@ -38,23 +38,35 @@ import 'package:repsi_track/features/sharing/presentation/live_sharing_screen.da
 /// providers return empty; dev-flavor preview data fills the rest.
 Future<void> _loadRealFonts() async {
   // Test default font draws every glyph as a full em square, which
-  // exaggerates widths ~1.6x. Load the shipped IBM Plex Sans so overflow
-  // checks reflect real devices.
+  // exaggerates widths ~1.6x. Load the shipped fonts so overflow checks
+  // reflect real devices.
   final loader = FontLoader('IBMPlexSans');
   for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
     final bytes = File('assets/fonts/IBMPlexSans-$w.ttf').readAsBytesSync();
     loader.addFont(Future.value(ByteData.sublistView(bytes)));
   }
   await loader.load();
+  final display = FontLoader('SofiaSansExtraCondensed')
+    ..addFont(
+      Future.value(
+        ByteData.sublistView(
+          File('assets/fonts/SofiaSansExtraCondensed.ttf').readAsBytesSync(),
+        ),
+      ),
+    );
+  await display.load();
 }
 
 void main() {
   setUpAll(_loadRealFonts);
 
+  // Size, and how far the rider has turned up the system text size.
   const sizes = {
-    'small phone 360x640': Size(360, 640),
-    'large phone 412x915': Size(412, 915),
-    'tablet 768x1024': Size(768, 1024),
+    'small phone 360x640': (Size(360, 640), 1.0),
+    'small phone with large text': (Size(360, 640), 1.3),
+    'large phone 412x915': (Size(412, 915), 1.0),
+    'phone on its side 780x360': (Size(780, 360), 1.0),
+    'tablet 768x1024': (Size(768, 1024), 1.0),
   };
 
   final screens = <String, Widget Function()>{
@@ -88,9 +100,11 @@ void main() {
   for (final size in sizes.entries) {
     for (final screen in screens.entries) {
       testWidgets('${screen.key} renders at ${size.key}', (tester) async {
-        tester.view.physicalSize = size.value;
+        tester.view.physicalSize = size.value.$1;
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
+        tester.platformDispatcher.textScaleFactorTestValue = size.value.$2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
         final db = AppDatabase(NativeDatabase.memory());
         addTearDown(db.close);

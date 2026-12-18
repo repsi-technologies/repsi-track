@@ -67,7 +67,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     return AuthScaffold(
-      title: 'Join REPSI TRACK',
+      title: 'Join the ride',
       subtitle: 'Track rides, share your live location and find riders heading your way.',
       footer: Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -117,7 +117,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
         ),
         const SizedBox(height: AppSpacing.md),
         InkWell(
-          borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+          borderRadius: BorderRadius.circular(AppSpacing.radius),
           onTap: () => setState(() => _agreed = !_agreed),
           child: Row(
             children: [
@@ -138,7 +138,6 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
         const SizedBox(height: AppSpacing.lg),
         PrimaryButton(
           label: 'Create account',
-          icon: Icons.arrow_forward_rounded,
           loading: _busy,
           onPressed: _submit,
         ),

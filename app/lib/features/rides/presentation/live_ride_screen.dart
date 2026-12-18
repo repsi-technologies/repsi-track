@@ -15,13 +15,17 @@ import '../../../core/widgets/hold_button.dart';
 import '../../../core/widgets/map_view.dart';
 import '../../../core/widgets/metrics.dart';
 import '../../../core/widgets/states.dart';
+import '../../../core/widgets/slash.dart';
 import '../../../core/widgets/status.dart';
+import '../../groups/application/auto_join_controller.dart';
 import '../../groups/application/groups_providers.dart';
 import '../../groups/domain/group_models.dart';
 import '../../tracking/application/ride_recorder.dart';
 import '../../tracking/application/tracking_providers.dart';
 import '../application/device_status.dart';
 import '../application/network_status.dart';
+import '../application/preflight.dart';
+import '../application/screen_wake.dart';
 import '../../sync/application/sync_controller.dart';
 import '../application/rides_providers.dart';
 import '../domain/ride_models.dart';
@@ -40,9 +44,26 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
   Timer? _tick;
   bool _busy = false;
 
+  late final ScreenWake _setWake;
+  late final AppLifecycleListener _lifecycle;
+  bool _awake = false;
+
   @override
   void initState() {
     super.initState();
+    _setWake = ref.read(screenWakeProvider);
+    ref.listenManual(
+      rideRecorderProvider.select((r) => r.phase),
+      (_, _) => _syncWake(),
+      fireImmediately: true,
+    );
+    ref.listenManual(
+      rideOptionsProvider.select((o) => o.keepScreenOn),
+      (_, _) => _syncWake(),
+    );
+    // Android ties "keep on" to the window, and the window may be a new one
+    // by the time the rider comes back (docs/04).
+    _lifecycle = AppLifecycleListener(onResume: () => _syncWake(force: true));
     // Repaints the ride clock once a second.
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
@@ -55,7 +76,20 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
   @override
   void dispose() {
     _tick?.cancel();
+    _lifecycle.dispose();
+    if (_awake) _setWake(false);
     super.dispose();
+  }
+
+  /// "Keep screen on" applies while a ride records on this screen; a paused
+  /// ride lets the phone sleep.
+  void _syncWake({bool force = false}) {
+    final wanted =
+        ref.read(rideRecorderProvider).phase == RecorderPhase.recording &&
+        ref.read(rideOptionsProvider).keepScreenOn;
+    if (wanted == _awake && !(force && wanted)) return;
+    _awake = wanted;
+    _setWake(wanted);
   }
 
   RideRecorder get _recorder => ref.read(rideRecorderProvider.notifier);
@@ -114,25 +148,25 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
               'Finish this ride?',
-              style: Theme.of(ctx).textTheme.titleLarge,
+              style: Theme.of(ctx).textTheme.headlineMedium,
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              'Your ride is saved on this phone and syncs when you\'re online.',
+              'It\'s saved on this phone and uploads when you\'re online.',
               style: Theme.of(ctx).textTheme.bodyMedium,
-              textAlign: TextAlign.center,
             ),
             const SizedBox(height: AppSpacing.xxl),
             HoldToConfirmButton(
-              label: 'FINISH',
+              label: 'Finish',
               icon: Icons.flag_rounded,
-              color: AppColors.flame,
-              size: 120,
+              color: AppColors.text,
+              size: 140,
               holdDuration: const Duration(milliseconds: 1200),
-              caption: 'Hold to finish',
+              caption: 'Press and hold',
               onConfirmed: () {
                 Navigator.of(ctx).pop();
                 _finish();
@@ -217,7 +251,6 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
       return Scaffold(
         appBar: AppBar(),
         body: const EmptyState(
-          icon: Icons.pedal_bike_rounded,
           title: 'No ride in progress',
           message: 'Start a ride from the home screen.',
         ),
@@ -233,10 +266,11 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
               .where((m) => m.userId != 'me')
               .toList();
 
+    final autoJoined = real ? ref.watch(autoJoinProvider) : null;
     final banners = <Widget>[
       if (!real)
         const PreviewBanner(
-          message: 'Preview — sample ride shown in dev builds.',
+          message: 'Sample ride, shown in development builds only.',
         )
       else if (rec.stale)
         _Notice(
@@ -254,11 +288,19 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
           onAction: () => _guard(_recorder.retryGps),
           danger: true,
         )
+      else if (autoJoined != null)
+        _Notice(
+          icon: Icons.group_add_rounded,
+          text:
+              'Riding with "${autoJoined.groupName}". You joined automatically because you\'re on the same route.',
+          action: 'Leave',
+          onAction: () => _guard(ref.read(autoJoinProvider.notifier).leave),
+        )
       else if (rec.phase == RecorderPhase.recording &&
           ride.gpsAccuracyM == null)
         const _Notice(
           icon: Icons.satellite_alt_rounded,
-          text: 'Finding GPS… Recording starts with the first good fix.',
+          text: 'Finding GPS. Recording starts with the first good fix.',
         )
       else if (rec.recovered)
         const _Notice(
@@ -267,105 +309,114 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
         ),
     ];
 
+    // Sideways (a phone in a handlebar mount, or a wide window) the numbers
+    // sit beside the map instead of under it.
+    final size = MediaQuery.sizeOf(context);
+    final sideways = size.width > size.height;
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
         backgroundColor: AppColors.ink,
-        body: Stack(
+        body: Flex(
+          direction: sideways ? Axis.horizontal : Axis.vertical,
           children: [
-            Positioned.fill(
-              child: RepsiMap(
-                center: ride.position ?? SampleData.cubbonPark,
-                zoom: 15.5,
-                route: ride.route,
-                me: ride.position,
-                start: ride.route.isEmpty ? null : ride.route.first,
-                riders: [
-                  for (final m in members)
-                    if (m.position != null)
-                      MapRider(
-                        id: m.userId,
-                        name: m.name,
-                        position: m.position!,
-                        online: m.isOnline,
-                        isLeader: m.isLeader,
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  RepsiMap(
+                    center: ride.position ?? SampleData.cubbonPark,
+                    zoom: 15.5,
+                    route: ride.route,
+                    me: ride.position,
+                    follow: true,
+                    start: ride.route.isEmpty ? null : ride.route.first,
+                    riders: [
+                      for (final m in members)
+                        if (m.position != null)
+                          MapRider(
+                            id: m.userId,
+                            name: m.name,
+                            position: m.position!,
+                            online: m.isOnline,
+                            isLeader: m.isLeader,
+                          ),
+                    ],
+                  ),
+                  // Top fade so status chips stay legible over bright tiles.
+                  const Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: 160,
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Color(0xB3000000), Color(0x00000000)],
+                          ),
+                        ),
                       ),
+                    ),
+                  ),
+                  SafeArea(
+                    right: !sideways,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                        vertical: AppSpacing.sm,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              MapButton(
+                                icon: Icons.keyboard_arrow_down_rounded,
+                                tooltip: 'Minimise',
+                                onTap: () => context.go(Routes.home),
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Expanded(
+                                child: _StatusStrip(
+                                  ride: ride,
+                                  onTap: () => context.push(Routes.network),
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              MapButton(
+                                icon: Icons.sos_rounded,
+                                tooltip: 'SOS',
+                                color: AppColors.danger,
+                                onTap: () => context.push(Routes.safety),
+                              ),
+                            ],
+                          ),
+                          for (final b in banners) ...[
+                            const SizedBox(height: AppSpacing.sm),
+                            b,
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
-            // Top fade so status chips stay legible over bright tiles.
-            const Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: 160,
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color(0xE60B0C0E), Color(0x000B0C0E)],
-                    ),
-                  ),
-                ),
+            _RidePanel(
+              sideways: sideways,
+              ride: ride,
+              elapsed: elapsed,
+              paused: paused,
+              onPause: _togglePause,
+              onFinish: _confirmFinish,
+              onGroup: () => context.push(
+                real ? Routes.groups : Routes.liveGroup('preview'),
               ),
-            ),
-            SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.sm,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        _GlassIcon(
-                          icon: Icons.keyboard_arrow_down_rounded,
-                          tooltip: 'Minimise',
-                          onTap: () => context.go(Routes.home),
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
-                          child: _StatusStrip(
-                            ride: ride,
-                            onTap: () => context.push(Routes.network),
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        _GlassIcon(
-                          icon: Icons.sos_rounded,
-                          tooltip: 'SOS',
-                          color: AppColors.danger,
-                          onTap: () => context.push(Routes.safety),
-                        ),
-                      ],
-                    ),
-                    for (final b in banners) ...[
-                      const SizedBox(height: AppSpacing.sm),
-                      b,
-                    ],
-                  ],
-                ),
-              ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: _RidePanel(
-                ride: ride,
-                elapsed: elapsed,
-                paused: paused,
-                onPause: _togglePause,
-                onFinish: _confirmFinish,
-                onGroup: () => context.push(
-                  real ? Routes.groups : Routes.liveGroup('preview'),
-                ),
-                onShare: () => context.push(Routes.share),
-              ),
+              onShare: () => context.push(Routes.share),
             ),
           ],
         ),
@@ -390,24 +441,23 @@ class _Notice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 6, 6, 6),
+    padding: const EdgeInsets.fromLTRB(AppSpacing.md, 6, 6, 6),
     decoration: BoxDecoration(
-      color: AppColors.surface.withValues(alpha: 0.94),
-      border: Border.all(color: danger ? AppColors.danger : AppColors.border),
-      borderRadius: BorderRadius.circular(AppSpacing.radiusInput),
+      color: AppColors.ink,
+      borderRadius: BorderRadius.circular(AppSpacing.radius),
     ),
     child: Row(
       children: [
-        Icon(
-          icon,
-          size: 18,
-          color: danger ? AppColors.danger : AppColors.flameBright,
-        ),
-        const SizedBox(width: AppSpacing.sm),
+        Icon(icon, size: 18, color: danger ? AppColors.danger : AppColors.text),
+        const SizedBox(width: AppSpacing.md),
         Expanded(
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Text(text, style: Theme.of(context).textTheme.bodySmall),
+            child: Text(
+              text,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: AppColors.text),
+            ),
           ),
         ),
         if (action != null)
@@ -431,13 +481,13 @@ class _StatusStrip extends StatelessWidget {
           '${gps.label}, ${ride.online ? 'online' : 'offline'}, battery ${ride.batteryPct == null ? 'unknown' : '${ride.batteryPct} percent'}. Tap for details',
       excludeSemantics: true,
       child: Material(
-        color: AppColors.surface.withValues(alpha: 0.92),
-        shape: const StadiumBorder(side: BorderSide(color: AppColors.border)),
+        color: AppColors.ink,
+        borderRadius: BorderRadius.circular(AppSpacing.radius),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          customBorder: const StadiumBorder(),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
@@ -450,21 +500,22 @@ class _StatusStrip extends StatelessWidget {
                   icon: ride.online
                       ? Icons.cloud_done_outlined
                       : Icons.cloud_off_rounded,
-                  label: ride.online ? 'Live' : 'Offline',
-                  color: ride.online ? AppColors.success : AppColors.warning,
+                  label: ride.online ? 'Online' : 'Offline',
+                  color: ride.online ? AppColors.text : AppColors.warning,
                 ),
                 _Chip(
                   icon: Icons.battery_5_bar_rounded,
-                  label: ride.batteryPct == null ? '—' : '${ride.batteryPct}%',
+                  label: ride.batteryPct == null ? '?' : '${ride.batteryPct}%',
                   color: (ride.batteryPct ?? 100) < 15
                       ? AppColors.danger
                       : AppColors.text,
                 ),
-                _Chip(
-                  icon: Icons.groups_2_rounded,
-                  label: '${ride.groupRiders}',
-                  color: AppColors.flameBright,
-                ),
+                if (ride.groupRiders > 0)
+                  _Chip(
+                    icon: Icons.groups_2_rounded,
+                    label: '${ride.groupRiders}',
+                    color: AppColors.text,
+                  ),
               ],
             ),
           ),
@@ -481,45 +532,20 @@ class _Chip extends StatelessWidget {
   final Color color;
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Icon(icon, size: 16, color: color),
-      const SizedBox(width: 4),
-      Text(
-        label,
-        style: Theme.of(context).textTheme.labelMedium
-            ?.copyWith(color: AppColors.text, fontWeight: FontWeight.w600),
-      ),
-    ],
-  );
-}
-
-class _GlassIcon extends StatelessWidget {
-  const _GlassIcon({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-    this.color,
-  });
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) => Tooltip(
-    message: tooltip,
-    child: Material(
-      color: AppColors.surface.withValues(alpha: 0.92),
-      shape: const CircleBorder(side: BorderSide(color: AppColors.border)),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onTap,
-        child: SizedBox.square(
-          dimension: 48,
-          child: Icon(icon, color: color ?? AppColors.text),
-        ),
+  Widget build(BuildContext context) => Flexible(
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: color),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.labelMedium
+                ?.copyWith(color: AppColors.text, fontWeight: FontWeight.w600),
+          ),
+        ],
       ),
     ),
   );
@@ -527,6 +553,7 @@ class _GlassIcon extends StatelessWidget {
 
 class _RidePanel extends StatelessWidget {
   const _RidePanel({
+    required this.sideways,
     required this.ride,
     required this.elapsed,
     required this.paused,
@@ -536,6 +563,7 @@ class _RidePanel extends StatelessWidget {
     required this.onShare,
   });
 
+  final bool sideways;
   final LiveRideSnapshot ride;
   final Duration elapsed;
   final bool paused;
@@ -546,156 +574,148 @@ class _RidePanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppSpacing.radiusSheet),
+    final t = Theme.of(context).textTheme;
+    // Very short screens drop the second row of numbers rather than squeeze
+    // the map away.
+    final short = MediaQuery.sizeOf(context).height < 700;
+    final panel = SafeArea(
+      top: sideways,
+      left: !sideways,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.page,
+          AppSpacing.lg,
+          AppSpacing.page,
+          AppSpacing.sm,
         ),
-        border: Border(top: BorderSide(color: AppColors.border)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.xl,
-            AppSpacing.lg,
-            AppSpacing.xl,
-            AppSpacing.md,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 220),
-                child: paused
-                    ? const Padding(
-                        key: ValueKey('paused'),
-                        padding: EdgeInsets.only(bottom: AppSpacing.sm),
-                        child: StatusPill(
-                          label: 'PAUSED',
-                          color: AppColors.warning,
-                          icon: Icons.pause_rounded,
-                        ),
-                      )
-                    : const SizedBox(key: ValueKey('running')),
-              ),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(
-                    flex: 5,
-                    child: MetricTile(
-                      label: 'Speed',
-                      value: paused ? '0.0' : Fmt.kmh(ride.speedMps),
-                      unit: 'km/h',
-                      size: MetricSize.large,
-                      valueColor: paused ? AppColors.textMuted : AppColors.text,
-                    ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                SlashMark(
+                  color: paused ? AppColors.textMuted : AppColors.flame,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    paused ? 'PAUSED' : 'RECORDING',
+                    style: t.titleMedium,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  Expanded(
-                    flex: 4,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        MetricTile(
-                          label: 'Distance',
-                          value: Fmt.km(ride.distanceM, decimals: 2),
-                          unit: 'km',
-                          align: CrossAxisAlignment.end,
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        MetricTile(
-                          label: 'Time',
-                          value: Fmt.duration(elapsed),
-                          size: MetricSize.small,
-                          align: CrossAxisAlignment.end,
-                        ),
-                      ],
-                    ),
+                ),
+                Text(
+                  Fmt.duration(elapsed),
+                  semanticsLabel: 'Time ${Fmt.duration(elapsed)}',
+                  style: AppTypography.metricM,
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  flex: 5,
+                  child: MetricTile(
+                    label: 'Speed',
+                    value: paused ? '0.0' : Fmt.kmh(ride.speedMps),
+                    unit: 'km/h',
+                    size: MetricSize.large,
+                    valueColor: paused ? AppColors.textMuted : AppColors.text,
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(width: AppSpacing.lg),
+                Expanded(
+                  flex: 3,
+                  child: MetricTile(
+                    label: 'Distance',
+                    value: Fmt.km(ride.distanceM, decimals: 2),
+                    unit: 'km',
+                  ),
+                ),
+              ],
+            ),
+            if (!short) ...[
               const SizedBox(height: AppSpacing.lg),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  vertical: AppSpacing.md,
-                  horizontal: AppSpacing.sm,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(AppSpacing.radiusInput),
-                ),
-                child: MetricRow(
-                  children: [
-                    MetricTile(
-                      label: 'Avg',
-                      value: Fmt.kmh(ride.avgSpeedMps),
-                      unit: 'km/h',
-                      size: MetricSize.small,
-                      align: CrossAxisAlignment.center,
-                    ),
-                    MetricTile(
-                      label: 'Max',
-                      value: Fmt.kmh(ride.maxSpeedMps),
-                      unit: 'km/h',
-                      size: MetricSize.small,
-                      align: CrossAxisAlignment.center,
-                    ),
-                    MetricTile(
-                      label: 'Climb',
-                      value: '${ride.elevationGainM.round()}',
-                      unit: 'm',
-                      size: MetricSize.small,
-                      align: CrossAxisAlignment.center,
-                    ),
-                    MetricTile(
-                      label: 'kcal',
-                      value: '${ride.caloriesKcal ?? '—'}',
-                      size: MetricSize.small,
-                      align: CrossAxisAlignment.center,
-                    ),
-                  ],
-                ),
-              ),
+              const Divider(),
               const SizedBox(height: AppSpacing.lg),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                crossAxisAlignment: CrossAxisAlignment.start,
+              MetricRow(
                 children: [
-                  RoundControl(
-                    icon: Icons.groups_2_rounded,
-                    label: 'Group',
-                    onPressed: onGroup,
-                    size: 56,
+                  MetricTile(
+                    label: 'Average',
+                    value: Fmt.kmh(ride.avgSpeedMps),
+                    size: MetricSize.small,
                   ),
-                  RoundControl(
-                    icon: paused
-                        ? Icons.play_arrow_rounded
-                        : Icons.pause_rounded,
-                    label: paused ? 'Resume' : 'Pause',
-                    onPressed: onPause,
-                    filled: true,
-                    size: 80,
+                  MetricTile(
+                    label: 'Fastest',
+                    value: Fmt.kmh(ride.maxSpeedMps),
+                    size: MetricSize.small,
                   ),
-                  RoundControl(
-                    icon: Icons.stop_rounded,
-                    label: 'Finish',
-                    onPressed: onFinish,
-                    size: 56,
+                  MetricTile(
+                    label: 'Climbed',
+                    value: '${ride.elevationGainM.round()}',
+                    unit: 'm',
+                    size: MetricSize.small,
                   ),
-                  RoundControl(
-                    icon: Icons.ios_share_rounded,
-                    label: 'Share',
-                    onPressed: onShare,
-                    size: 56,
-                  ),
+                  if (ride.caloriesKcal != null)
+                    MetricTile(
+                      label: 'Calories',
+                      value: '${ride.caloriesKcal}',
+                      size: MetricSize.small,
+                    ),
                 ],
               ),
             ],
-          ),
+            const SizedBox(height: AppSpacing.xl),
+            Row(
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: PrimaryButton(
+                    label: paused ? 'Resume' : 'Pause',
+                    height: AppSpacing.rideControl,
+                    onPressed: onPause,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  flex: 2,
+                  child: SecondaryButton(
+                    label: 'Finish',
+                    height: AppSpacing.rideControl,
+                    onPressed: onFinish,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Row(
+              children: [
+                Expanded(
+                  child: TextButton(
+                    onPressed: onGroup,
+                    child: const Text('Group'),
+                  ),
+                ),
+                Expanded(
+                  child: TextButton(
+                    onPressed: onShare,
+                    child: const Text('Share live'),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
+    );
+    if (!sideways) return panel;
+    return SizedBox(
+      width: 380,
+      child: Center(child: SingleChildScrollView(child: panel)),
     );
   }
 }
