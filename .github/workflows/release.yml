@@ -7,6 +7,7 @@ name: release
 #
 # The release is created first; every platform uploads its file the moment its
 # own build finishes, so a slow/queued runner never blocks the others.
+# Android, Windows, Linux and web only; iOS and macOS are not released (ADR-012).
 # Version name comes from the tag, build number from the run number — no manual
 # pubspec bump needed.
 on:
@@ -154,47 +155,8 @@ jobs:
           (cd build/web && zip -qr "../../../dist/repsi-track-$TAG-web.zip" .)
           gh release upload "$TAG" ../dist/* --clobber
 
-  macos:
-    needs: create
-    runs-on: macos-latest
-    timeout-minutes: 45
-    defaults: { run: { working-directory: app } }
-    env: { TAG: '${{ needs.create.outputs.tag }}', VERSION: '${{ needs.create.outputs.version }}' }
-    steps:
-      - uses: actions/checkout@v4
-        with: { ref: '${{ needs.create.outputs.tag }}' }
-      - uses: subosito/flutter-action@v2
-        with: { channel: stable, flutter-version: '${{ env.FLUTTER_VERSION }}', cache: true }
-      - run: bash ../tools/release/write_env.sh
-      - run: flutter build macos --release --dart-define-from-file=env/prod.json --build-name "$VERSION" --build-number ${{ github.run_number }}
-      - run: |
-          mkdir -p ../dist
-          ditto -c -k --sequesterRsrc --keepParent "build/macos/Build/Products/Release/REPSI TRACK.app" "../dist/repsi-track-$TAG-macos-unsigned.zip"
-          gh release upload "$TAG" ../dist/* --clobber
-
-  # Unsigned: installing needs re-signing with an Apple Developer account
-  # (or TestFlight once signing is set up).
-  ios:
-    needs: create
-    runs-on: macos-latest
-    timeout-minutes: 45
-    defaults: { run: { working-directory: app } }
-    env: { TAG: '${{ needs.create.outputs.tag }}', VERSION: '${{ needs.create.outputs.version }}' }
-    steps:
-      - uses: actions/checkout@v4
-        with: { ref: '${{ needs.create.outputs.tag }}' }
-      - uses: subosito/flutter-action@v2
-        with: { channel: stable, flutter-version: '${{ env.FLUTTER_VERSION }}', cache: true }
-      - run: bash ../tools/release/write_env.sh
-      - run: flutter build ios --release --no-codesign --dart-define-from-file=env/prod.json --build-name "$VERSION" --build-number ${{ github.run_number }}
-      - run: |
-          mkdir -p Payload ../dist
-          cp -R build/ios/iphoneos/Runner.app Payload/
-          zip -qr "../dist/repsi-track-$TAG-ios-unsigned.ipa" Payload
-          gh release upload "$TAG" ../dist/* --clobber
-
   checksums:
-    needs: [create, android, windows, linux, web, macos, ios]
+    needs: [create, android, windows, linux, web]
     if: always() && needs.create.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10

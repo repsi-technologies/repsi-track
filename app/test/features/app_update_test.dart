@@ -78,10 +78,12 @@ void main() {
     });
   });
 
-  test('every desktop/phone platform maps to a release file or page', () {
+  test('only released platforms have a download', () {
     expect(releaseAssetSuffix(TargetPlatform.android), '-android.apk');
     expect(releaseAssetSuffix(TargetPlatform.windows), '-windows-setup.exe');
+    expect(releaseAssetSuffix(TargetPlatform.linux), '-linux-x64.tar.gz');
     expect(releaseAssetSuffix(TargetPlatform.iOS), isNull);
+    expect(releaseAssetSuffix(TargetPlatform.macOS), isNull);
   });
 
   test('web version file: HTML fallbacks are ignored', () async {

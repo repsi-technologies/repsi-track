@@ -3,7 +3,7 @@
       powershell -File tools/release/release.ps1 0.1.2
   Checks the tree is clean and on main, writes docs/releases/v0.1.2.md from the
   commit log if it doesn't exist yet, then pushes main and the tag. GitHub
-  Actions builds every platform and attaches each file as soon as it is ready.
+  Actions builds Android, Windows, Linux and web, and attaches each file as soon as it is ready.
 #>
 param([Parameter(Mandatory = $true)][string]$Version)
 $ErrorActionPreference = 'Stop'
@@ -24,7 +24,7 @@ if (-not (Test-Path $notes)) {
   $changes = git log --no-merges --pretty='- %s' $range
   $body = @("**REPSI TRACK $Tag**", '', '### Changes') + $changes + @(
     '', 'Downloads: Android `.apk`, Windows `-setup.exe` / portable `.zip`, Linux `.tar.gz`,',
-    'macOS `.zip` (unsigned), iOS `.ipa` (unsigned), web `.zip`. Checksums in `SHA256SUMS.txt`.')
+    'web `.zip`. Checksums in `SHA256SUMS.txt`.')
   [IO.File]::WriteAllLines((Join-Path (Get-Location) $notes), $body)
   git add $notes
   git commit --quiet -m "Release notes for $Tag"

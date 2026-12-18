@@ -6,7 +6,7 @@ Design docs: [`docs/`](docs). Contributor/agent rules: [`CLAUDE.md`](CLAUDE.md).
 ## Releases and web
 
 - Web app: https://repsi-track.vercel.app (Vercel, auto-deploys from `main`; `track.repsi.app` once DNS is set).
-- Downloads: GitHub Releases. To release, run `powershell -File tools/release/release.ps1 0.1.2` (or GitHub → Actions → release → Run workflow → `0.1.2`). Each platform's file is attached as soon as its build finishes: Android/Linux/web in ~5 min, Windows ~6 min, macOS/iOS when a macOS runner is free.
+- Downloads: GitHub Releases. To release, run `powershell -File tools/release/release.ps1 0.1.2` (or GitHub → Actions → release → Run workflow → `0.1.2`). Each platform's file is attached as soon as its build finishes: Android/Linux/web in ~5 min, Windows ~6 min. iOS and macOS are not released.
 - Version name comes from the tag and the build number from the run number, so `pubspec.yaml` needs no bump. Release notes: `docs/releases/<tag>.md` (the script drafts it from the commit log if missing).
 - Details and signing status: `docs/07-decisions.md` ADR-012.
 

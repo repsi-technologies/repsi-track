@@ -15,13 +15,13 @@ final updateRepositoryProvider = Provider<UpdateRepository>(
   (ref) => UpdateRepository(http.Client()),
 );
 
-/// Release file for this platform (see .github/workflows/release.yml).
+/// Release file for this platform (see .github/workflows/release.yml), or null
+/// where none is published (iOS, macOS).
 String? releaseAssetSuffix(TargetPlatform p) => switch (p) {
   TargetPlatform.android => '-android.apk',
   TargetPlatform.windows => '-windows-setup.exe',
-  TargetPlatform.macOS => '-macos-unsigned.zip',
   TargetPlatform.linux => '-linux-x64.tar.gz',
-  _ => null, // iOS: open the release page.
+  _ => null,
 };
 
 /// A newer version, or null. Re-checks every 30 minutes while watched.
@@ -43,9 +43,11 @@ final appUpdateProvider = FutureProvider<AppUpdate?>((ref) async {
       );
     }
     if (Env.distribution != 'github') return null;
+    final suffix = releaseAssetSuffix(defaultTargetPlatform);
+    if (suffix == null) return null; // Nothing to download.
     return await repo.latestRelease(
       current: Env.appVersion,
-      assetSuffix: releaseAssetSuffix(defaultTargetPlatform),
+      assetSuffix: suffix,
     );
   } catch (e) {
     _log.fine('Update check skipped: $e');
