@@ -37,7 +37,8 @@ abstract final class Env {
   /// CARTO basemaps key (ADR-009). A public client key like the publishable
   /// one: it ships in every build, so restrict it to our app and domains in
   /// the CARTO dashboard. Without it the map uses OpenStreetMap's
-  /// own tiles, which are for light use only.
+  /// own tiles, which are for light use only. Release builds drop a key that
+  /// CARTO doesn't accept (tools/release/write_env.sh).
   static const String mapTilesKey = String.fromEnvironment('MAP_TILES_KEY');
 
   static Flavor get flavor => _flavor == 'prod' ? Flavor.prod : Flavor.dev;

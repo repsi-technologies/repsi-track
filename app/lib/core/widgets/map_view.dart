@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -43,6 +44,11 @@ class MapTileSource {
   /// OSM asks every app to identify itself; library defaults may be blocked.
   static const userAgent =
       'RepsiTrack/${Env.appVersion} (+https://track.repsi.app)';
+
+  /// Browsers already send the site's address. A custom User-Agent there needs
+  /// a permission OSM's server doesn't give, which would block every tile.
+  static Map<String, String> headers({required bool web}) =>
+      web ? {} : {'User-Agent': userAgent};
 
   /// Light map → black and white night map: brightness inverted, contrast
   /// raised so streets and names stay readable in sunlight.
@@ -115,7 +121,7 @@ class _RepsiMapState extends ConsumerState<RepsiMap> {
   final _map = MapController();
   final _source = MapTileSource.forKey(Env.mapTilesKey);
   late final _tiles = NetworkTileProvider(
-    headers: {'User-Agent': MapTileSource.userAgent},
+    headers: MapTileSource.headers(web: kIsWeb),
   );
   bool _ready = false;
   bool _following = true;

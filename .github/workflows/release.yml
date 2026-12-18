@@ -31,8 +31,8 @@ env:
   # protects data). Never put the service-role key here.
   SUPABASE_URL: https://youvcfemqxqogycixded.supabase.co
   SUPABASE_PUBLISHABLE_KEY: sb_publishable_7125gSmYtfNeuBxzinWvqg_lTRZ5rno
-  # CARTO basemaps key (ADR-009), set as a repository secret. Empty → the map
-  # uses OpenStreetMap's tiles, which are for light use only.
+  # CARTO basemaps key (ADR-009), set as a repository secret. Empty, or not
+  # accepted by CARTO → the map uses OpenStreetMap, for light use only.
   MAP_TILES_KEY: ${{ secrets.MAP_TILES_KEY }}
   GH_TOKEN: ${{ github.token }}
 

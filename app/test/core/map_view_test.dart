@@ -26,6 +26,14 @@ void main() {
       expect(s.darken, isFalse);
     });
 
+    test('apps name themselves to the map server, the website does not', () {
+      expect(
+        MapTileSource.headers(web: false)['User-Agent'],
+        startsWith('RepsiTrack/'),
+      );
+      expect(MapTileSource.headers(web: true), isEmpty);
+    });
+
     test('tiles are on by default', () {
       final c = ProviderContainer();
       addTearDown(c.dispose);
