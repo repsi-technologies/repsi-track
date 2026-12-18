@@ -1,0 +1,426 @@
+import 'dart:async';
+import 'dart:collection';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
+
+import '../../../core/db/app_database.dart';
+import '../../../core/di/providers.dart';
+import '../../../core/models/geo_point.dart';
+import '../../../core/utils/geo.dart';
+import '../../../core/utils/ids.dart';
+import '../data/local_ride_store.dart';
+import '../domain/location_provider.dart';
+import '../domain/location_sample.dart';
+import '../domain/point_filter.dart';
+import '../domain/ride_metrics.dart';
+import '../domain/ride_summary.dart';
+import '../domain/track_point.dart';
+import 'tracking_providers.dart';
+
+final _log = Logger('recorder');
+
+enum RecorderPhase { idle, recording, paused }
+
+/// Everything the live ride screen needs. Rebuilt on every accepted fix.
+class RecorderState {
+  const RecorderState({
+    required this.phase,
+    this.rideId,
+    this.startedAt,
+    this.pauses = const [],
+    this.distanceM = 0,
+    this.movingTime = Duration.zero,
+    this.maxSpeedMps = 0,
+    this.avgSpeedMps = 0,
+    this.elevationGainM = 0,
+    this.elevationLossM = 0,
+    this.caloriesKcal,
+    this.speedMps = 0,
+    this.route = const [],
+    this.lastFix,
+    this.lastFixAt,
+    this.lastAccuracyM,
+    this.gpsIssue,
+    this.recovered = false,
+    this.stale = false,
+  });
+
+  static const idle = RecorderState(phase: RecorderPhase.idle);
+
+  final RecorderPhase phase;
+  final String? rideId;
+  final DateTime? startedAt;
+  final List<PauseSpan> pauses;
+  final double distanceM;
+  final Duration movingTime;
+  final double maxSpeedMps;
+  final double avgSpeedMps;
+  final double elevationGainM;
+  final double elevationLossM;
+  final int? caloriesKcal;
+
+  /// Smoothed current speed for display (stored values stay raw).
+  final double speedMps;
+  final List<GeoPoint> route;
+
+  /// Latest fix, accepted or not — drives the map dot and GPS indicator.
+  final GeoPoint? lastFix;
+
+  /// When [lastFix] arrived (device clock); stale fixes mean no GPS signal.
+  final DateTime? lastFixAt;
+  final double? lastAccuracyM;
+
+  /// Set when the location stream failed; recording needs a retry.
+  final String? gpsIssue;
+
+  /// Rebuilt from storage after the app was closed mid-ride.
+  final bool recovered;
+
+  /// Recovered ride whose last fix is over 6 h old: ask to finish it.
+  final bool stale;
+
+  bool get active => phase != RecorderPhase.idle;
+
+  Duration elapsedAt(DateTime now) =>
+      startedAt == null ? Duration.zero : activeTime(startedAt!, now, pauses);
+
+  RecorderState copyWith({
+    RecorderPhase? phase,
+    List<PauseSpan>? pauses,
+    RideMetrics? metrics,
+    int? Function()? caloriesKcal,
+    double? speedMps,
+    List<GeoPoint>? route,
+    GeoPoint? lastFix,
+    DateTime? lastFixAt,
+    double? lastAccuracyM,
+    String? Function()? gpsIssue,
+    bool? recovered,
+    bool? stale,
+  }) => RecorderState(
+    phase: phase ?? this.phase,
+    rideId: rideId,
+    startedAt: startedAt,
+    pauses: pauses ?? this.pauses,
+    distanceM: metrics?.distanceM ?? distanceM,
+    movingTime: metrics?.movingTime ?? movingTime,
+    maxSpeedMps: metrics?.maxSpeedMps ?? maxSpeedMps,
+    avgSpeedMps: metrics?.avgSpeedMps ?? avgSpeedMps,
+    elevationGainM: metrics?.elevationGainM ?? elevationGainM,
+    elevationLossM: metrics?.elevationLossM ?? elevationLossM,
+    caloriesKcal: caloriesKcal == null ? this.caloriesKcal : caloriesKcal(),
+    speedMps: speedMps ?? this.speedMps,
+    route: route ?? this.route,
+    lastFix: lastFix ?? this.lastFix,
+    lastFixAt: lastFixAt ?? this.lastFixAt,
+    lastAccuracyM: lastAccuracyM ?? this.lastAccuracyM,
+    gpsIssue: gpsIssue == null ? this.gpsIssue : gpsIssue(),
+    recovered: recovered ?? this.recovered,
+    stale: stale ?? this.stale,
+  );
+}
+
+/// The ride engine (docs/04): preflight → recording ⇄ paused → finished or
+/// discarded. State is written to Drift on every transition and every point
+/// is stored before it is shown, so a killed app can rebuild the ride.
+class RideRecorder extends Notifier<RecorderState> {
+  /// A recovered ride idle this long is offered for finishing, not resumed.
+  static const staleAfter = Duration(hours: 6);
+
+  static const _speedSmoothing = 0.3;
+
+  StreamSubscription<LocationSample>? _sub;
+  RideMetrics _metrics = RideMetrics();
+  final _route = <GeoPoint>[];
+  bool _newSegment = false;
+  Future<void> _queue = Future.value();
+
+  @override
+  RecorderState build() {
+    ref.onDispose(() => _sub?.cancel());
+    return RecorderState.idle;
+  }
+
+  /// Completes when every fix received so far has been handled.
+  @visibleForTesting
+  Future<void> get drained => _queue;
+
+  LocalRideStore get _store => ref.read(localRideStoreProvider);
+  LocationProvider get _gps => ref.read(locationProviderProvider);
+  PointFilter get _filter => ref.read(pointFilterProvider);
+  DateTime _now() => ref.read(clockProvider)();
+
+  /// Starts a new ride and the location stream. Call from the foreground
+  /// (Start button): Android only allows starting the location service there.
+  Future<String> start({bool discovery = false}) async {
+    if (state.active) throw StateError('A ride is already in progress');
+    final readiness = await _gps.checkReadiness();
+    if (readiness != ProviderReadiness.ready) {
+      throw RideStartException(readiness);
+    }
+    final id = newId();
+    final now = _now();
+    await _store.createRide(
+      id: id,
+      startedAt: now,
+      userId: ref.read(currentUserIdProvider),
+      discovery: discovery,
+    );
+    _metrics = RideMetrics();
+    _route.clear();
+    state = RecorderState(
+      phase: RecorderPhase.recording,
+      rideId: id,
+      startedAt: now,
+      route: UnmodifiableListView(_route),
+      caloriesKcal: _calories(),
+    );
+    _listen();
+    _log.info('ride $id started');
+    return id;
+  }
+
+  Future<void> pause() async {
+    if (state.phase != RecorderPhase.recording) return;
+    await _stopGps();
+    final pauses = [...state.pauses, PauseSpan(_now())];
+    await _store.setState(state.rideId!, RideStatus.paused, pauses, _now());
+    state = state.copyWith(
+      phase: RecorderPhase.paused,
+      pauses: pauses,
+      speedMps: 0,
+    );
+  }
+
+  /// Resumes recording. Foreground only (see [start]).
+  Future<void> resume() async {
+    if (state.phase != RecorderPhase.paused) return;
+    final now = _now();
+    final pauses = [...state.pauses];
+    if (pauses.isNotEmpty && pauses.last.end == null) {
+      pauses[pauses.length - 1] = pauses.last.close(now);
+    }
+    await _store.setState(state.rideId!, RideStatus.recording, pauses, now);
+    state = state.copyWith(
+      phase: RecorderPhase.recording,
+      pauses: pauses,
+      stale: false,
+      gpsIssue: () => null,
+    );
+    _listen();
+  }
+
+  /// After a location failure auto-paused the ride: try again.
+  Future<void> retryGps() async {
+    if (state.phase == RecorderPhase.paused) return resume();
+    if (state.phase != RecorderPhase.recording) return;
+    state = state.copyWith(gpsIssue: () => null);
+    _listen();
+  }
+
+  /// Location failed mid-ride (permission revoked, GPS switched off): pause
+  /// so the gap isn't counted, and say why (docs/08 field test 6).
+  Future<void> _pauseForIssue(String issue) async {
+    if (state.phase == RecorderPhase.recording) await pause();
+    state = state.copyWith(gpsIssue: () => issue);
+  }
+
+  /// Stops recording, stores the summary and returns the ride id.
+  Future<String> finish() async {
+    if (!state.active) throw StateError('No ride in progress');
+    await _stopGps();
+    await _queue;
+    final id = state.rideId!;
+    final last = _metrics.last?.timeUtc;
+    // A stale ride ends at its last fix, not hours later when it's closed.
+    final end = state.stale && last != null ? last : _now();
+    final pauses = [
+      for (final p in state.pauses) p.end == null ? p.close(end) : p,
+    ];
+    final summary = RideSummary(
+      distanceM: _metrics.distanceM,
+      movingTime: _metrics.movingTime,
+      elapsedTime: activeTime(state.startedAt!, end, pauses),
+      avgSpeedMps: _metrics.avgSpeedMps,
+      maxSpeedMps: _metrics.maxSpeedMps,
+      elevationGainM: _metrics.elevationGainM,
+      elevationLossM: _metrics.elevationLossM,
+      caloriesKcal: _calories(),
+      pointCount: _metrics.pointCount,
+    );
+    await _store.finish(id, endedAt: end, pauses: pauses, summary: summary);
+    _reset();
+    _log.info('ride $id finished: ${summary.toJson()}');
+    return id;
+  }
+
+  Future<void> discard() async {
+    if (!state.active) return;
+    await _stopGps();
+    await _queue;
+    await _store.discard(state.rideId!, _now());
+    _reset();
+  }
+
+  /// Rebuilds an unfinished ride after the app was closed or killed and, if
+  /// it was recording, restarts the location stream. Call while the app is
+  /// in the foreground. Returns true when a ride was recovered.
+  Future<bool> restore() async {
+    if (state.active) return false;
+    final ride = await _store.unfinishedRide(ref.read(currentUserIdProvider));
+    if (ride == null) return false;
+    final pauses = LocalRideStore.decodePauses(ride.pausesJson);
+    final points = await _store.points(ride.id);
+    _metrics = RideMetrics();
+    _route.clear();
+    TrackPoint? prev;
+    for (final p in points) {
+      final split =
+          prev != null && pauses.any((x) => x.splits(prev!.timeUtc, p.timeUtc));
+      _metrics.add(p, newSegment: split);
+      _route.add(GeoPoint(p.lat, p.lng));
+      prev = p;
+    }
+    final lastSeen = points.isEmpty ? ride.startedAt : points.last.timeUtc;
+    final stale = _now().difference(lastSeen) > staleAfter;
+    var phase = ride.status == RideStatus.paused
+        ? RecorderPhase.paused
+        : RecorderPhase.recording;
+    var spans = pauses;
+    if (stale && phase == RecorderPhase.recording) {
+      // Don't silently resume a ride abandoned hours ago.
+      phase = RecorderPhase.paused;
+      spans = [...pauses, PauseSpan(lastSeen)];
+      await _store.setState(ride.id, RideStatus.paused, spans, _now());
+    }
+    state = RecorderState(
+      phase: phase,
+      rideId: ride.id,
+      startedAt: ride.startedAt.toUtc(),
+      pauses: spans,
+      route: UnmodifiableListView(_route),
+      lastFix: _route.isEmpty ? null : _route.last,
+      recovered: true,
+      stale: stale,
+    ).copyWith(metrics: _metrics, caloriesKcal: _calories);
+    if (phase == RecorderPhase.recording) _listen();
+    _log.info('ride ${ride.id} recovered (${points.length} points)');
+    return true;
+  }
+
+  void _listen() {
+    _sub?.cancel();
+    _newSegment = true;
+    _sub = _gps
+        .start(TrackingProfile.moving)
+        .listen(
+          (s) => _queue = _queue
+              .then((_) => _onSample(s))
+              .catchError(
+                (Object e, StackTrace st) =>
+                    _log.severe('point not saved', e, st),
+              ),
+          onError: (Object e) {
+            _log.warning('location stream error: $e');
+            _queue = _queue.then((_) => _pauseForIssue(_describe(e)));
+          },
+          onDone: () {
+            if (state.phase == RecorderPhase.recording && _sub != null) {
+              _queue = _queue.then(
+                (_) => _pauseForIssue('Location updates stopped.'),
+              );
+            }
+          },
+        );
+  }
+
+  Future<void> _onSample(LocationSample s) async {
+    if (state.phase != RecorderPhase.recording) return;
+    final fix = GeoPoint(s.lat, s.lng);
+    final reason = _filter.check(s, _metrics.last, checkJump: !_newSegment);
+    if (reason != null) {
+      state = state.copyWith(
+        lastFix: fix,
+        lastFixAt: _now(),
+        lastAccuracyM: s.accuracyM,
+      );
+      return;
+    }
+    // Stored first; only then does it count (CLAUDE.md non-negotiable).
+    await _store.insertPoint(state.rideId!, s);
+    final p = TrackPoint.fromSample(s);
+    final prev = _metrics.last;
+    _metrics.add(p, newSegment: _newSegment);
+    _route.add(fix);
+    // Display speed: the fix's own speed, else distance / time since the
+    // previous point.
+    var v = s.speedMps;
+    if (v == null && prev != null && !_newSegment) {
+      final dt = p.timeUtc.difference(prev.timeUtc).inMilliseconds / 1000;
+      if (dt > 0) v = haversineM(prev.lat, prev.lng, p.lat, p.lng) / dt;
+    }
+    _newSegment = false;
+    final shown = v == null
+        ? state.speedMps
+        : state.speedMps + _speedSmoothing * (v - state.speedMps);
+    state = state.copyWith(
+      metrics: _metrics,
+      caloriesKcal: _calories,
+      speedMps: shown,
+      lastFix: fix,
+      lastFixAt: _now(),
+      lastAccuracyM: s.accuracyM,
+      gpsIssue: () => null,
+    );
+  }
+
+  int? _calories() => estimateCalories(
+    weightKg: ref.read(riderWeightProvider),
+    distanceM: _metrics.distanceM,
+    movingTime: _metrics.movingTime,
+  );
+
+  Future<void> _stopGps() async {
+    final sub = _sub;
+    _sub = null;
+    await sub?.cancel();
+    await _gps.stop();
+  }
+
+  void _reset() {
+    _metrics = RideMetrics();
+    _route.clear();
+    state = RecorderState.idle;
+  }
+
+  static String _describe(Object e) {
+    final s = e.toString().toLowerCase();
+    if (s.contains('service') && s.contains('disabled')) {
+      return 'Location is turned off. Turn it on to keep recording.';
+    }
+    if (s.contains('permission')) {
+      return 'Location permission was removed. Allow it to keep recording.';
+    }
+    return 'GPS stopped responding.';
+  }
+}
+
+class RideStartException implements Exception {
+  const RideStartException(this.readiness);
+  final ProviderReadiness readiness;
+
+  String get message => switch (readiness) {
+    ProviderReadiness.servicesDisabled =>
+      'Turn on location services to start a ride.',
+    ProviderReadiness.permissionDenied =>
+      'Allow location access to start a ride.',
+    ProviderReadiness.permissionDeniedForever =>
+      'Location is blocked for REPSI TRACK. Allow it in Settings to ride.',
+    _ => 'Rides can\'t be recorded on this device. Use the phone app.',
+  };
+
+  @override
+  String toString() => message;
+}

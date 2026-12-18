@@ -24,7 +24,7 @@ State is persisted in Drift (`local_rides.status`) on every transition, so a kil
 ### Android
 - Foreground service, `android:foregroundServiceType="location"`, permissions `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `ACCESS_FINE_LOCATION`, `POST_NOTIFICATIONS` (13+).
 - Service must be started while the app is in the foreground (Android 12+ restriction) — i.e. from the Start button.
-- Ongoing notification: "Ride in progress · 12.4 km · 00:41" with Pause / Finish actions.
+- Ongoing notification. **V1 (geolocator):** static "Ride in progress — REPSI TRACK is recording your route. Tap to open." with a monochrome bike icon (`drawable/ic_stat_ride`); geolocator can't update the text or add Pause / Finish actions. Live km/time and action buttons need ADR-003 option 3 (own Kotlin service).
 - `WAKE_LOCK` not needed; the FGS + location request keeps updates flowing. Do request battery-optimisation exemption with an explanation (OEM guide, FR-5).
 - Restart after process death: `START_STICKY` + on next app launch, recovery logic (below). After reboot, do **not** auto-start (Android forbids starting location FGS from `BOOT_COMPLETED` on 14+); show a notification "Ride paused by phone restart — tap to resume".
 
@@ -35,7 +35,11 @@ State is persisted in Drift (`local_rides.status`) on every transition, so a kil
 
 Default implementation: `geolocator` with `AndroidSettings(foregroundNotificationConfig: …)` and `AppleSettings(allowBackgroundLocationUpdates: true, activityType: fitness, showBackgroundLocationIndicator: true)`. See ADR-003 for the fallback if device tests show gaps.
 
+Implemented in Stage 4: `GeolocatorLocationProvider` (features/tracking/data), `RideRecorder` (features/tracking/application), `LocalRideStore` (Drift). The location service starts with the stream (Start / Resume button) and stops when the stream is cancelled (Pause / Finish / Discard) — always from the foreground. If the stream fails mid-ride (permission revoked, location switched off), the ride auto-pauses so the gap isn't counted, and the live screen shows the reason with a Resume button (field test 6).
+
 ## Adaptive cadence
+
+> **Deferred to Stage 10 (battery tuning).** With geolocator, changing interval or distance filter means cancelling and re-listening to the stream, which stops and restarts the Android foreground service — and Android 12+ forbids starting it while the app is in the background (screen off). A profile switch mid-ride would silently end tracking. Stage 4 therefore keeps one subscription per riding period at the `moving` profile (2 s, 5 m distance filter). Adaptive cadence returns only together with a service that can change its request without restarting (ADR-003 option 3).
 
 | Profile | Android interval | distanceFilter | When |
 |---|---|---|---|
@@ -54,13 +58,13 @@ A sample is **rejected** if any of:
 3. Implied speed from last accepted point > 25 m/s (90 km/h) — teleport/jump.
 4. Mock location flag set and build is not dev flavor.
 
-Accepted samples are lightly smoothed for **display** (exponential smoothing α≈0.3 on speed). Raw accepted values are what we store.
+Accepted samples are lightly smoothed for **display** (exponential smoothing α≈0.3 on speed). Raw accepted values are what we store. The first fix after a resume skips the jump check (the rider may have moved while paused) and its gap is not counted as distance.
 
 ### Metrics
 - Distance: sum of haversine between consecutive accepted points, skipping segments while paused and segments where both points have accuracy > 15 m and the segment < accuracy (jitter while stationary).
 - Moving time: time where segment speed > 0.8 m/s.
 - Max speed: max of 3-point rolling median of `speed_mps` (rejects single spikes).
-- Elevation gain/loss: barometer altitude if available, else GPS altitude smoothed over 30 s window with 3 m hysteresis.
+- Elevation gain/loss: barometer altitude if available, else GPS altitude smoothed over 30 s window with 3 m hysteresis. (Stage 4: GPS altitude only; barometer later.)
 - Calories: MET-based. `kcal = MET(avg_speed) × weight_kg × moving_hours`; MET 4 (<16 km/h), 6 (16–19), 8 (19–22), 10 (22–25), 12 (>25). Hidden if no weight set.
 
 ## Local storage (Drift)
@@ -75,31 +79,39 @@ outbox(id PK, kind: ride_upsert|ride_finish|share_create|..., payload json, atte
 
 Write discipline: one transaction per accepted point (or 1-second micro-batch), WAL mode on. Never delete `local_points` until `acked`; delete acked points of rides finished and synced > 7 days ago.
 
+`local_rides.pauses_json` (schema v2) stores pauses as `[[startMs, endMs|null], …]` so elapsed time and paused gaps survive a killed app. `summary_json` uses the `public.rides` column names. Discarding a ride sets `status = discarded` and keeps its points; the sync worker (Stage 5) reports the discard and only then may they be purged.
+
 ## Sync worker
+
+Implemented in Stage 5: `SyncWorker` + `SyncController` (features/sync/application), `SyncQueue` (features/sync/data), server function `public.sync_ride` (ADR-014).
 
 ```mermaid
 sequenceDiagram
   participant T as Tracking (Drift)
   participant S as SyncWorker
   participant N as NetworkMonitor
-  participant E as Edge fn sync-points
-  participant P as Postgres
+  participant P as Postgres sync_ride()
   N-->>S: online
-  loop until no pending
-    S->>T: take ≤500 pending (oldest first), mark inflight
-    S->>E: POST {ride, points[]} (gzip)
-    E->>P: insert ... on conflict (id) do nothing
-    E-->>S: 200 {acked_ids}
-    S->>T: mark acked
+  loop until nothing pending
+    S->>T: oldest ride with changes/pending points; take ≤500 points (oldest first), mark inflight
+    S->>P: rpc sync_ride(p_ride, p_points) with the rider's JWT
+    P->>P: upsert ride; insert points on conflict (id) do nothing
+    P-->>S: {acked[], rejected[]}
+    S->>T: mark acked (rejected ones too); ride row synced unless it changed meanwhile
   end
-  Note over S: on error → mark pending, attempt++, backoff 2^n s (max 5 min) + jitter
+  Note over S: on error → batch back to pending, attempt_count++, backoff 2^n s (max 5 min) + up to 20 % jitter
 ```
 
-- Triggers: network becomes reachable, every 30 s while online during a ride, app resume, ride finish.
-- Ride row is upserted before its points (outbox ordering by kind priority).
-- Idempotency comes from client IDs: a retry after a lost response just re-inserts nothing.
-- `inflight` rows older than 2 minutes revert to `pending` (crash mid-request).
-- Data use: 500 points × ~60 B gzip ≈ 30 KB per batch.
+- Triggers: first network reading and every offline → online change, every 30 s (cheap no-op when nothing is pending), app resume, sign-in, ride finish/discard. One pass at a time; a non-forced trigger respects the backoff.
+- Every call carries the ride row, so the ride exists on the server before its points. A ride whose state changed while its request was in flight (pause, finish) is sent again.
+- Idempotency comes from client IDs: a retry after a lost response re-inserts nothing and is acked again.
+- Points the server can never store (coordinates out of range, timestamp > 5 min in the future) come back as `rejected` and leave the queue; points the server doesn't account for at all stop the pass and back off.
+- `inflight` points older than 2 minutes revert to `pending` (crash mid-request).
+- Per user: `local_rides.user_id` records who rode. Only the signed-in rider's rides upload, show in history and count as pending; rides without an owner (dev builds before scoping) are claimed by the next signed-in rider. Sign-out is blocked during a ride and the dialog says how many points are still waiting.
+- Discarded rides: the worker sends only the ride row with status `discarded`; the server deletes that ride's points, and the phone then deletes its own copy (the server's acknowledgment is the ack for every point of the ride).
+- Finished rides keep their local points (history and the summary map read them); purging old acked points waits until history can rely on the server route alone.
+- Data use: no gzip yet (PostgREST doesn't decode request bodies); 500 points ≈ 75 KB JSON per batch, about 270 KB per hour of riding.
+- `lastSyncAt` lives in memory for the app session (Connection screen, live ride status).
 
 ## Live publisher
 
@@ -111,8 +123,13 @@ sequenceDiagram
 
 Combines `connectivity_plus` (interface: wifi/cellular/none) with a reachability probe (HEAD to Supabase `/auth/v1/health` every 15 s while riding, or `internet_connection_checker_plus`). States: `online`, `offline`, `captive/limited` (interface up, probe fails). Exposes `lastSuccessfulSyncAt` and `pendingPointCount` from Drift.
 
+Stage 5: `networkStatusProvider` re-probes with `internet_connection_checker_plus` on every interface change and every 15 s while a ride is recording; `NetworkStatus.limited` is the captive/no-internet state ("No internet" on the Connection screen). Last upload, pending count, upload state and an "Upload now" button are on the Connection screen.
+
 ## Recovery on launch
+
+Implemented in Stage 4 (`RideRecorder.restore`, triggered when Home first builds):
 
 1. Query Drift for `local_rides.status in (recording, paused)`.
 2. If found: rebuild metrics from `local_points`, show "Ride recovered" banner, restart provider + FGS if status was `recording` (Android requires foreground, which we are at launch).
-3. If last point is > 6 h old: ask "Finish this ride?" instead of resuming.
+3. If last point is > 6 h old: ask "Finish this ride?" instead of resuming. (The ride is restored as paused and its end time is its last fix.)
+4. After a phone restart the ride is recovered the next time the app opens; the "Ride paused by phone restart" notification is not built yet.

@@ -60,6 +60,7 @@ class LiveRideSnapshot {
     required this.lastSync,
     required this.groupRiders,
     this.paused = false,
+    this.lastFix,
   });
 
   final Duration elapsed;
@@ -68,17 +69,20 @@ class LiveRideSnapshot {
   final double avgSpeedMps;
   final double maxSpeedMps;
   final double elevationGainM;
-  final int caloriesKcal;
+  final int? caloriesKcal;
   final List<GeoPoint> route;
   final double? gpsAccuracyM;
   final bool online;
-  final int batteryPct;
+  final int? batteryPct;
   final int pendingPoints;
   final DateTime? lastSync;
   final int groupRiders;
   final bool paused;
 
-  GeoPoint? get position => route.isEmpty ? null : route.last;
+  /// Latest fix even if it wasn't good enough to record.
+  final GeoPoint? lastFix;
+
+  GeoPoint? get position => route.isEmpty ? lastFix : route.last;
 }
 
 /// Weekly aggregates for analytics.

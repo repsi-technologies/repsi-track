@@ -11,6 +11,8 @@ import '../../../core/widgets/cards.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/status.dart';
 import '../../tracking/application/location_access_providers.dart';
+import '../../tracking/application/ride_recorder.dart';
+import '../../tracking/application/tracking_providers.dart';
 import '../../tracking/domain/location_access.dart';
 import '../application/preflight.dart';
 
@@ -24,17 +26,34 @@ class StartRideScreen extends ConsumerWidget {
     final opts = ref.watch(rideOptionsProvider);
     final preview = ref.watch(previewDataProvider);
 
-    void start() {
-      if (preview) {
-        context.pushReplacement(Routes.liveRide);
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
+    final canRecord = ref.watch(recordingSupportedProvider);
+
+    Future<void> start() async {
+      final messenger = ScaffoldMessenger.of(context);
+      if (!canRecord) {
+        if (preview) {
+          context.pushReplacement(Routes.liveRide);
+          return;
+        }
+        messenger.showSnackBar(
           const SnackBar(
             content: Text(
-              'Ride recording is being finished (Stage 4). Checks above are live.',
+              'Rides are recorded in the REPSI TRACK phone app. Install it from the Releases page.',
             ),
           ),
         );
+        return;
+      }
+      try {
+        await ref
+            .read(rideRecorderProvider.notifier)
+            .start(discovery: opts.discovery);
+        if (context.mounted) context.pushReplacement(Routes.liveRide);
+      } on RideStartException catch (e) {
+        messenger.showSnackBar(SnackBar(content: Text(e.message)));
+        ref.invalidate(preflightProvider);
+      } on StateError {
+        if (context.mounted) context.pushReplacement(Routes.liveRide);
       }
     }
 

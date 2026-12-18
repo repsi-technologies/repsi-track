@@ -18,6 +18,15 @@ class $LocalRidesTable extends LocalRides
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+    'user_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   late final GeneratedColumnWithTypeConverter<RideStatus, String> status =
       GeneratedColumn<String>(
@@ -60,6 +69,18 @@ class $LocalRidesTable extends LocalRides
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _pausesJsonMeta = const VerificationMeta(
+    'pausesJson',
+  );
+  @override
+  late final GeneratedColumn<String> pausesJson = GeneratedColumn<String>(
+    'pauses_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[]'),
+  );
   static const VerificationMeta _discoveryEnabledMeta = const VerificationMeta(
     'discoveryEnabled',
   );
@@ -99,10 +120,12 @@ class $LocalRidesTable extends LocalRides
   @override
   List<GeneratedColumn> get $columns => [
     id,
+    userId,
     status,
     startedAt,
     endedAt,
     summaryJson,
+    pausesJson,
     discoveryEnabled,
     syncState,
     updatedAt,
@@ -123,6 +146,12 @@ class $LocalRidesTable extends LocalRides
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
     } else if (isInserting) {
       context.missing(_idMeta);
+    }
+    if (data.containsKey('user_id')) {
+      context.handle(
+        _userIdMeta,
+        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
     }
     if (data.containsKey('started_at')) {
       context.handle(
@@ -145,6 +174,12 @@ class $LocalRidesTable extends LocalRides
           data['summary_json']!,
           _summaryJsonMeta,
         ),
+      );
+    }
+    if (data.containsKey('pauses_json')) {
+      context.handle(
+        _pausesJsonMeta,
+        pausesJson.isAcceptableOrUnknown(data['pauses_json']!, _pausesJsonMeta),
       );
     }
     if (data.containsKey('discovery_enabled')) {
@@ -177,6 +212,10 @@ class $LocalRidesTable extends LocalRides
         DriftSqlType.string,
         data['${effectivePrefix}id'],
       )!,
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_id'],
+      ),
       status: $LocalRidesTable.$converterstatus.fromSql(
         attachedDatabase.typeMapping.read(
           DriftSqlType.string,
@@ -195,6 +234,10 @@ class $LocalRidesTable extends LocalRides
         DriftSqlType.string,
         data['${effectivePrefix}summary_json'],
       ),
+      pausesJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}pauses_json'],
+      )!,
       discoveryEnabled: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}discovery_enabled'],
@@ -225,19 +268,30 @@ class $LocalRidesTable extends LocalRides
 
 class LocalRide extends DataClass implements Insertable<LocalRide> {
   final String id;
+
+  /// Who recorded it. Only that account uploads or sees it, so a shared
+  /// phone never mixes riders' data. Null for rides from before sign-in
+  /// scoping; the next signed-in user claims those.
+  final String? userId;
   final RideStatus status;
   final DateTime startedAt;
   final DateTime? endedAt;
   final String? summaryJson;
+
+  /// Pauses as JSON `[[startMs, endMs|null], …]`; lets a killed app rebuild
+  /// elapsed time and skip paused gaps.
+  final String pausesJson;
   final bool discoveryEnabled;
   final SyncState syncState;
   final DateTime updatedAt;
   const LocalRide({
     required this.id,
+    this.userId,
     required this.status,
     required this.startedAt,
     this.endedAt,
     this.summaryJson,
+    required this.pausesJson,
     required this.discoveryEnabled,
     required this.syncState,
     required this.updatedAt,
@@ -246,6 +300,9 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
+    if (!nullToAbsent || userId != null) {
+      map['user_id'] = Variable<String>(userId);
+    }
     {
       map['status'] = Variable<String>(
         $LocalRidesTable.$converterstatus.toSql(status),
@@ -258,6 +315,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
     if (!nullToAbsent || summaryJson != null) {
       map['summary_json'] = Variable<String>(summaryJson);
     }
+    map['pauses_json'] = Variable<String>(pausesJson);
     map['discovery_enabled'] = Variable<bool>(discoveryEnabled);
     {
       map['sync_state'] = Variable<String>(
@@ -271,6 +329,9 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
   LocalRidesCompanion toCompanion(bool nullToAbsent) {
     return LocalRidesCompanion(
       id: Value(id),
+      userId: userId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(userId),
       status: Value(status),
       startedAt: Value(startedAt),
       endedAt: endedAt == null && nullToAbsent
@@ -279,6 +340,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
       summaryJson: summaryJson == null && nullToAbsent
           ? const Value.absent()
           : Value(summaryJson),
+      pausesJson: Value(pausesJson),
       discoveryEnabled: Value(discoveryEnabled),
       syncState: Value(syncState),
       updatedAt: Value(updatedAt),
@@ -292,12 +354,14 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return LocalRide(
       id: serializer.fromJson<String>(json['id']),
+      userId: serializer.fromJson<String?>(json['userId']),
       status: $LocalRidesTable.$converterstatus.fromJson(
         serializer.fromJson<String>(json['status']),
       ),
       startedAt: serializer.fromJson<DateTime>(json['startedAt']),
       endedAt: serializer.fromJson<DateTime?>(json['endedAt']),
       summaryJson: serializer.fromJson<String?>(json['summaryJson']),
+      pausesJson: serializer.fromJson<String>(json['pausesJson']),
       discoveryEnabled: serializer.fromJson<bool>(json['discoveryEnabled']),
       syncState: $LocalRidesTable.$convertersyncState.fromJson(
         serializer.fromJson<String>(json['syncState']),
@@ -310,12 +374,14 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<String>(id),
+      'userId': serializer.toJson<String?>(userId),
       'status': serializer.toJson<String>(
         $LocalRidesTable.$converterstatus.toJson(status),
       ),
       'startedAt': serializer.toJson<DateTime>(startedAt),
       'endedAt': serializer.toJson<DateTime?>(endedAt),
       'summaryJson': serializer.toJson<String?>(summaryJson),
+      'pausesJson': serializer.toJson<String>(pausesJson),
       'discoveryEnabled': serializer.toJson<bool>(discoveryEnabled),
       'syncState': serializer.toJson<String>(
         $LocalRidesTable.$convertersyncState.toJson(syncState),
@@ -326,19 +392,23 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
 
   LocalRide copyWith({
     String? id,
+    Value<String?> userId = const Value.absent(),
     RideStatus? status,
     DateTime? startedAt,
     Value<DateTime?> endedAt = const Value.absent(),
     Value<String?> summaryJson = const Value.absent(),
+    String? pausesJson,
     bool? discoveryEnabled,
     SyncState? syncState,
     DateTime? updatedAt,
   }) => LocalRide(
     id: id ?? this.id,
+    userId: userId.present ? userId.value : this.userId,
     status: status ?? this.status,
     startedAt: startedAt ?? this.startedAt,
     endedAt: endedAt.present ? endedAt.value : this.endedAt,
     summaryJson: summaryJson.present ? summaryJson.value : this.summaryJson,
+    pausesJson: pausesJson ?? this.pausesJson,
     discoveryEnabled: discoveryEnabled ?? this.discoveryEnabled,
     syncState: syncState ?? this.syncState,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -346,12 +416,16 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
   LocalRide copyWithCompanion(LocalRidesCompanion data) {
     return LocalRide(
       id: data.id.present ? data.id.value : this.id,
+      userId: data.userId.present ? data.userId.value : this.userId,
       status: data.status.present ? data.status.value : this.status,
       startedAt: data.startedAt.present ? data.startedAt.value : this.startedAt,
       endedAt: data.endedAt.present ? data.endedAt.value : this.endedAt,
       summaryJson: data.summaryJson.present
           ? data.summaryJson.value
           : this.summaryJson,
+      pausesJson: data.pausesJson.present
+          ? data.pausesJson.value
+          : this.pausesJson,
       discoveryEnabled: data.discoveryEnabled.present
           ? data.discoveryEnabled.value
           : this.discoveryEnabled,
@@ -364,10 +438,12 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
   String toString() {
     return (StringBuffer('LocalRide(')
           ..write('id: $id, ')
+          ..write('userId: $userId, ')
           ..write('status: $status, ')
           ..write('startedAt: $startedAt, ')
           ..write('endedAt: $endedAt, ')
           ..write('summaryJson: $summaryJson, ')
+          ..write('pausesJson: $pausesJson, ')
           ..write('discoveryEnabled: $discoveryEnabled, ')
           ..write('syncState: $syncState, ')
           ..write('updatedAt: $updatedAt')
@@ -378,10 +454,12 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
   @override
   int get hashCode => Object.hash(
     id,
+    userId,
     status,
     startedAt,
     endedAt,
     summaryJson,
+    pausesJson,
     discoveryEnabled,
     syncState,
     updatedAt,
@@ -391,10 +469,12 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
       identical(this, other) ||
       (other is LocalRide &&
           other.id == this.id &&
+          other.userId == this.userId &&
           other.status == this.status &&
           other.startedAt == this.startedAt &&
           other.endedAt == this.endedAt &&
           other.summaryJson == this.summaryJson &&
+          other.pausesJson == this.pausesJson &&
           other.discoveryEnabled == this.discoveryEnabled &&
           other.syncState == this.syncState &&
           other.updatedAt == this.updatedAt);
@@ -402,20 +482,24 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
 
 class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
   final Value<String> id;
+  final Value<String?> userId;
   final Value<RideStatus> status;
   final Value<DateTime> startedAt;
   final Value<DateTime?> endedAt;
   final Value<String?> summaryJson;
+  final Value<String> pausesJson;
   final Value<bool> discoveryEnabled;
   final Value<SyncState> syncState;
   final Value<DateTime> updatedAt;
   final Value<int> rowid;
   const LocalRidesCompanion({
     this.id = const Value.absent(),
+    this.userId = const Value.absent(),
     this.status = const Value.absent(),
     this.startedAt = const Value.absent(),
     this.endedAt = const Value.absent(),
     this.summaryJson = const Value.absent(),
+    this.pausesJson = const Value.absent(),
     this.discoveryEnabled = const Value.absent(),
     this.syncState = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -423,10 +507,12 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
   });
   LocalRidesCompanion.insert({
     required String id,
+    this.userId = const Value.absent(),
     required RideStatus status,
     required DateTime startedAt,
     this.endedAt = const Value.absent(),
     this.summaryJson = const Value.absent(),
+    this.pausesJson = const Value.absent(),
     this.discoveryEnabled = const Value.absent(),
     this.syncState = const Value.absent(),
     required DateTime updatedAt,
@@ -437,10 +523,12 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
        updatedAt = Value(updatedAt);
   static Insertable<LocalRide> custom({
     Expression<String>? id,
+    Expression<String>? userId,
     Expression<String>? status,
     Expression<DateTime>? startedAt,
     Expression<DateTime>? endedAt,
     Expression<String>? summaryJson,
+    Expression<String>? pausesJson,
     Expression<bool>? discoveryEnabled,
     Expression<String>? syncState,
     Expression<DateTime>? updatedAt,
@@ -448,10 +536,12 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
+      if (userId != null) 'user_id': userId,
       if (status != null) 'status': status,
       if (startedAt != null) 'started_at': startedAt,
       if (endedAt != null) 'ended_at': endedAt,
       if (summaryJson != null) 'summary_json': summaryJson,
+      if (pausesJson != null) 'pauses_json': pausesJson,
       if (discoveryEnabled != null) 'discovery_enabled': discoveryEnabled,
       if (syncState != null) 'sync_state': syncState,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -461,10 +551,12 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
 
   LocalRidesCompanion copyWith({
     Value<String>? id,
+    Value<String?>? userId,
     Value<RideStatus>? status,
     Value<DateTime>? startedAt,
     Value<DateTime?>? endedAt,
     Value<String?>? summaryJson,
+    Value<String>? pausesJson,
     Value<bool>? discoveryEnabled,
     Value<SyncState>? syncState,
     Value<DateTime>? updatedAt,
@@ -472,10 +564,12 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
   }) {
     return LocalRidesCompanion(
       id: id ?? this.id,
+      userId: userId ?? this.userId,
       status: status ?? this.status,
       startedAt: startedAt ?? this.startedAt,
       endedAt: endedAt ?? this.endedAt,
       summaryJson: summaryJson ?? this.summaryJson,
+      pausesJson: pausesJson ?? this.pausesJson,
       discoveryEnabled: discoveryEnabled ?? this.discoveryEnabled,
       syncState: syncState ?? this.syncState,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -488,6 +582,9 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
     final map = <String, Expression>{};
     if (id.present) {
       map['id'] = Variable<String>(id.value);
+    }
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
     }
     if (status.present) {
       map['status'] = Variable<String>(
@@ -502,6 +599,9 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
     }
     if (summaryJson.present) {
       map['summary_json'] = Variable<String>(summaryJson.value);
+    }
+    if (pausesJson.present) {
+      map['pauses_json'] = Variable<String>(pausesJson.value);
     }
     if (discoveryEnabled.present) {
       map['discovery_enabled'] = Variable<bool>(discoveryEnabled.value);
@@ -524,10 +624,12 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
   String toString() {
     return (StringBuffer('LocalRidesCompanion(')
           ..write('id: $id, ')
+          ..write('userId: $userId, ')
           ..write('status: $status, ')
           ..write('startedAt: $startedAt, ')
           ..write('endedAt: $endedAt, ')
           ..write('summaryJson: $summaryJson, ')
+          ..write('pausesJson: $pausesJson, ')
           ..write('discoveryEnabled: $discoveryEnabled, ')
           ..write('syncState: $syncState, ')
           ..write('updatedAt: $updatedAt, ')
@@ -1797,10 +1899,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
 
 typedef $$LocalRidesTableCreateCompanionBuilder = LocalRidesCompanion Function({
   required String id,
+  Value<String?> userId,
   required RideStatus status,
   required DateTime startedAt,
   Value<DateTime?> endedAt,
   Value<String?> summaryJson,
+  Value<String> pausesJson,
   Value<bool> discoveryEnabled,
   Value<SyncState> syncState,
   required DateTime updatedAt,
@@ -1808,10 +1912,12 @@ typedef $$LocalRidesTableCreateCompanionBuilder = LocalRidesCompanion Function({
 });
 typedef $$LocalRidesTableUpdateCompanionBuilder = LocalRidesCompanion Function({
   Value<String> id,
+  Value<String?> userId,
   Value<RideStatus> status,
   Value<DateTime> startedAt,
   Value<DateTime?> endedAt,
   Value<String?> summaryJson,
+  Value<String> pausesJson,
   Value<bool> discoveryEnabled,
   Value<SyncState> syncState,
   Value<DateTime> updatedAt,
@@ -1855,6 +1961,11 @@ class $$LocalRidesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnWithTypeConverterFilters<RideStatus, RideStatus, String> get status =>
       $composableBuilder(
         column: $table.status,
@@ -1873,6 +1984,11 @@ class $$LocalRidesTableFilterComposer
 
   ColumnFilters<String> get summaryJson => $composableBuilder(
     column: $table.summaryJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pausesJson => $composableBuilder(
+    column: $table.pausesJson,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1932,6 +2048,11 @@ class $$LocalRidesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get status => $composableBuilder(
     column: $table.status,
     builder: (column) => ColumnOrderings(column),
@@ -1949,6 +2070,11 @@ class $$LocalRidesTableOrderingComposer
 
   ColumnOrderings<String> get summaryJson => $composableBuilder(
     column: $table.summaryJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get pausesJson => $composableBuilder(
+    column: $table.pausesJson,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -1980,6 +2106,9 @@ class $$LocalRidesTableAnnotationComposer
   GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
+  GeneratedColumn<String> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
   GeneratedColumnWithTypeConverter<RideStatus, String> get status =>
       $composableBuilder(column: $table.status, builder: (column) => column);
 
@@ -1991,6 +2120,11 @@ class $$LocalRidesTableAnnotationComposer
 
   GeneratedColumn<String> get summaryJson => $composableBuilder(
     column: $table.summaryJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get pausesJson => $composableBuilder(
+    column: $table.pausesJson,
     builder: (column) => column,
   );
 
@@ -2060,20 +2194,24 @@ class $$LocalRidesTableTableManager
           updateCompanionCallback:
               ({
                 Value<String> id = const Value.absent(),
+                Value<String?> userId = const Value.absent(),
                 Value<RideStatus> status = const Value.absent(),
                 Value<DateTime> startedAt = const Value.absent(),
                 Value<DateTime?> endedAt = const Value.absent(),
                 Value<String?> summaryJson = const Value.absent(),
+                Value<String> pausesJson = const Value.absent(),
                 Value<bool> discoveryEnabled = const Value.absent(),
                 Value<SyncState> syncState = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalRidesCompanion(
                 id: id,
+                userId: userId,
                 status: status,
                 startedAt: startedAt,
                 endedAt: endedAt,
                 summaryJson: summaryJson,
+                pausesJson: pausesJson,
                 discoveryEnabled: discoveryEnabled,
                 syncState: syncState,
                 updatedAt: updatedAt,
@@ -2082,20 +2220,24 @@ class $$LocalRidesTableTableManager
           createCompanionCallback:
               ({
                 required String id,
+                Value<String?> userId = const Value.absent(),
                 required RideStatus status,
                 required DateTime startedAt,
                 Value<DateTime?> endedAt = const Value.absent(),
                 Value<String?> summaryJson = const Value.absent(),
+                Value<String> pausesJson = const Value.absent(),
                 Value<bool> discoveryEnabled = const Value.absent(),
                 Value<SyncState> syncState = const Value.absent(),
                 required DateTime updatedAt,
                 Value<int> rowid = const Value.absent(),
               }) => LocalRidesCompanion.insert(
                 id: id,
+                userId: userId,
                 status: status,
                 startedAt: startedAt,
                 endedAt: endedAt,
                 summaryJson: summaryJson,
+                pausesJson: pausesJson,
                 discoveryEnabled: discoveryEnabled,
                 syncState: syncState,
                 updatedAt: updatedAt,

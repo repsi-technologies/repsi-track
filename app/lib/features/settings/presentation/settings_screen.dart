@@ -8,6 +8,8 @@ import '../../tracking/application/location_access_providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/cards.dart';
 import '../../auth/application/auth_providers.dart';
+import '../../tracking/application/tracking_providers.dart';
+import '../../../core/di/providers.dart';
 
 enum Units { metric, imperial }
 
@@ -167,12 +169,24 @@ class SettingsScreen extends ConsumerWidget {
                 title: 'Sign out',
                 danger: true,
                 onTap: () async {
+                  if (ref.read(rideRecorderProvider).active) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Finish or discard your ride first.'),
+                      ),
+                    );
+                    return;
+                  }
+                  final pending =
+                      ref.read(pendingPointCountProvider).value ?? 0;
                   final ok = await showDialog<bool>(
                     context: context,
                     builder: (ctx) => AlertDialog(
                       title: const Text('Sign out?'),
-                      content: const Text(
-                        'Rides still waiting to sync stay on this phone and upload after you sign back in.',
+                      content: Text(
+                        pending == 0
+                            ? 'Your rides are uploaded.'
+                            : '$pending ride points haven\'t uploaded yet. They stay on this phone and upload after you sign back in with this account.',
                       ),
                       actions: [
                         TextButton(

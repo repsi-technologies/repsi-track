@@ -17,6 +17,19 @@ final supabaseClientProvider = Provider<SupabaseClient?>((ref) {
   return Env.isBackendConfigured ? Supabase.instance.client : null;
 });
 
+/// Signed-in user's id; null when signed out or without a backend. Local
+/// rides, pending counts and uploads are scoped to it.
+final currentUserIdProvider = Provider<String?>((ref) {
+  final client = ref.watch(supabaseClientProvider);
+  if (client == null) return null;
+  final sub = client.auth.onAuthStateChange.listen(
+    (_) => ref.invalidateSelf(),
+    onError: (Object _) {}, // offline token refresh; auth_repository logs it
+  );
+  ref.onDispose(sub.cancel);
+  return client.auth.currentUser?.id;
+});
+
 /// Injectable clock so time-dependent logic is testable.
 final clockProvider = Provider<DateTime Function()>(
   (ref) =>
@@ -33,5 +46,7 @@ final previewDataProvider = Provider<bool>((ref) => Env.isDev);
 final pendingPointCountProvider = StreamProvider<int>(
   (ref) => kIsWeb
       ? Stream.value(0)
-      : ref.watch(appDatabaseProvider).watchPendingPointCount(),
+      : ref
+            .watch(appDatabaseProvider)
+            .watchPendingPointCount(ref.watch(currentUserIdProvider)),
 );

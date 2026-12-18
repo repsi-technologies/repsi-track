@@ -14,10 +14,16 @@ class AppDatabase extends _$AppDatabase {
   static QueryExecutor _openDefault() => driftDatabase(name: 'repsi_track');
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.addColumn(localRides, localRides.pausesJson);
+        await m.addColumn(localRides, localRides.userId);
+      }
+    },
     beforeOpen: (details) async {
       // WAL keeps point writes cheap while the sync worker reads.
       await customStatement('PRAGMA journal_mode=WAL');
@@ -25,19 +31,33 @@ class AppDatabase extends _$AppDatabase {
     },
   );
 
-  /// Rides left in recording/paused state, e.g. after the app was killed.
-  Future<List<LocalRide>> unfinishedRides() =>
+  /// Rides of [userId] (plus unclaimed ones) left in recording/paused
+  /// state, e.g. after the app was killed. Null [userId] = all rides.
+  Future<List<LocalRide>> unfinishedRides([String? userId]) =>
       (select(localRides)..where(
             (r) =>
-                r.status.isInValues([RideStatus.recording, RideStatus.paused]),
+                r.status.isInValues([RideStatus.recording, RideStatus.paused]) &
+                ownedBy(r, userId),
           ))
           .get();
 
-  Stream<int> watchPendingPointCount() {
+  /// Rides belonging to [userId], or not yet claimed by anyone.
+  Expression<bool> ownedBy($LocalRidesTable r, String? userId) => userId == null
+      ? const Constant(true)
+      : r.userId.equals(userId) | r.userId.isNull();
+
+  /// Points not yet acknowledged by the server, for [userId]'s rides.
+  Stream<int> watchPendingPointCount([String? userId]) {
     final count = localPoints.id.count();
     final query = selectOnly(localPoints)
+      ..join([
+        innerJoin(localRides, localRides.id.equalsExp(localPoints.rideId)),
+      ])
       ..addColumns([count])
-      ..where(localPoints.uploadState.equalsValue(UploadState.acked).not());
+      ..where(
+        localPoints.uploadState.equalsValue(UploadState.acked).not() &
+            ownedBy(localRides, userId),
+      );
     return query.map((row) => row.read(count) ?? 0).watchSingle();
   }
 }

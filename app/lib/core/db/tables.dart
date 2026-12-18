@@ -5,10 +5,19 @@ import 'package:drift/drift.dart';
 @DataClassName('LocalRide')
 class LocalRides extends Table {
   TextColumn get id => text()(); // UUIDv7, generated on device
+
+  /// Who recorded it. Only that account uploads or sees it, so a shared
+  /// phone never mixes riders' data. Null for rides from before sign-in
+  /// scoping; the next signed-in user claims those.
+  TextColumn get userId => text().nullable()();
   TextColumn get status => textEnum<RideStatus>()();
   DateTimeColumn get startedAt => dateTime()();
   DateTimeColumn get endedAt => dateTime().nullable()();
   TextColumn get summaryJson => text().nullable()();
+
+  /// Pauses as JSON `[[startMs, endMs|null], …]`; lets a killed app rebuild
+  /// elapsed time and skip paused gaps.
+  TextColumn get pausesJson => text().withDefault(const Constant('[]'))();
   BoolColumn get discoveryEnabled =>
       boolean().withDefault(const Constant(false))();
   TextColumn get syncState =>

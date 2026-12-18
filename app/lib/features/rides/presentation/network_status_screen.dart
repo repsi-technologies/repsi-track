@@ -8,7 +8,7 @@ import '../../../core/widgets/states.dart';
 import '../../../core/widgets/status.dart';
 import '../../../core/di/providers.dart';
 import '../application/network_status.dart';
-import '../application/rides_providers.dart';
+import '../../sync/application/sync_controller.dart';
 
 class NetworkStatusScreen extends ConsumerWidget {
   const NetworkStatusScreen({super.key});
@@ -18,7 +18,8 @@ class NetworkStatusScreen extends ConsumerWidget {
     final t = Theme.of(context).textTheme;
     final net = ref.watch(networkStatusProvider);
     final pending = ref.watch(pendingPointCountProvider).value ?? 0;
-    final lastSync = ref.watch(previewLiveRideProvider)?.lastSync;
+    final sync = ref.watch(syncControllerProvider);
+    final now = ref.watch(clockProvider)();
 
     return Scaffold(
       appBar: AppBar(title: const Text('Connection')),
@@ -54,7 +55,7 @@ class NetworkStatusScreen extends ConsumerWidget {
                   const Divider(indent: 56),
                   _Row(
                     icon: Icons.cloud_upload_outlined,
-                    label: 'Points waiting to sync',
+                    label: 'Points not uploaded yet',
                     value: '$pending',
                     valueColor: pending > 0
                         ? AppColors.warning
@@ -63,14 +64,41 @@ class NetworkStatusScreen extends ConsumerWidget {
                   const Divider(indent: 56),
                   _Row(
                     icon: Icons.history_rounded,
-                    label: 'Last sync',
-                    value: lastSync == null
+                    label: 'Last upload',
+                    value: sync.lastSyncAt == null
                         ? '—'
-                        : Fmt.ago(DateTime.now().toUtc().difference(lastSync)),
+                        : Fmt.ago(now.difference(sync.lastSyncAt!)),
+                  ),
+                  const Divider(indent: 56),
+                  _Row(
+                    icon: Icons.sync_rounded,
+                    label: 'Upload',
+                    value: _syncLabel(sync, pending, now),
+                    valueColor: sync.phase == SyncPhase.retrying
+                        ? AppColors.warning
+                        : null,
                   ),
                 ],
               ),
             ),
+            if (sync.phase == SyncPhase.retrying && sync.lastError != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(sync.lastError!, style: t.bodySmall),
+            ],
+            if (pending > 0 && sync.phase != SyncPhase.unavailable) ...[
+              const SizedBox(height: AppSpacing.lg),
+              OutlinedButton.icon(
+                onPressed: s.online && sync.phase != SyncPhase.syncing
+                    ? () => ref
+                          .read(syncControllerProvider.notifier)
+                          .syncNow(force: true)
+                    : null,
+                icon: const Icon(Icons.cloud_upload_rounded),
+                label: Text(
+                  sync.phase == SyncPhase.syncing ? 'Uploading…' : 'Upload now',
+                ),
+              ),
+            ],
             const SizedBox(height: AppSpacing.xl),
             RepsiCard(
               color: AppColors.surface,
@@ -98,6 +126,16 @@ class NetworkStatusScreen extends ConsumerWidget {
   }
 }
 
+String _syncLabel(SyncStatus s, int pending, DateTime now) => switch (s.phase) {
+  SyncPhase.syncing => 'Uploading…',
+  SyncPhase.offline => 'Waiting for network',
+  SyncPhase.retrying =>
+    'Retry in ${s.nextRetryAt!.difference(now).inSeconds.clamp(0, 999)} s',
+  SyncPhase.signedOut => 'Sign in to upload',
+  SyncPhase.unavailable => 'Not on this device',
+  SyncPhase.idle => pending == 0 ? 'Up to date' : 'Next check soon',
+};
+
 class _Hero extends StatelessWidget {
   const _Hero({required this.status});
   final NetworkStatus status;
@@ -124,10 +162,12 @@ class _Hero extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.lg),
-        Text(status.online ? 'Online' : 'Offline', style: t.headlineSmall),
+        Text(status.headline, style: t.headlineSmall),
         const SizedBox(height: 4),
         StatusPill(
-          label: status.online ? 'Live sharing active' : 'Recording locally',
+          label: status.online
+              ? 'Rides upload automatically'
+              : 'Saving rides on this phone',
           color: color,
           icon: status.online ? Icons.podcasts_rounded : Icons.save_alt_rounded,
         ),

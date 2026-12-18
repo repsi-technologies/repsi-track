@@ -3,12 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/routing/router.dart';
 import 'core/theme/app_theme.dart';
+import 'features/sync/application/sync_controller.dart';
 
 class RepsiApp extends ConsumerWidget {
   const RepsiApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Keeps the upload worker alive for the whole app session; listen (not
+    // watch) so sync status changes don't rebuild the router.
+    ref.listen(syncControllerProvider, (_, _) {});
     return MaterialApp.router(
       title: 'REPSI TRACK',
       debugShowCheckedModeBanner: false,

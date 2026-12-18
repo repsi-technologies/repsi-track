@@ -17,6 +17,8 @@ import '../../notifications/application/notifications_providers.dart';
 import '../../profile/application/profile_providers.dart';
 import '../../rides/application/rides_providers.dart';
 import '../../rides/presentation/ride_card.dart';
+import '../../tracking/application/ride_recorder.dart';
+import '../../tracking/application/tracking_providers.dart';
 import '../../updates/presentation/update_banner.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -47,6 +49,10 @@ class HomeScreen extends ConsumerWidget {
         .length;
     final pending = ref.watch(pendingPointCountProvider).value ?? 0;
     final nearby = ref.watch(previewNearbyRidersProvider);
+    // Home is the first foreground screen after launch: pick up a ride the
+    // app was closed in the middle of.
+    ref.watch(rideRecoveryProvider);
+    final rec = ref.watch(rideRecorderProvider);
 
     return Scaffold(
       body: SafeArea(
@@ -93,11 +99,19 @@ class HomeScreen extends ConsumerWidget {
               const SizedBox(height: 4),
               Text('Ready when you are.', style: t.bodyMedium),
               const SizedBox(height: AppSpacing.xl),
-              _StartRideHero(onStart: () => context.push(Routes.startRide)),
+              rec.active
+                  ? _ActiveRideCard(
+                      ride: rec,
+                      onOpen: () => context.push(Routes.liveRide),
+                    )
+                  : _StartRideHero(
+                      onStart: () => context.push(Routes.startRide),
+                    ),
               if (pending > 0) ...[
                 const SizedBox(height: AppSpacing.md),
                 StatusPill(
-                  label: '$pending points waiting to sync',
+                  label:
+                      '$pending points saved on this phone, not uploaded yet',
                   color: AppColors.warning,
                   icon: Icons.cloud_upload_outlined,
                 ),
@@ -358,6 +372,69 @@ class _QuickAction extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Replaces the Start card while a ride is recording, paused or recovered.
+class _ActiveRideCard extends StatelessWidget {
+  const _ActiveRideCard({required this.ride, required this.onOpen});
+  final RecorderState ride;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final (title, line) = ride.stale
+        ? ('UNFINISHED RIDE', 'Tap to finish or resume it.')
+        : ride.phase == RecorderPhase.paused
+        ? (
+            'RIDE PAUSED',
+            '${Fmt.km(ride.distanceM, decimals: 2)} km · tap to resume',
+          )
+        : (
+            'RIDE IN PROGRESS',
+            '${Fmt.km(ride.distanceM, decimals: 2)} km · tap to open',
+          );
+    return Semantics(
+      button: true,
+      label: '$title. $line',
+      excludeSemantics: true,
+      child: PhotoCard(
+        asset: RidePhotos.golden,
+        onTap: onOpen,
+        padding: const EdgeInsets.all(AppSpacing.xxl),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: t.titleLarge?.copyWith(
+                      color: Colors.white,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    line,
+                    style: t.bodyMedium?.copyWith(
+                      color: Colors.white.withValues(alpha: 0.9),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(
+              Icons.arrow_forward_rounded,
+              size: 32,
+              color: Colors.white,
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -4,21 +4,30 @@ All Edge Functions require a user JWT (`Authorization: Bearer`) unless marked **
 
 Direct PostgREST (RLS-protected) is used for: own profile, emergency contacts, devices, own rides/history, own shares list, blocks, reports.
 
-## sync-points — `POST /functions/v1/sync-points`
+## sync_ride — `POST /rest/v1/rpc/sync_ride`
+
+**SQL function (security definer, ADR-014), not an Edge Function** — called with `supabase.rpc('sync_ride', params: {p_ride, p_points})` and the rider's JWT. Migration: `supabase/migrations/20261218045402_sync_ride.sql`. Smoke test: `supabase/tests/sync_smoke.sql`.
 
 ```json
 {
-  "ride": { "id": "uuidv7", "status": "recording", "started_at": "…Z", "ended_at": null,
-            "summary": { "distance_m": 0, "moving_time_s": 0, "…": "…" }, "discovery_enabled": false },
-  "points": [
+  "p_ride": { "id": "uuidv7", "status": "recording", "started_at": "…Z", "ended_at": null,
+              "summary": { "distance_m": 0, "moving_time_s": 0, "…": "…" }, "discovery_enabled": false },
+  "p_points": [
     { "id": "uuidv7", "t": "2026-12-17T06:01:02.123Z", "lat": 12.97, "lng": 77.59,
       "acc": 6.5, "alt": 912.3, "spd": 6.1, "hdg": 84.0, "src": "phone" }
   ]
 }
 ```
-Rules: ≤ 1000 points; `ride.id` must belong to caller or not exist; lat/lng in range; `t` not > 5 min in future; ride must not be `discarded`.
-Response `200 { "acked": ["uuid", …] }` — includes IDs that already existed (idempotent).
-Rate limit: 30 req/min/user.
+Rules: ≤ 1000 points (else `too_many_points`, 22023); `ride.id` must belong to the caller or not exist (else `forbidden`, 42501); a finished ride never goes back to recording/paused; a new active ride closes any other active ride of the caller at its last point (one active ride per user).
+Points: stored with `on conflict (id) do nothing`; out-of-range lat/lng, negative accuracy or `t` > 5 min in the future → `rejected` (never retried). Negative speed is stored as null.
+Status `discarded`: the server deletes the ride's points and clears its route; later uploads for that ride are acked and ignored.
+Status `finished`: `rides.route`, `start_point`, `end_point` are rebuilt from the stored points.
+Response `{ "acked": ["uuid", …], "rejected": ["uuid", …] }` — `acked` includes IDs that already existed (idempotent).
+Rate limit: 30 calls/min/user (`rate_limited`, 53400).
+
+## my_ride_history — `POST /rest/v1/rpc/my_ride_history`
+
+SQL function, security invoker (rides RLS applies). `{ "p_limit": 100 }` (1–500) → the caller's finished rides, newest first: `id, started_at, ended_at, distance_m, moving_time_s, elapsed_time_s, avg_speed_mps, max_speed_mps, elevation_gain_m, elevation_loss_m, calories_kcal, route_geojson` (LineString simplified to ~3 m, 6 decimals). The app merges these with rides on the phone (the phone's copy wins).
 
 ## live-update — `POST /functions/v1/live-update`
 
@@ -30,7 +39,7 @@ Effects: upsert `live_positions`, append to `recent_track`, update `group_member
 
 ## groups
 
-**Implemented as SQL RPCs (security definer), not an Edge Function** — called with `supabase.rpc(...)` (see `supabase/migrations/20261217140100_security_and_rpc.sql`):
+**Implemented as SQL RPCs (security definer), not an Edge Function** — called with `supabase.rpc(...)` (see `supabase/migrations/20261217150828_security_and_rpc.sql`):
 
 | RPC | args | result |
 |---|---|---|

@@ -80,14 +80,26 @@ class _Summary extends StatelessWidget {
             ),
           ],
           flexibleSpace: FlexibleSpaceBar(
-            background: RepsiMap(
-              center: ride.route.first,
-              route: ride.route,
-              start: ride.route.first,
-              finish: ride.route.last,
-              fitRoute: true,
-              interactive: false,
-            ),
+            // A ride finished before the first GPS fix has no route to draw.
+            background: ride.route.isEmpty
+                ? const ColoredBox(
+                    color: AppColors.surface,
+                    child: Center(
+                      child: Icon(
+                        Icons.gps_off_rounded,
+                        size: 40,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  )
+                : RepsiMap(
+                    center: ride.route.first,
+                    route: ride.route,
+                    start: ride.route.first,
+                    finish: ride.route.last,
+                    fitRoute: true,
+                    interactive: false,
+                  ),
           ),
         ),
         SliverPadding(

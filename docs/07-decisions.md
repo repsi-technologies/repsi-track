@@ -8,7 +8,7 @@ Matching needs every rider's position anyway (for live sharing), PostGIS does ra
 ## ADR-002 Realtime Broadcast instead of postgres_changes — Accepted
 `postgres_changes` evaluates RLS per subscriber per row and doesn't scale for 1 write / 5 s / rider. Broadcast from Edge Functions with private-channel authorization keeps DB load to one upsert per update.
 
-## ADR-003 Background location implementation — Proposed
+## ADR-003 Background location implementation — Accepted for Stage 4 (device tests pending)
 Options:
 1. `geolocator` with Android foreground-notification config + iOS background updates. Free, simple. Risk: less control over OEM behaviour and restarts.
 2. `flutter_background_geolocation` (Transistor). Most battle-tested, motion-activity detection, built-in persistence. Android release builds need a paid licence; its own SQLite store duplicates Drift.
@@ -16,10 +16,12 @@ Options:
 
 **Default chosen for Stage 4:** option 1 behind `LocationProvider`. Run the 1-hour screen-off test on 3 Android OEMs in week 7. If gaps > 30 s appear that option 1 can't fix, switch to option 3 for Android only.
 
+Stage 4 outcome (2026-12-18): option 1 implemented. Known limits of option 1, accepted for V1: the notification text is static and has no Pause/Finish actions; the location request can't change mid-ride without restarting the foreground service (forbidden from the background on Android 12+), so adaptive cadence is deferred to Stage 10. Both are reasons to move Android to option 3 if field tests also show gaps.
+
 ## ADR-004 Client-generated UUIDv7 for rides and points — Accepted
 Makes uploads idempotent with `on conflict do nothing`, keeps IDs time-ordered (good index locality), allows offline creation.
 
-## ADR-005 Edge Functions for writes of location data — Accepted
+## ADR-005 Edge Functions for writes of location data — Accepted (history upload amended by ADR-014)
 Single place for validation, rate limiting, privacy zones and broadcast. Reads of own data stay on PostgREST.
 
 ## ADR-006 No SIM detection — Accepted
@@ -65,3 +67,11 @@ FCM (required for push) + Crashlytics. Firebase Analytics deferred (not needed f
 Dev: `build_runner`, `drift_dev`, `freezed`, `json_serializable`, `riverpod_generator`.
 Still to add when their stage starts: `firebase_core` + `firebase_messaging` + `firebase_crashlytics` (Stage 7), `sensors_plus` (barometer, verify support).
 Fonts: IBM Plex Sans (OFL), bundled in `app/assets/fonts` to match the REPSI brand.
+
+## ADR-014 Ride upload as a SQL function, not an Edge Function — Accepted (2026-12-18)
+Amends ADR-005 for history upload only. `sync_ride(p_ride, p_points)` is a `security definer` Postgres function called over PostgREST with the rider's JWT.
+- **Why:** upload needs validation, ownership, idempotent insert and a rate limit — all expressible in one SQL transaction. It avoids the service-role key entirely (even server-side), has no cold start, and is tested on the real database with `supabase/tests/sync_smoke.sql` (Deno isn't part of the toolchain yet). Groups already follow this pattern (docs/06 → groups).
+- **Kept as Edge Functions (ADR-005 still applies):** `live-update` (Realtime broadcast, privacy zones), `share-view` (public, token checks), `sos` (push/SMS).
+- **Costs:** no request gzip (PostgREST doesn't decode it) — ~270 KB per riding hour instead of ~110 KB; rate limiting is a per-user counter row (`private.rate_hits`) rather than a gateway limit.
+- **Revisit** if upload volume makes the JSON size matter or if uploads need side effects beyond Postgres.
+

@@ -1,14 +1,61 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/preview/sample_data.dart';
+import '../../../core/db/app_database.dart';
+import '../../tracking/application/tracking_providers.dart';
+import '../../sync/application/sync_controller.dart';
+import '../data/local_ride_mapper.dart';
+import '../data/ride_history_repository.dart';
 import '../domain/ride_models.dart';
 
-// Ride history comes from Drift + Supabase once the ride engine lands
-// (Stages 4–5). Until then, dev builds show sample rides; prod shows the
-// empty state.
+final _log = Logger('rides');
 
+/// Finished rides recorded on this device, newest first.
+final finishedLocalRidesProvider = StreamProvider<List<LocalRide>>((ref) {
+  if (!ref.watch(recordingSupportedProvider)) return Stream.value(const []);
+  return ref
+      .watch(localRideStoreProvider)
+      .watchFinished(ref.watch(currentUserIdProvider));
+});
+
+/// Finished rides on the server. Empty when offline, signed out or on a
+/// build without backend — history then shows this phone's rides only.
+final remoteRideHistoryProvider = FutureProvider<List<RideRecord>>((ref) async {
+  final client = ref.watch(supabaseClientProvider);
+  if (client == null || ref.watch(currentUserIdProvider) == null) {
+    return const [];
+  }
+  // Refetch after uploads so a just-synced ride's server copy is known.
+  ref.watch(syncControllerProvider.select((s) => s.lastSyncAt));
+  try {
+    return await RideHistoryRepository(client).fetch();
+  } catch (e) {
+    _log.info('server ride history unavailable: $e');
+    return const [];
+  }
+});
+
+/// Ride history: rides on this phone (full detail), plus finished rides
+/// only the server has. Dev builds with no rides show samples; prod shows
+/// the empty state.
 final rideHistoryProvider = FutureProvider<List<RideRecord>>((ref) async {
+  final rows = await ref.watch(finishedLocalRidesProvider.future);
+  // Not awaited: this phone's rides show at once, server-only ones join
+  // when (if) the fetch returns.
+  final remote = ref.watch(remoteRideHistoryProvider).value ?? const [];
+  final store = ref.read(localRideStoreProvider);
+  final local = [
+    for (final r in rows) rideRecordFromLocal(r, await store.points(r.id)),
+  ];
+  final ids = {for (final r in local) r.id};
+  final all = [
+    ...local,
+    for (final r in remote)
+      if (!ids.contains(r.id)) r,
+  ]..sort((a, b) => b.startedAt.compareTo(a.startedAt));
+  if (all.isNotEmpty) return all;
   if (!ref.watch(previewDataProvider)) return const [];
   return _sampleRides();
 });
@@ -24,23 +71,52 @@ final rideByIdProvider = FutureProvider.family<RideRecord?, String>((
   return null;
 });
 
+/// This week (Monday–Sunday, local time) from ride history.
 final weeklyStatsProvider = Provider<WeeklyStats?>((ref) {
-  if (!ref.watch(previewDataProvider)) return null;
-  const km = [12.4, 0.0, 21.8, 8.6, 0.0, 34.2, 18.9];
+  final rides = ref.watch(rideHistoryProvider).value ?? const <RideRecord>[];
+  if (rides.isEmpty) return null;
+  return weeklyStatsFor(rides, ref.watch(clockProvider)().toLocal());
+});
+
+/// Kilometres per month for the last 6 months, oldest first.
+final monthlyKmProvider = Provider<List<double>>((ref) {
+  final rides = ref.watch(rideHistoryProvider).value ?? const <RideRecord>[];
+  if (rides.isEmpty) return const [];
+  final now = ref.watch(clockProvider)().toLocal();
+  final km = List<double>.filled(6, 0);
+  for (final r in rides) {
+    final t = r.startedAt.toLocal();
+    final ago = (now.year - t.year) * 12 + now.month - t.month;
+    if (ago >= 0 && ago < 6) km[5 - ago] += r.distanceM / 1000;
+  }
+  return km;
+});
+
+WeeklyStats weeklyStatsFor(List<RideRecord> rides, DateTime nowLocal) {
+  final today = DateTime(nowLocal.year, nowLocal.month, nowLocal.day);
+  final monday = today.subtract(Duration(days: today.weekday - 1));
+  final km = List<double>.filled(7, 0);
+  var count = 0;
+  var moving = Duration.zero;
+  var climb = 0.0;
+  for (final r in rides) {
+    final t = r.startedAt.toLocal();
+    final day = DateTime(t.year, t.month, t.day).difference(monday).inDays;
+    if (day < 0 || day > 6) continue;
+    km[day] += r.distanceM / 1000;
+    count++;
+    moving += r.movingTime;
+    climb += r.elevationGainM;
+  }
   return WeeklyStats(
     dayLabels: const ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
     dayKm: km,
     totalKm: km.fold(0, (a, b) => a + b),
-    rides: km.where((k) => k > 0).length,
-    movingTime: const Duration(hours: 4, minutes: 52),
-    elevationM: 642,
+    rides: count,
+    movingTime: moving,
+    elevationM: climb,
   );
-});
-
-final monthlyKmProvider = Provider<List<double>>((ref) {
-  if (!ref.watch(previewDataProvider)) return const [];
-  return const [62, 88, 74, 112, 96, 131];
-});
+}
 
 /// Preview of an in-progress ride for the live tracking screen.
 final previewLiveRideProvider = Provider<LiveRideSnapshot?>((ref) {

@@ -222,7 +222,7 @@ Helper: `is_group_member(g uuid)` — `security definer`, stable, checks `group_
 | emergency_contacts | self | self |
 | devices | self | self |
 | rides | self | self |
-| ride_points | self | via `sync-points` function (service role) only |
+| ride_points | self | via `sync_ride()` only (security definer, checks `auth.uid()`; ADR-014) |
 | live_positions | self; co-members of an active group, **excluding** privacy-zone points (handled in function) | via `live-update` function only |
 | cycling_groups | members | create: authenticated; update: leader |
 | group_members | members of same group | via `groups` function (join by code, leave) |
@@ -231,6 +231,8 @@ Helper: `is_group_member(g uuid)` — `security definer`, stable, checks `group_
 | share_access_logs | owner of the share | function only |
 | sos_events | self | function only |
 | blocks, reports | self | self |
+
+Server functions for rides: `sync_ride(p_ride, p_points)` (upload, rate-limited to 30 calls/min/user via `private.rate_hits`) and `my_ride_history(p_limit)` (security invoker; finished rides with a simplified GeoJSON route). Both are executable by `authenticated` only.
 
 `anon` gets **no** grants on any table. Realtime channel authorization (`realtime.messages` policies) allows `group:{id}` for members and `user:{id}` for that user.
 
