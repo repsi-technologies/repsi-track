@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_mapigrade/flutter_mapigrade.dart';
@@ -110,6 +110,8 @@ class RepsiMap extends ConsumerStatefulWidget {
     this.interactive = true,
     this.fitRoute = false,
     this.follow = false,
+    this.fitRiders = false,
+    this.riderPadding = const EdgeInsets.all(64),
     this.onRiderTap,
   });
 
@@ -128,6 +130,13 @@ class RepsiMap extends ConsumerStatefulWidget {
 
   /// Keeps [me] in the middle until the rider drags the map away.
   final bool follow;
+
+  /// Keeps [me] and [riders] in view until the rider moves the map. Riders
+  /// without signal only count when nobody else is there: they may be far off.
+  final bool fitRiders;
+
+  /// Room around them, for what covers the map.
+  final EdgeInsets riderPadding;
   final void Function(MapRider rider)? onRiderTap;
 
   @override
@@ -190,26 +199,57 @@ class _RepsiMapState extends ConsumerState<RepsiMap> {
   @override
   void didUpdateWidget(RepsiMap old) {
     super.didUpdateWidget(old);
-    if (widget.me != old.me) {
+    if (widget.me != old.me ||
+        (widget.fitRiders && !listEquals(_toFit(widget), _toFit(old)))) {
       // After this frame: moving the camera rebuilds the map's layers.
-      WidgetsBinding.instance.addPostFrameCallback((_) => _centreOnMe());
+      WidgetsBinding.instance.addPostFrameCallback((_) => _recentre());
     }
   }
 
-  void _centreOnMe() {
-    final me = widget.me;
-    if (!mounted || !_ready || !widget.follow || !_following || me == null) {
-      return;
+  static List<LatLng> _toFit(RepsiMap map) {
+    final online = [
+      if (map.me != null) _ll(map.me!),
+      for (final r in map.riders)
+        if (r.online) _ll(r.position),
+    ];
+    return online.isNotEmpty
+        ? online
+        : [for (final r in map.riders) _ll(r.position)];
+  }
+
+  CameraFit? _ridersFit() {
+    final all = _toFit(widget);
+    return all.isEmpty
+        ? null
+        : CameraFit.coordinates(
+            coordinates: all,
+            padding: widget.riderPadding,
+            maxZoom: 16,
+          );
+  }
+
+  void _recentre() {
+    if (!mounted || !_ready || !_following) return;
+    if (widget.fitRiders) {
+      final fit = _ridersFit();
+      if (fit != null) _map.fitCamera(fit);
+    } else if (widget.follow && widget.me != null) {
+      _map.move(_ll(widget.me!), _map.camera.zoom);
     }
-    _map.move(_ll(me), _map.camera.zoom);
   }
 
   void _onMapEvent(MapEvent e) {
-    // Only a drag means "let me look around"; zooming keeps following.
-    if (widget.follow &&
-        _following &&
-        e is MapEventMoveStart &&
-        e.source == MapEventSource.dragStart) {
+    if (!_following) return;
+    // Only a drag means "let me look around"; zooming keeps following. A fit
+    // sets the zoom itself, so there zooming counts too.
+    final moved =
+        e is MapEventMoveStart && e.source == MapEventSource.dragStart;
+    final zoomed =
+        (e is MapEventMoveStart &&
+            e.source == MapEventSource.multiFingerGestureStart) ||
+        e is MapEventDoubleTapZoomStart ||
+        e is MapEventScrollWheelZoom;
+    if ((widget.follow && moved) || (widget.fitRiders && (moved || zoomed))) {
       setState(() => _following = false);
     }
   }
@@ -274,7 +314,9 @@ class _RepsiMapState extends ConsumerState<RepsiMap> {
           backgroundGridOptions: null,
           minZoom: 3,
           maxZoom: 19,
-          initialCameraFit: fitRoute && parts.isNotEmpty
+          initialCameraFit: widget.fitRiders
+              ? _ridersFit()
+              : fitRoute && parts.isNotEmpty
               ? CameraFit.coordinates(
                   coordinates: [for (final p in parts) ...p],
                   padding: const EdgeInsets.all(48),
@@ -363,20 +405,23 @@ class _RepsiMapState extends ConsumerState<RepsiMap> {
         ],
       ),
     );
-    if (!widget.follow || _following || me == null) return map;
+    final fits = widget.fitRiders;
+    if (_following || !(fits || (widget.follow && me != null))) return map;
     return Stack(
       fit: StackFit.expand,
       children: [
         map,
         Positioned(
           right: AppSpacing.lg,
-          bottom: AppSpacing.xxxl,
+          bottom: fits
+              ? widget.riderPadding.bottom - AppSpacing.xl
+              : AppSpacing.xxxl,
           child: MapButton(
-            tooltip: 'Centre on me',
-            icon: Icons.my_location_rounded,
+            tooltip: fits ? 'Show everyone' : 'Centre on me',
+            icon: fits ? Icons.zoom_out_map_rounded : Icons.my_location_rounded,
             onTap: () {
               setState(() => _following = true);
-              _centreOnMe();
+              _recentre();
             },
           ),
         ),

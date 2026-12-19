@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:repsi_track/core/db/app_database.dart';
 import 'package:repsi_track/core/di/providers.dart';
+import 'package:repsi_track/core/routing/router.dart';
 import 'package:repsi_track/core/theme/app_theme.dart';
 import 'package:repsi_track/core/widgets/map_view.dart';
 import 'package:repsi_track/core/widgets/metrics.dart';
@@ -301,6 +305,50 @@ void main() {
     await tester.tap(find.text('Keep riding'));
     await settle(tester);
     expect(h.state.active, isTrue);
+    await h.dispose();
+  });
+
+  testWidgets('Group without one clear group opens the Groups tab, and the '
+      'ride goes on', (tester) async {
+    final h = LiveHarness(tester);
+    // Tabs as in the app: the ride screen lies on top of them.
+    final router = GoRouter(
+      initialLocation: Routes.home,
+      routes: [
+        StatefulShellRoute.indexedStack(
+          builder: (_, _, shell) => shell,
+          branches: [
+            for (final tab in [Routes.home, Routes.groups])
+              StatefulShellBranch(
+                routes: [GoRoute(path: tab, builder: (_, _) => Text(tab))],
+              ),
+          ],
+        ),
+        GoRoute(
+          path: Routes.liveRide,
+          builder: (_, _) => const LiveRideScreen(),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await h.recorder.start();
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: h.c,
+        child: MaterialApp.router(theme: AppTheme.dark(), routerConfig: router),
+      ),
+    );
+    unawaited(router.push(Routes.liveRide));
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 1));
+
+    await tester.tap(find.text('Group'));
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.takeException(), isNull);
+    expect(find.text(Routes.groups), findsOneWidget);
+    expect(find.byType(LiveRideScreen), findsNothing);
+    expect(h.state.phase, RecorderPhase.recording);
     await h.dispose();
   });
 

@@ -1,6 +1,10 @@
 /// Server's answer to one upload (docs/06 → sync_ride).
 class SyncAck {
-  const SyncAck({this.acked = const {}, this.rejected = const {}});
+  const SyncAck({
+    this.acked = const {},
+    this.rejected = const {},
+    this.followed,
+  });
 
   /// Point ids the server stored now or already had.
   final Set<String> acked;
@@ -8,6 +12,11 @@ class SyncAck {
   /// Point ids the server will never store (out of range, far future).
   /// They are dropped from the queue like acked ones.
   final Set<String> rejected;
+
+  /// True while someone in the rider's groups rides too or looks at the group
+  /// map, so this ride should go up every few seconds. Null: nobody else is in
+  /// a group with the rider (ADR-021).
+  final bool? followed;
 
   Set<String> get done => {...acked, ...rejected};
 }
@@ -32,7 +41,10 @@ class SyncProtocolException implements Exception {
 
 /// Result of one worker pass.
 class SyncRun {
-  const SyncRun({this.requests = 0, this.points = 0});
+  const SyncRun({this.requests = 0, this.points = 0, this.followed = const {}});
   final int requests;
   final int points;
+
+  /// [SyncAck.followed] for each ride that was uploaded.
+  final Map<String, bool?> followed;
 }

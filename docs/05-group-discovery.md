@@ -2,7 +2,7 @@
 
 ## Principle
 
-Discovery runs **on the server** over `live_positions`. Phones only publish their position (which they already do for live sharing) and receive suggestions. Thresholds live in a `discovery_config` row so they can be tuned without an app release.
+Discovery runs **on the server** over `live_positions`. Phones only upload their ride (which they already do) and receive suggestions. The matching below is planned for Stage 8; auto-join, the group map and invite links are built. Thresholds live in a `discovery_config` row so they can be tuned without an app release.
 
 You cannot know a rider's future route. "Similar route" therefore means **similar recent track + same heading + close now**, sustained for a while.
 
@@ -76,25 +76,84 @@ Suggestions above ask first. Auto-join skips the question, so it needs consent o
 
 **App:** `AutoJoinController` calls the RPC every 30 s while a ride is recording, online and opted in. The live ride screen shows *Riding with "…" — joined automatically* with **Leave**. V1 tells the rider in the app only (no push); push comes with FCM in Stage 8.
 
-**V1 vs Stage 8:** V1 matches on uploaded `ride_points` (no `live_positions` yet) and only when a rider's app asks. Stage 8 moves the same rules into `discovery-tick` over `live_positions` with the GiST index, which scales beyond a few hundred riders.
+**V1 vs Stage 8:** V1 matches on uploaded `ride_points` (`live_positions` holds only riders who are in a group) and only when a rider's app asks. Stage 8 moves the same rules into `discovery-tick` over `live_positions` with the GiST index, which scales beyond a few hundred riders.
 
 Smoke test: `supabase/tests/auto_join_smoke.sql` (7 throwaway riders, 26 checks: same road, parallel street, oncoming, no consent, discovery off for the ride, start zone, block, leave, rate limit). Passed on Track 2026-12-18. Also run end to end in the app on an Android 16 emulator the same day with one simulated rider: joined 19 s after the rider appeared, Leave worked in one tap, and the app was not put back in a group over the next 100 s with that rider still 150 m away. Not yet tried with two real phones. The RPC allows 10 calls a minute per rider (`private.rate_hits`).
 
+## Live group map (Stage 7, ADR-021)
+
+Members of a group see each other move, on the group's screen and on the map of the live ride screen (there for up to three groups at once).
+
+**Who sees what.** Only current members, and only while the rider has a ride running. A place goes to *every* active group the rider is in; the join and create sheets say so. Within the rider's privacy zone of the ride's start the others see "Riding, place hidden near their start" and no marker. When the ride ends, the place is deleted at once.
+
+**How it travels.**
+
+```mermaid
+sequenceDiagram
+  participant A as Asha's phone
+  participant P as Postgres
+  participant R as Realtime (private channel)
+  participant B as Ben's phone
+  B->>P: group_live(group) → members, places, channel name
+  B->>R: listen on group:{id}:{epoch} (policy: current member)
+  A->>P: sync_ride(ride, points)
+  P->>P: publish_live: live_positions, hidden start zone
+  P->>R: pos {place, speed, status}
+  R-->>B: pos
+  P-->>A: {acked, followed: true} → upload every 4 s
+```
+
+`group_live` gives the whole picture; the channel only carries changes. The app asks for the picture again when the channel opens or drops, when someone joins, leaves or finishes, when the app or the network comes back, and every 30 s in case a message got lost. With the app in the background it neither asks nor listens; the rider's own uploads go on.
+
+A channel that stays down is opened anew after 5, 10, 20 and then every 30 s. The Realtime library does that by itself after a lost connection, but not when the server refused the channel (expired sign-in, or Realtime still starting up after days without listeners). Until it is back, the map moves every 30 s.
+
+**What members read** (decided on the phone, from the last contact on the server's clock):
+
+| State | Rule | Shown as |
+|---|---|---|
+| Riding | in touch within the last 60 s | speed, "350 m away" (straight line from you) |
+| Standing still | in touch, but no new place for 60 s | "Standing still" |
+| Paused | ride paused | "Paused" |
+| Offline | no contact for over 60 s | grey marker at the last place, "Offline, seen 4 min ago" |
+| Offline for 2 h | | still listed, place gone |
+| Offline for 12 h | | "Not riding" |
+| Finished | ride ended in the last 12 h | "Finished" |
+| Not riding | no ride running | "Not riding" |
+
+**Invite links.** `https://track.repsi.app/g/#CODE`. The code sits after `#`, so it reaches no web server log. The page (`app/web/g/`) opens the app (`app.repsi.track://join/CODE`) or offers the download. Opening a link never joins by itself: the app shows who will see what, and the rider taps Join. Somebody who isn't signed in signs in first and then lands on that screen. Android opens the link straight in the app once `track.repsi.app` serves an `assetlinks.json` with the release certificate's fingerprint (not done yet); until then the page's button does it.
+
+Smoke test: `supabase/tests/group_live_smoke.sql` (4 throwaway riders, 39 checks: member, stranger, ex-member and anon; hidden start zone; silence and return; the channel; limits). All 39 passed on Track 2026-12-19. On a day when Realtime has no message table yet, G16 and G30 are skipped.
+
+Tried the same day with two riders on an Android 16 emulator: the app, and a second rider simulated through `sync_ride`.
+
+| What | Result |
+|---|---|
+| Near the start | place hidden up to 290 m, shown from 310 m |
+| Riding | upload every 4 s, one request each; the other rider moves on the map every 3 to 4 s |
+| Other rider silent for 60 s | offline, last place kept, still a member; back within seconds |
+| Own phone offline for 80 s | recording went on; 37 points caught up within about 4 s of reconnecting, and the channel came back by itself |
+| Channel refused twice | the app opened it again by itself |
+| Non-member on a real socket | refused; a public channel of the same name hears nothing |
+| Ex-member, still connected | hears that they left, then nothing |
+| Faked place sent by a member, by someone not signed in | reached nobody |
+
+Not yet tried: three real phones on the road, and the battery cost of uploading every 4 s.
+
 ## Group lifecycle
 
-| Event | Rule (configurable) |
+| Event | Rule |
 |---|---|
-| No live update for 60 s | member `offline`; others see last position + "1 min ago" |
-| Update resumes | back to `active`; broadcast "reconnected" |
-| Offline for 15 min | member `left` (auto); notified when back online |
+| No contact for 60 s | member shown `offline` with the last place and its age |
+| Contact resumes | back to `active` or `paused` with the first upload |
+| Silent for longer | stays a member. Nobody is removed for being silent |
 | Ride paused | `paused`; not removed |
-| Ride finished | `finished` |
-| User leaves | `left` immediately |
-| Discovery group, rider > 2 km from every other active member for 5 min | suggest "You've split from the group — leave?" (no auto-removal in V1) |
-| Leader leaves/finishes | leadership passes to longest-standing active member |
-| No `active`/`paused` member for 30 min, or all `finished`/`left` | group `closed` |
+| Ride finished | `finished`, then "Not riding" after 12 h; still a member for the next ride |
+| User leaves | `left` immediately; the channel gets a new name, so their phone can't go on listening |
+| Leader leaves | leadership passes to the longest-standing member |
+| Last member leaves | group `closed` |
+| Discovery group, rider > 2 km from every other active member for 5 min | planned: suggest "You've split from the group — leave?" (no auto-removal in V1) |
 
-These run in the same `discovery-tick` job (cheap updates over `group_members` joined with `live_positions`).
+An earlier version of this table removed members after 15 minutes offline and closed groups after 30 minutes without riders. Both were dropped (ADR-021): a tunnel, a dead battery or a long lunch must not cost anyone the group.
 
 ## Why not on-device discovery (BLE / phone-to-phone)?
 
@@ -102,7 +161,7 @@ Requires both phones to scan constantly (battery), doesn't work across 300 m rel
 
 ## Testing discovery without many people
 
-`tools/gpx-replay`: a script that takes N GPX files plus time offsets and drives N test accounts through `live-update` (service-role only in local Supabase, or via test-user JWTs). Scenarios to keep as fixtures:
+`tools/gpx-replay` (planned, the folder is still empty): a script that takes N GPX files plus time offsets and drives N test accounts through `sync_ride` with test-user JWTs. Until it exists, a second rider is simulated from the SQL editor by calling `sync_ride` as a throwaway user, the way the smoke tests do. Scenarios to keep as fixtures:
 
 1. Three riders converge on one road → one group of 3.
 2. Same road, opposite direction → no match.

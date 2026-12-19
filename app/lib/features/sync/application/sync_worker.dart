@@ -28,15 +28,24 @@ class SyncWorker {
 
   static const inflightTimeout = Duration(minutes: 2);
 
-  Future<SyncRun> run(String userId) async {
+  /// With [live], a pass every few seconds, points recorded during the upload
+  /// wait for the next pass. Sending them at once would mean two requests per
+  /// pass, which is all the server allows (30 a minute).
+  Future<SyncRun> run(String userId, {bool live = false}) async {
     await queue.claimUnowned(userId);
     await queue.resetInflight(olderThan: now().subtract(inflightTimeout));
 
     var requests = 0;
     var points = 0;
+    final followed = <String, bool?>{};
+    LocalRide? emptied;
     while (requests < maxRequests) {
       final ride = await queue.nextRide(userId);
       if (ride == null) break;
+      // A pause or the end of the ride doesn't wait.
+      if (live && ride.id == emptied?.id && ride.status == emptied?.status) {
+        break;
+      }
 
       if (ride.status == RideStatus.discarded) {
         // The server drops the whole track; no need to send its points.
@@ -57,6 +66,7 @@ class SyncWorker {
         rethrow;
       }
       requests++;
+      followed[ride.id] = ack.followed;
 
       final done = ack.done;
       final handled = [
@@ -70,12 +80,13 @@ class SyncWorker {
       await queue.ack(handled);
       points += handled.length;
       await queue.markSynced(ride.id, ride.updatedAt);
+      if (batch.length < batchSize) emptied = ride;
       if (missing.isNotEmpty) {
         await queue.release(missing);
         throw SyncProtocolException(missing.length);
       }
     }
-    return SyncRun(requests: requests, points: points);
+    return SyncRun(requests: requests, points: points, followed: followed);
   }
 
   /// Sends the ride without points, so people following it can tell a rider
@@ -83,8 +94,8 @@ class SyncWorker {
   Future<SyncRun> touch(String rideId) async {
     final ride = await queue.ride(rideId);
     if (ride == null) return const SyncRun();
-    await api.upload(_payload(ride), const []);
-    return const SyncRun(requests: 1);
+    final ack = await api.upload(_payload(ride), const []);
+    return SyncRun(requests: 1, followed: {rideId: ack.followed});
   }
 
   Map<String, Object?> _payload(LocalRide r) =>

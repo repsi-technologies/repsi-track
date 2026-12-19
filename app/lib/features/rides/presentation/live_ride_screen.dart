@@ -19,6 +19,7 @@ import '../../../core/widgets/states.dart';
 import '../../../core/widgets/slash.dart';
 import '../../../core/widgets/status.dart';
 import '../../groups/application/auto_join_controller.dart';
+import '../../groups/application/group_live_controller.dart';
 import '../../groups/application/groups_providers.dart';
 import '../../groups/domain/group_models.dart';
 import '../../sharing/application/share_controller.dart';
@@ -124,6 +125,22 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
     }
     final paused = ref.read(rideRecorderProvider).phase == RecorderPhase.paused;
     _guard(paused ? _recorder.resume : _recorder.pause);
+  }
+
+  /// Straight to the map when there is only one group to show, else to the
+  /// Groups tab. The ride goes on either way.
+  void _openGroup([String? id]) {
+    final active = [
+      for (final g in ref.read(myGroupsProvider).value ?? const <RideGroup>[])
+        if (g.isActive) g.id,
+    ];
+    id ??= active.length == 1 ? active.single : null;
+    if (id != null) {
+      context.push(Routes.liveGroup(id));
+    } else {
+      // A tab can't lie on top of the tabs: pushing it crashes.
+      context.go(Routes.groups);
+    }
   }
 
   Future<void> _finish() async {
@@ -291,7 +308,10 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
       charging: battery?.charging ?? false,
       pendingPoints: ref.watch(pendingPointCountProvider).value ?? 0,
       lastSync: ref.watch(syncControllerProvider).lastSyncAt,
-      groupRiders: 0,
+      groupRiders: ref
+          .watch(ridingWithProvider)
+          .where((m) => m.isOnline)
+          .length,
       paused: paused,
       standing: standing,
     );
@@ -325,11 +345,8 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
     final paused = real ? ride.paused : _previewPaused;
     final elapsed = real ? ride.elapsed : ride.elapsed + _previewExtra;
     final members = real
-        ? const <GroupMember>[]
-        : ref
-              .watch(previewLiveMembersProvider)
-              .where((m) => m.userId != 'me')
-              .toList();
+        ? ref.watch(ridingWithProvider)
+        : ref.watch(previewLiveMembersProvider).where((m) => !m.isMe).toList();
 
     final autoJoined = real ? ref.watch(autoJoinProvider) : null;
     final sharing = ref.watch(shareControllerProvider).sharing;
@@ -500,9 +517,7 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
               paused: paused,
               onPause: _togglePause,
               onFinish: _confirmFinish,
-              onGroup: () => context.push(
-                real ? Routes.groups : Routes.liveGroup('preview'),
-              ),
+              onGroup: real ? _openGroup : () => _openGroup(previewGroupId),
               sharing: sharing,
               onShare: () => shareLiveNow(context, ref),
             ),

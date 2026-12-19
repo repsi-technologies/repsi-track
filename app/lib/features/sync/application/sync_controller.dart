@@ -84,17 +84,27 @@ final syncControllerProvider = NotifierProvider<SyncController, SyncStatus>(
 );
 
 /// Decides when to upload (docs/04 → Sync worker): when the network comes
-/// back, every 30 s, on app resume, at sign-in and when a ride ends.
-/// Failures back off 2^n s (max 5 min) plus jitter.
+/// back, every 30 s, on app resume, at sign-in and when a ride ends. Every 4 s
+/// while someone follows the ride: through a live link ([setShared]) or in a
+/// group (the server says so, ADR-021). Failures back off 2^n s (max 5 min)
+/// plus jitter.
 class SyncController extends Notifier<SyncStatus> {
   static const period = Duration(seconds: 30);
+
+  /// How often points go up while someone may be watching.
+  static const livePeriod = Duration(seconds: 4);
   static const maxBackoff = Duration(minutes: 5);
 
-  /// While sharing live, longest silence towards the server.
+  /// While others follow the ride, longest silence towards the server.
   static const liveTouch = Duration(seconds: 20);
 
   Timer? _tick;
+  Timer? _live;
   Timer? _retry;
+  bool _shared = false;
+
+  /// [SyncAck.followed] for the ride being recorded.
+  bool? _followed;
   AppLifecycleListener? _lifecycle;
   Future<void>? _running;
 
@@ -108,9 +118,12 @@ class SyncController extends Notifier<SyncStatus> {
     }
     ref.onDispose(() {
       _tick?.cancel();
+      _live?.cancel();
       _retry?.cancel();
       _lifecycle?.dispose();
     });
+    _live = null;
+    _followed = null;
     ref.listen(networkStatusProvider, (prev, next) {
       final was = prev?.value?.online;
       final now = next.value?.online;
@@ -121,20 +134,51 @@ class SyncController extends Notifier<SyncStatus> {
       }
     });
     ref.listen(currentUserIdProvider, (prev, next) {
-      if (next != null && next != prev) syncNow(force: true);
+      if (next == prev) return;
+      _followed = null;
+      _tuneLive();
+      if (next != null) syncNow(force: true);
     });
     ref.listen(rideRecorderProvider.select((s) => s.phase), (prev, next) {
-      // Finished or discarded: upload the end of the ride right away.
-      if (next == RecorderPhase.idle && prev != RecorderPhase.idle) {
+      final over = next == RecorderPhase.idle;
+      // Upload the end of a ride right away, and a pause that others can see.
+      if (prev != null && (over || _shared || _followed != null)) {
         syncNow(force: true);
       }
+      if (over) _followed = null;
+      _tuneLive();
     });
-    _tick = Timer.periodic(period, (_) => syncNow());
+    // Group members see a silent rider as offline, so stay in touch with them.
+    _tick = Timer.periodic(period, (_) => syncNow(live: _followed != null));
     _lifecycle = AppLifecycleListener(onResume: () => syncNow(force: true));
     // No upload at build: the first network reading (above) starts one, so
     // an offline launch doesn't begin with a failed request and a backoff.
     return const SyncStatus();
   }
+
+  /// A live link to this rider is open (docs/06, ADR-019).
+  void setShared(bool shared) {
+    if (_shared == shared) return;
+    _shared = shared;
+    _tuneLive();
+  }
+
+  /// One timer for links and groups, so together they don't upload twice.
+  void _tuneLive() {
+    final riding =
+        ref.read(rideRecorderProvider).phase == RecorderPhase.recording;
+    if (riding &&
+        (_shared || _followed == true) &&
+        state.phase != SyncPhase.unavailable) {
+      _live ??= Timer.periodic(livePeriod, (_) => syncNow(live: true));
+    } else {
+      _live?.cancel();
+      _live = null;
+    }
+  }
+
+  @visibleForTesting
+  bool get uploadsLive => _live != null;
 
   /// Runs one upload pass unless one is running (then joins it). Without
   /// [force], a pending backoff is respected. [live]: people are following
@@ -172,7 +216,7 @@ class SyncController extends Notifier<SyncStatus> {
       },
     );
     try {
-      var run = await worker.run(userId);
+      var run = await worker.run(userId, live: live);
       if (!ref.mounted) return;
       final rideId = ref.read(rideRecorderProvider).rideId;
       final quiet = state.lastSyncAt == null
@@ -188,6 +232,10 @@ class SyncController extends Notifier<SyncStatus> {
       state = SyncStatus(
         lastSyncAt: run.requests > 0 ? _now() : state.lastSyncAt,
       );
+      if (rideId != null && run.followed.containsKey(rideId)) {
+        _followed = run.followed[rideId];
+        _tuneLive();
+      }
     } catch (e, st) {
       if (!ref.mounted) return;
       final failures = state.failures + 1;

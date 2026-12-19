@@ -22,6 +22,10 @@ class SupabaseRideSyncApi implements RideSyncApi {
     Set<String> ids(String key) => {
       for (final id in (map[key] as List<dynamic>? ?? const [])) id as String,
     };
-    return SyncAck(acked: ids('acked'), rejected: ids('rejected'));
+    return SyncAck(
+      acked: ids('acked'),
+      rejected: ids('rejected'),
+      followed: map['followed'] as bool?,
+    );
   }
 }

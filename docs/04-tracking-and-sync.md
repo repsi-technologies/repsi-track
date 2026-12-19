@@ -121,7 +121,7 @@ sequenceDiagram
   Note over S: on error → batch back to pending, attempt_count++, backoff 2^n s (max 5 min) + up to 20 % jitter
 ```
 
-- Triggers: first network reading and every offline → online change, every 30 s (cheap no-op when nothing is pending), app resume, sign-in, ride finish/discard. One pass at a time; a non-forced trigger respects the backoff.
+- Triggers: first network reading and every offline → online change, every 30 s (cheap no-op when nothing is pending), every 4 s while someone can see the ride (below), app resume, sign-in, ride finish/discard. One pass at a time; a non-forced trigger respects the backoff.
 - Every call carries the ride row, so the ride exists on the server before its points. A ride whose state changed while its request was in flight (pause, finish) is sent again.
 - Idempotency comes from client IDs: a retry after a lost response re-inserts nothing and is acked again.
 - Points the server can never store (coordinates out of range, timestamp > 5 min in the future) come back as `rejected` and leave the queue; points the server doesn't account for at all stop the pass and back off.
@@ -132,15 +132,27 @@ sequenceDiagram
 - Data use: no gzip yet (PostgREST doesn't decode request bodies); 500 points ≈ 75 KB JSON per batch, about 270 KB per hour of riding.
 - `lastSyncAt` lives in memory for the app session (Connection screen, live ride status).
 
-## Live publisher
+## Live updates
 
-**Live links (Stage 6, ADR-019)** need no separate publisher. While a link is on and a ride is recording, `ShareController` asks the sync worker to upload every 4 s instead of every 30 s; the points that people see are the ride's own points. Offline, they queue like any others, and the viewer's line fills in after reconnecting. When nothing new was recorded for 20 s (a red light), the worker still sends the ride row, so viewers can tell "standing still" from "no signal". Measured on an emulator: a point shows on the live page within about 10 s.
+There is no separate publisher and no second stream. The points other people see are the ride's own points, uploaded by the sync worker.
 
-Planned for group maps and discovery (Stages 7–8):
+**Live links (Stage 6, ADR-019).** While a link is on and a ride is recording, `ShareController` asks the sync worker to upload every 4 s instead of every 30 s; the points that people see are the ride's own points. Offline, they queue like any others, and the viewer's line fills in after reconnecting. When nothing new was recorded for 20 s (a red light), the worker still sends the ride row, so viewers can tell "standing still" from "no signal". Measured on an emulator: a point shows on the live page within about 10 s.
 
-- Active when: rider is in a group, has an active share link, or discovery is on — and online.
-- Every 5 s (moving) / 30 s (stationary): POST newest accepted point to `live-update`. No queue: if offline, drop; on reconnect send newest only.
-- Server updates `live_positions`, appends to `recent_track` (trim to 3 min), broadcasts to `group:{id}` and `share:{id}` channels, applying the privacy zone (suppress while within `privacy_zone_m` of ride start; at finish, the last segment is trimmed in stored share route).
+**Groups (Stage 7, ADR-021).** After each upload the server puts the ride's newest point on the maps of the rider's groups, and its answer says how often to come back (`followed`):
+
+| `followed` | Meaning | The worker then uploads |
+|---|---|---|
+| `null` | no other member in any of the rider's groups | every 30 s, and only when something is pending |
+| `false` | there are others, but nobody rides or looks at the map | every 30 s, even with nothing new (paused, standing still) |
+| `true` | another member was riding in the last 2 min, or had the map open in the last 75 s | every 4 s; with nothing new, a sign of life after 20 s |
+
+- So silence always means "no signal", never "standing still", and others may call a rider offline after 60 s.
+- A pass while people watch makes one request; points recorded meanwhile wait for the next one. Two requests every 4 s would reach the server's limit of 30 a minute. A pause or the end of the ride doesn't wait.
+- Pausing and resuming upload at once while the ride is shared or in a group.
+- Offline, points queue like any others. After reconnecting, others see the newest place with the first upload.
+- The hidden start zone is applied on the server: within `privacy_zone_m` of the ride's first point no place is stored or sent. When the ride ends, the place is deleted at once.
+
+Discovery (Stage 8) will read the same `live_positions`; today a rider has a row there only while in a group.
 
 ## Network monitor
 

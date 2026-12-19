@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:repsi_track/core/models/geo_point.dart';
 import 'package:repsi_track/core/theme/app_theme.dart';
+import 'package:repsi_track/core/widgets/avatar.dart';
 import 'package:repsi_track/core/widgets/map_view.dart';
 
 void main() {
@@ -85,6 +86,92 @@ void main() {
       await tester.pumpAndSettle();
       expect(offCentre(tester), lessThan(2));
       expect(find.byTooltip('Centre on me'), findsNothing);
+    });
+  });
+
+  group('keeping a group in view', () {
+    const me = GeoPoint(12.97, 77.59);
+
+    MapRider rider(String id, double lat, {bool online = true}) => MapRider(
+      id: id,
+      name: id,
+      position: GeoPoint(lat, 77.59),
+      online: online,
+    );
+
+    Future<void> pumpMap(WidgetTester tester, List<MapRider> riders) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [mapTilesEnabledProvider.overrideWithValue(false)],
+          child: MaterialApp(
+            theme: AppTheme.dark(),
+            home: RepsiMap(
+              center: me,
+              me: me,
+              riders: riders,
+              fitRiders: true,
+              riderPadding: const EdgeInsets.fromLTRB(40, 80, 40, 260),
+              onRiderTap: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+    }
+
+    /// Inside the part of the map that nothing covers.
+    bool inView(WidgetTester tester, Finder f) {
+      final at = tester.getCenter(f),
+          map = tester.getRect(find.byType(FlutterMap));
+      return at.dy >= map.top + 78 && at.dy <= map.bottom - 258;
+    }
+
+    Finder avatar(String id) =>
+        find.byWidgetPredicate((w) => w is RiderAvatar && w.name == id);
+
+    testWidgets('a rider who moves off stays on the screen', (tester) async {
+      await pumpMap(tester, [rider('Ben', 12.972)]);
+      expect(inView(tester, avatar('Ben')), isTrue);
+      expect(inView(tester, find.byKey(RepsiMap.meKey)), isTrue);
+
+      await pumpMap(tester, [rider('Ben', 13.05)]); // 9 km north
+      expect(inView(tester, avatar('Ben')), isTrue);
+      expect(inView(tester, find.byKey(RepsiMap.meKey)), isTrue);
+    });
+
+    testWidgets('someone without signal far away does not shrink the map', (
+      tester,
+    ) async {
+      await pumpMap(tester, [rider('Ben', 12.972)]);
+      final gap = tester.getCenter(avatar('Ben'));
+      await pumpMap(tester, [
+        rider('Ben', 12.972),
+        rider('Far', 14, online: false),
+      ]);
+      expect(tester.getCenter(avatar('Ben')), gap);
+    });
+
+    testWidgets('everyone in one place works too', (tester) async {
+      await pumpMap(tester, [rider('Ben', 12.97)]);
+      expect(tester.takeException(), isNull);
+      expect(inView(tester, avatar('Ben')), isTrue);
+    });
+
+    testWidgets('looking around stops it until Show everyone is tapped', (
+      tester,
+    ) async {
+      await pumpMap(tester, [rider('Ben', 12.972)]);
+      expect(find.byTooltip('Show everyone'), findsNothing);
+      await tester.drag(find.byType(FlutterMap), const Offset(0, 300));
+      await tester.pumpAndSettle();
+      await pumpMap(tester, [rider('Ben', 12.9721)]);
+      expect(inView(tester, find.byKey(RepsiMap.meKey)), isFalse);
+
+      await tester.tap(find.byTooltip('Show everyone'));
+      await tester.pumpAndSettle();
+      expect(inView(tester, find.byKey(RepsiMap.meKey)), isTrue);
+      expect(inView(tester, avatar('Ben')), isTrue);
     });
   });
 }

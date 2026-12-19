@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/di/providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/buttons.dart';
@@ -9,8 +10,9 @@ import '../../../core/widgets/map_view.dart';
 import '../../../core/widgets/metrics.dart';
 import '../../../core/widgets/states.dart';
 import '../../../core/widgets/status.dart';
-import '../application/groups_providers.dart';
+import '../application/group_live_controller.dart';
 import '../domain/group_models.dart';
+import 'member_words.dart';
 
 class MemberDetailsScreen extends ConsumerWidget {
   const MemberDetailsScreen({
@@ -24,11 +26,10 @@ class MemberDetailsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = Theme.of(context).textTheme;
-    final real = groupId == 'preview'
-        ? const <GroupMember>[]
-        : (ref.watch(groupMembersProvider(groupId)).value ?? const []);
-    final all = [...real, ...ref.watch(previewLiveMembersProvider)];
+    final now = ref.watch(clockProvider)();
+    final all = ref.watch(groupMembersProvider(groupId));
     final m = all.where((x) => x.userId == memberId).firstOrNull;
+    final me = all.where((x) => x.isMe).firstOrNull;
 
     if (m == null) {
       return Scaffold(
@@ -39,11 +40,9 @@ class MemberDetailsScreen extends ConsumerWidget {
         ),
       );
     }
-    final statusColor = switch (m.status) {
-      MemberStatus.active => AppColors.flame,
-      MemberStatus.paused => AppColors.warning,
-      _ => AppColors.textMuted,
-    };
+    final away = m.isMe ? null : metresBetween(me?.position, m.position);
+    final moving = m.isOnline && !m.standsStill(now);
+    final seen = Fmt.ago(now.difference(m.lastSeen));
 
     return Scaffold(
       appBar: AppBar(),
@@ -63,7 +62,7 @@ class MemberDetailsScreen extends ConsumerWidget {
             children: [
               StatusPill(
                 label: m.status.label,
-                color: statusColor,
+                color: memberColor(m),
                 icon: Icons.circle,
               ),
               if (m.isLeader) const StatusPill(label: 'Leader'),
@@ -94,7 +93,7 @@ class MemberDetailsScreen extends ConsumerWidget {
             children: [
               MetricTile(
                 label: 'Speed',
-                value: m.speedMps == null ? '0.0' : Fmt.kmh(m.speedMps!),
+                value: Fmt.kmh(moving ? m.speedMps ?? 0 : 0),
                 unit: 'km/h',
                 size: MetricSize.small,
               ),
@@ -105,34 +104,46 @@ class MemberDetailsScreen extends ConsumerWidget {
                   unit: 'km',
                   size: MetricSize.small,
                 ),
-              if (m.distanceFromLeaderM != null)
+              if (away != null)
                 MetricTile(
-                  label: 'From leader',
-                  value: Fmt.metres(m.distanceFromLeaderM!),
+                  label: 'From you',
+                  value: Fmt.metres(away),
                   size: MetricSize.small,
                 ),
             ],
           ),
           const SizedBox(height: AppSpacing.xxl),
-          InfoRow(
-            icon: m.isOnline
-                ? Icons.wifi_tethering_rounded
-                : Icons.portable_wifi_off_rounded,
-            text: m.isOnline
-                ? 'Last update ${Fmt.ago(DateTime.now().toUtc().difference(m.lastSeen))}'
-                : 'Last seen ${Fmt.ago(DateTime.now().toUtc().difference(m.lastSeen))}. They stay in the group, as their phone may just be out of signal.',
-          ),
-          const SizedBox(height: AppSpacing.xxl),
-          SecondaryButton(
-            label: 'Report or block',
-            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(
-                  'Reporting arrives with the safety stage. Leave the group to stop sharing now.',
+          if (!m.isMe) ...[
+            InfoRow(
+              icon: m.isOnline
+                  ? Icons.wifi_tethering_rounded
+                  : m.status == MemberStatus.offline
+                  ? Icons.portable_wifi_off_rounded
+                  : Icons.pedal_bike_rounded,
+              text: switch (m.status) {
+                MemberStatus.active || MemberStatus.paused =>
+                  m.hidden
+                      ? 'Close to where they started, so the exact place is hidden. Last update $seen.'
+                      : 'Last update $seen',
+                MemberStatus.offline =>
+                  'Last seen $seen. They stay in the group, as their phone may just be out of signal.',
+                MemberStatus.finished => 'Finished their ride $seen.',
+                MemberStatus.idle =>
+                  'Their place shows here while they are on a ride.',
+              },
+            ),
+            const SizedBox(height: AppSpacing.xxl),
+            SecondaryButton(
+              label: 'Report or block',
+              onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Reporting arrives with the safety stage. Leave the group to stop sharing now.',
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );

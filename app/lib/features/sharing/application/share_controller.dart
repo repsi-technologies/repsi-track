@@ -10,7 +10,6 @@ import '../../../core/di/providers.dart';
 import '../../../core/utils/ids.dart';
 import '../../rides/application/network_status.dart';
 import '../../sync/application/sync_controller.dart';
-import '../../tracking/application/ride_recorder.dart';
 import '../../tracking/application/tracking_providers.dart';
 import '../data/share_store.dart';
 import '../data/supabase_share_api.dart';
@@ -84,10 +83,6 @@ final shareControllerProvider = NotifierProvider<ShareController, SharingState>(
 );
 
 class ShareController extends Notifier<SharingState> {
-  /// How often points go up while someone may be watching.
-  static const uploadEvery = Duration(seconds: 4);
-
-  Timer? _upload;
   Timer? _retry;
   Timer? _expiry;
   int _failures = 0;
@@ -101,15 +96,15 @@ class ShareController extends Notifier<SharingState> {
   @override
   SharingState build() {
     ref.onDispose(() {
-      _upload?.cancel();
       _retry?.cancel();
       _expiry?.cancel();
     });
-    _upload = _retry = _expiry = null;
+    _retry = _expiry = null;
     _userId = ref.watch(currentUserIdProvider);
     if (!ref.watch(recordingSupportedProvider) ||
         ref.watch(shareApiProvider) == null ||
         _userId == null) {
+      ref.read(syncControllerProvider.notifier).setShared(false);
       return const SharingState(canShare: false);
     }
     ref.listen(
@@ -194,11 +189,6 @@ class ShareController extends Notifier<SharingState> {
           link.options.length == ShareLength.ride) {
         // Over with the ride. The server sees that from the finished ride.
         unawaited(_forget(link));
-      } else {
-        // Paused or resumed: viewers should know right away.
-        unawaited(
-          ref.read(syncControllerProvider.notifier).syncNow(force: true),
-        );
       }
     }
     _tune();
@@ -212,20 +202,10 @@ class ShareController extends Notifier<SharingState> {
     await _store.delete(link.id);
   }
 
-  /// Starts or stops the timers that fit the current link and ride.
+  /// Keeps uploads quick while a link is open, and ends the link in time.
   void _tune() {
     final link = state.link;
-    final riding =
-        ref.read(rideRecorderProvider).phase == RecorderPhase.recording;
-    if (link != null && riding) {
-      _upload ??= Timer.periodic(
-        uploadEvery,
-        (_) => ref.read(syncControllerProvider.notifier).syncNow(live: true),
-      );
-    } else {
-      _upload?.cancel();
-      _upload = null;
-    }
+    ref.read(syncControllerProvider.notifier).setShared(link != null);
     _expiry?.cancel();
     if (link != null) {
       final left = link.expiresAt.difference(_now());

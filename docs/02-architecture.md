@@ -7,55 +7,53 @@ flowchart LR
   subgraph Phone["Flutter app"]
     LP["LocationProvider\n(phone GPS | GPX replay | REPSI HW)"] --> TE["Tracking engine\nfilter + metrics"]
     TE --> DB[("Drift / SQLite\nrides, points, outbox")]
-    DB --> SYNC["Sync worker"]
+    DB --> SYNC["Sync worker\n(every 30 s; every 4 s while someone watches)"]
     NET["Network monitor"] --> SYNC
-    TE --> LIVE["Live publisher"]
-    NET --> LIVE
     UI["UI (Riverpod)"] --- TE
     UI --- GRP["Group client"]
   end
 
   subgraph Supabase
     AUTH["Auth"]
-    PG[("Postgres + PostGIS")]
+    PG[("Postgres + PostGIS\nsync_ride · group_live · groups")]
     RT["Realtime Broadcast"]
-    EF["Edge Functions\nsync-points · live-update · share-view\ngroups · sos · discovery-tick"]
-    CRON["pg_cron (every 15 s)"]
+    EF["Edge Functions\nshare-view · sos (planned)\ndiscovery-tick (planned)"]
+    CRON["pg_cron (planned, Stage 8)"]
   end
 
-  SYNC -->|batched points| EF
-  LIVE -->|latest position| EF
+  SYNC -->|batched points| PG
+  PG -->|newest place, group channel| RT
+  RT -->|private group channel| GRP
+  GRP -->|group_live: the whole list| PG
   EF --> PG
-  EF -->|broadcast| RT
-  RT -->|group/share channels| GRP
-  CRON --> EF
-  EF -->|FCM push| FCM["Firebase Cloud Messaging"]
-  EF -->|SMS| SMS["SMS provider (MSG91/Twilio)"]
-  WEB["Public share page\n(static)"] -->|token| EF
-  RT --> WEB
+  CRON -.-> EF
+  EF -.->|FCM push| FCM["Firebase Cloud Messaging"]
+  EF -.->|SMS| SMS["SMS provider (MSG91/Twilio)"]
+  WEB["Public share page\n(static)"] -->|token, polls| EF
 ```
+
+Dotted lines are planned, not built.
 
 ### Two independent pipelines on the phone
 
 1. **Recording pipeline** (never needs network): `LocationProvider → filter → Drift`. Runs inside the Android foreground service / iOS background location session.
-2. **Network pipelines** (best-effort): 
-   - *Sync worker* drains unsynced points from Drift to `sync-points` in batches.
-   - *Live publisher* sends the newest point to `live-update` at most every 5 s while the rider is sharing or in a group.
+2. **Network pipeline** (best-effort): the *sync worker* drains unsynced points from Drift to `sync_ride` in batches, oldest first. There is no second live stream: live links (ADR-019) and the group map (ADR-021) both show the ride's own points, and the worker uploads every 4 s instead of every 30 s while somebody can see them.
 
-If the network disappears, (2) pauses and (1) is unaffected. When it returns, the sync worker catches up oldest-first and the live publisher sends only the newest point (stale live positions are pointless).
+If the network disappears, (2) pauses and (1) is unaffected. When it returns, the sync worker catches up and others see the newest point at once.
 
-### Why Edge Functions in front of writes
+### Why one function in front of writes
 
-Points could be inserted directly through PostgREST with RLS, but a function gives one place to: validate and clamp values, enforce rate limits, update `live_positions`, broadcast to the right Realtime channels, and apply privacy zones. Reads of your own data (history, profile) go straight through PostgREST + RLS.
+Points could be inserted directly through PostgREST with RLS, but one SQL function (`sync_ride`, ADR-014) gives one place to: validate and clamp values, enforce rate limits, update `live_positions`, broadcast to the right Realtime channels, and apply privacy zones. Reads of your own data (history, profile) go straight through PostgREST + RLS.
 
 ### Live fan-out
 
-Realtime **Broadcast** (not `postgres_changes`):
-- `group:{group_id}` — private channel; Realtime authorization policy allows only current members.
-- `share:{share_id}` — the share page gets a short-lived JWT from `share-view` scoped to this one channel.
-- `user:{user_id}` — private, for discovery suggestions and group events to one user.
+Realtime **Broadcast**, sent from the database (not `postgres_changes`), for groups only:
+- `group:{group_id}:{live_epoch}` — private channel. The policy on `realtime.messages` lets current members listen; nobody can send, because there is no insert policy. `live_epoch` changes whenever somebody leaves, because Realtime checks membership only when a phone joins a channel (ADR-021).
+- `user:{user_id}` — planned for Stage 8: discovery suggestions and group events to one user.
 
-Payload is small: `{rider, lat, lng, speed, heading, accuracy, ts, status}` (~150 bytes).
+Live links don't use Realtime: their page polls `share-view` (ADR-019).
+
+Payloads are small (~250 bytes); see docs/06 → Realtime channels.
 
 ## App modules (features)
 
@@ -66,10 +64,10 @@ Payload is small: `{rider, lat, lng, speed, heading, accuracy, ts, status}` (~15
 | `onboarding` | Permission explanations, OEM battery guidance | `PermissionService`, `OemGuide` |
 | `tracking` | Location providers, filtering, metrics, background service | `LocationProvider`, `PointFilter`, `MetricsCalculator`, `TrackingService` |
 | `ride` | Ride lifecycle, recovery, summary, history | `RideController`, `RideRepository` |
-| `sync` | Outbox drain, retry/backoff, live publisher | `SyncWorker`, `LivePublisher` |
+| `sync` | Outbox drain, retry/backoff, faster uploads while somebody watches | `SyncWorker`, `SyncController` |
 | `network` | Connectivity + reachability state | `NetworkMonitor` |
 | `sharing` | Create / revoke share links | `ShareRepository` |
-| `groups` | Groups, membership, live member map, discovery suggestions | `GroupRepository`, `GroupLiveChannel` |
+| `groups` | Groups, membership, live member map, invite links, auto-join, discovery suggestions (Stage 8) | `GroupsRepository`, `GroupLiveController`, `SupabaseGroupLiveApi`, `InviteLinks` |
 | `safety` | SOS, warnings | `SosService`, `RideWarnings` |
 
 ## Folder structure

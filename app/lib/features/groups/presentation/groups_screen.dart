@@ -12,6 +12,7 @@ import '../../../core/widgets/states.dart';
 import '../application/groups_providers.dart';
 import '../data/groups_repository.dart';
 import '../domain/group_models.dart';
+import 'member_words.dart';
 
 /// Groups hub. Create / join / leave are real (Supabase RPCs).
 class GroupsScreen extends ConsumerWidget {
@@ -100,6 +101,7 @@ class GroupsScreen extends ConsumerWidget {
       title: 'Name your group',
       hint: 'e.g. Sunrise Riders',
       action: 'Create',
+      note: groupSharingNote,
       maxLength: 40,
     );
     if (name == null || !context.mounted) return;
@@ -117,6 +119,7 @@ class GroupsScreen extends ConsumerWidget {
       title: 'Join a group',
       hint: 'Invite code',
       action: 'Join',
+      note: groupSharingNote,
       maxLength: 8,
       caps: true,
     );
@@ -139,8 +142,8 @@ class GroupsScreen extends ConsumerWidget {
         title: Text('Leave ${g.name}?'),
         content: Text(
           g.isLeader
-              ? 'Leadership passes to the next rider. If you\'re the last one, the group closes.'
-              : 'You can rejoin with the invite code.',
+              ? 'You stop seeing each other on the map. Leadership passes to the next rider; if you\'re the last one, the group closes.'
+              : 'You stop seeing each other on the map. You can rejoin with the invite code.',
         ),
         actions: [
           TextButton(
@@ -174,6 +177,7 @@ Future<String?> _askText(
   required String title,
   required String hint,
   required String action,
+  required String note,
   required int maxLength,
   bool caps = false,
 }) {
@@ -214,7 +218,9 @@ Future<String?> _askText(
             onSubmitted: (v) =>
                 Navigator.pop(ctx, v.trim().isEmpty ? null : v.trim()),
           ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: AppSpacing.sm),
+          Text(note, style: Theme.of(ctx).textTheme.bodySmall),
+          const SizedBox(height: AppSpacing.lg),
           PrimaryButton(
             label: action,
             onPressed: () => Navigator.pop(
@@ -236,47 +242,41 @@ class _UpperCase extends TextInputFormatter {
   ) => newValue.copyWith(text: newValue.text.toUpperCase());
 }
 
-Future<void> _showInvite(
-  BuildContext context,
-  RideGroup g,
-) => showModalBottomSheet<void>(
-  context: context,
-  builder: (ctx) => Padding(
-    padding: const EdgeInsets.fromLTRB(
-      AppSpacing.xxl,
-      0,
-      AppSpacing.xxl,
-      AppSpacing.xxl,
-    ),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          '${g.name} is ready',
-          style: Theme.of(ctx).textTheme.headlineMedium,
+Future<void> _showInvite(BuildContext context, RideGroup g) =>
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.xxl,
+          0,
+          AppSpacing.xxl,
+          AppSpacing.xxl,
         ),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          'Share this code with your riders.',
-          style: Theme.of(ctx).textTheme.bodyMedium,
-        ),
-        const SizedBox(height: AppSpacing.xl),
-        _InviteCode(code: g.inviteCode),
-        const SizedBox(height: AppSpacing.xl),
-        PrimaryButton(
-          label: 'Share invite',
-          onPressed: () => SharePlus.instance.share(
-            ShareParams(
-              text:
-                  'Ride with me on REPSI TRACK. Join "${g.name}" with code ${g.inviteCode}',
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '${g.name} is ready',
+              style: Theme.of(ctx).textTheme.headlineMedium,
             ),
-          ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Send your riders the invite, or read them this code.',
+              style: Theme.of(ctx).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            _InviteCode(code: g.inviteCode),
+            const SizedBox(height: AppSpacing.xl),
+            PrimaryButton(
+              label: 'Share invite',
+              onPressed: () =>
+                  SharePlus.instance.share(ShareParams(text: g.inviteText)),
+            ),
+          ],
         ),
-      ],
-    ),
-  ),
-);
+      ),
+    );
 
 class _InviteCode extends StatelessWidget {
   const _InviteCode({required this.code});
@@ -328,12 +328,7 @@ class _GroupTile extends StatelessWidget {
         tooltip: 'Group options',
         onSelected: (v) {
           if (v == 'share') {
-            SharePlus.instance.share(
-              ShareParams(
-                text:
-                    'Join "${group.name}" on REPSI TRACK with code ${group.inviteCode}',
-              ),
-            );
+            SharePlus.instance.share(ShareParams(text: group.inviteText));
           } else if (v == 'leave') {
             onLeave();
           }

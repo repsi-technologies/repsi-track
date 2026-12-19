@@ -130,6 +130,40 @@ void main() {
       },
     );
 
+    test('while people watch, a point recorded during the upload waits for the '
+        'next pass, so passes stay under the server limit', () async {
+      await seedRide(points: 3);
+      var n = 3;
+      server.during = () async {
+        await store.insertPoint(
+          'r1',
+          fixAt(clock.add(Duration(seconds: n * 2)), northM: n++ * 10.0),
+        );
+      };
+      expect((await worker().run('u1', live: true)).requests, 1);
+      expect(server.points, hasLength(3));
+      expect((await worker().run('u1', live: true)).requests, 1);
+      expect(server.points, hasLength(4));
+    });
+
+    test('while people watch, a long backlog still goes up in one pass, and so '
+        'does a ride that ends meanwhile', () async {
+      await seedRide(points: 12);
+      expect((await worker(batch: 5).run('u1', live: true)).points, 12);
+
+      await store.insertPoint(
+        'r1',
+        fixAt(clock.add(const Duration(minutes: 1)), northM: 300),
+      );
+      server.during = () async {
+        server.during = null;
+        final later = clock.add(const Duration(minutes: 1));
+        await store.setState('r1', RideStatus.paused, const [], later);
+      };
+      await worker().run('u1', live: true);
+      expect(server.rides['r1']!['status'], 'paused');
+    });
+
     test(
       'a failed request puts the batch back and counts the attempt',
       () async {

@@ -3,7 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../domain/group_models.dart';
 
 /// Group membership via the security-definer RPCs in
-/// supabase/migrations/20261217140100_security_and_rpc.sql.
+/// supabase/migrations/20261217150828_security_and_rpc.sql.
 class GroupsRepository {
   GroupsRepository(this._client);
   final SupabaseClient _client;
@@ -47,11 +47,14 @@ class GroupsRepository {
     );
   }
 
-  /// Returns the group id. Throws [PostgrestException] code P0002 if unknown.
-  Future<String> join(String inviteCode) async => await _client.rpc(
-    'join_group',
-    params: {'p_invite_code': inviteCode.trim().toUpperCase()},
-  ) as String;
+  /// Returns the group id. Throws [NoSuchGroup] if the code opens none.
+  Future<String> join(String inviteCode) async {
+    final id = await _client.rpc<dynamic>(
+      'join_group',
+      params: {'p_invite_code': inviteCode.trim().toUpperCase()},
+    );
+    return id as String? ?? (throw const NoSuchGroup());
+  }
 
   Future<void> leave(String groupId) =>
       _client.rpc('leave_group', params: {'p_group_id': groupId});
@@ -71,28 +74,18 @@ class GroupsRepository {
       groupName: r['group_name'] as String,
     );
   }
+}
 
-  Future<List<GroupMember>> members(String groupId) async {
-    final rows = await _client.rpc(
-      'group_member_profiles',
-      params: {'p_group_id': groupId},
-    ) as List<dynamic>;
-    return [
-      for (final r in rows.cast<Map<String, dynamic>>())
-        GroupMember(
-          userId: r['user_id'] as String,
-          name: r['display_name'] as String,
-          status: MemberStatus.parse(r['status'] as String),
-          isLeader: r['role'] == 'leader',
-          lastSeen: DateTime.parse(r['last_seen_at'] as String),
-        ),
-    ];
-  }
+class NoSuchGroup implements Exception {
+  const NoSuchGroup();
 }
 
 String describeGroupError(Object e) {
+  if (e is NoSuchGroup) return 'No active group with that code.';
   if (e is PostgrestException) {
-    if (e.code == 'P0002') return 'No active group with that code.';
+    if (e.message.contains('rate_limited')) {
+      return 'Too many tries. Wait a minute and try again.';
+    }
     if (e.code == '23514') return 'Group name must be 2–40 characters.';
     return e.message;
   }

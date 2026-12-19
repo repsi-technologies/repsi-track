@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Ride with a group on REPSI TRACK</title>
+  <meta name="description" content="You're invited to ride with a group. Members see each other live on the map while they ride.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#000000">
+  <meta name="color-scheme" content="dark">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="REPSI TRACK">
+  <meta property="og:title" content="Ride with my group">
+  <meta property="og:description" content="Join the group and see each other live on the map while you ride.">
+  <meta property="og:image" content="https://track.repsi.app/assets/assets/images/ride_group.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="preload" href="/assets/assets/fonts/SofiaSansExtraCondensed.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/live/live.css">
+  <link rel="stylesheet" href="/g/invite.css">
+  <script type="module" src="/g/invite.js"></script>
+</head>
+<!-- A group invite (ADR-021). Android opens these links in the app itself;
+     this page is for everyone else. The code is the part after # in the
+     address, which browsers never send to a web server. -->
+<body data-view="none">
+  <div id="photo" aria-hidden="true"></div>
+  <a id="logo" href="https://track.repsi.app/"><img src="/assets/assets/brand/repsi_logo_white.png" alt="REPSI"></a>
+
+  <main id="panel">
+    <h1><span id="mark" aria-hidden="true"></span><span id="title">Ride with a group</span></h1>
+    <p id="detail">Members see each other live on the map while they ride.</p>
+    <div id="invite" hidden>
+      <p id="code-label">Group code</p>
+      <button id="code" type="button" aria-describedby="code-label copied"></button>
+      <p id="copied" role="status">Tap the code to copy it.</p>
+      <a id="open" class="main">Open in the app</a>
+      <a class="other" href="https://github.com/repsi-technologies/repsi-track/releases">Get the Android app</a>
+      <p id="note">No Android phone? <a href="https://track.repsi.app/">Open REPSI TRACK in the browser</a>, sign in, and use the code under Groups to see the map. Rides are recorded in the app.</p>
+    </div>
+  </main>
+  <noscript><p class="plain">Turn on JavaScript to see the group code.</p></noscript>
+</body>
+</html>

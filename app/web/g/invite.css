@@ -1,0 +1,14 @@
+/* Group invite page. Everything else comes from the live page's style. */
+#photo { background-image: linear-gradient(#0000 12%, #000b 42%, #000 72%), url(/assets/assets/images/ride_group.jpg); }
+#panel { margin-top: auto; }
+#invite { margin-top: 22px; max-width: 460px; }
+#invite[hidden] { display: none; }
+#code-label { margin: 0; font-size: 14px; }
+#code { display: block; min-height: 56px; margin: 4px 0 0; padding: 0; border: 0; background: none; color: #fff; font: 800 clamp(44px, 14vw, 64px)/1 Sofia, Impact, sans-serif; letter-spacing: .09em; cursor: pointer; }
+#copied { margin: 2px 0 20px; font-size: 14px; }
+.main, .other { display: flex; align-items: center; justify-content: center; min-height: 56px; border-radius: 2px; font-weight: 600; text-decoration: none; }
+.main { background: #fff; color: #000; }
+.other { margin-top: 12px; border: 1px solid #5c5c5c; color: #fff; }
+#note { margin-top: 20px; }
+#note a { color: #fff; }
+.plain { position: fixed; inset: auto 20px 20px; }

@@ -4,6 +4,7 @@ import '../../../core/di/providers.dart';
 import '../../../core/models/geo_point.dart';
 import '../../../core/preview/sample_data.dart';
 import '../../auth/application/auth_providers.dart';
+import '../../rides/application/network_status.dart';
 import '../data/groups_repository.dart';
 import '../domain/group_models.dart';
 
@@ -17,6 +18,12 @@ class MyGroupsNotifier extends AsyncNotifier<List<RideGroup>> {
   @override
   Future<List<RideGroup>> build() async {
     if (!ref.watch(isSignedInProvider)) return const [];
+    // Opened without a network: fill in when it is back.
+    ref.listen(networkStatusProvider, (prev, next) {
+      if (next.value?.online == true && prev?.value?.online == false) {
+        ref.invalidateSelf();
+      }
+    });
     return await ref.watch(groupsRepositoryProvider)?.myGroups() ?? const [];
   }
 
@@ -43,20 +50,15 @@ final myGroupsProvider =
       MyGroupsNotifier.new,
     );
 
-/// Real member directory for a group (names, roles, status).
-final groupMembersProvider = FutureProvider.family<List<GroupMember>, String>((
-  ref,
-  groupId,
-) async {
-  return await ref.watch(groupsRepositoryProvider)?.members(groupId) ??
-      const [];
-});
-
 // ---------------------------------------------------------------------------
-// Preview-only data until live positions (Stage 6) and discovery (Stage 8).
+// Preview-only data: sample riders for development builds, and what discovery
+// (Stage 8) will show.
 // ---------------------------------------------------------------------------
 
-/// Live members with positions. Dev preview until the live-update pipeline.
+/// Group id of the sample riders below.
+const previewGroupId = 'preview';
+
+/// Sample members with positions, for screens without a real group.
 final previewLiveMembersProvider = Provider<List<GroupMember>>((ref) {
   if (!ref.watch(previewDataProvider)) return const [];
   final r = SampleData.liveRoute;
@@ -71,7 +73,6 @@ final previewLiveMembersProvider = Provider<List<GroupMember>>((ref) {
       lastSeen: now,
       position: at(0),
       speedMps: 7.4,
-      distanceFromLeaderM: 0,
       rideDistanceM: 8240,
     ),
     GroupMember(
@@ -82,18 +83,17 @@ final previewLiveMembersProvider = Provider<List<GroupMember>>((ref) {
       lastSeen: now.subtract(const Duration(seconds: 4)),
       position: at(4),
       speedMps: 7.1,
-      distanceFromLeaderM: 180,
       rideDistanceM: 8060,
     ),
     GroupMember(
       userId: 'me',
       name: 'You',
+      isMe: true,
       status: MemberStatus.active,
       isLeader: false,
       lastSeen: now,
       position: at(7),
       speedMps: 6.9,
-      distanceFromLeaderM: 310,
       rideDistanceM: 7930,
     ),
     GroupMember(
@@ -104,7 +104,6 @@ final previewLiveMembersProvider = Provider<List<GroupMember>>((ref) {
       lastSeen: now.subtract(const Duration(seconds: 40)),
       position: at(14),
       speedMps: 0,
-      distanceFromLeaderM: 620,
       rideDistanceM: 7610,
     ),
     GroupMember(
@@ -114,7 +113,6 @@ final previewLiveMembersProvider = Provider<List<GroupMember>>((ref) {
       isLeader: false,
       lastSeen: now.subtract(const Duration(minutes: 3)),
       position: at(22),
-      distanceFromLeaderM: 1040,
       rideDistanceM: 7180,
     ),
   ];

@@ -30,6 +30,7 @@ cd app && dart format lib test && flutter analyze && flutter test
 cd app && dart run build_runner build --delete-conflicting-outputs   # drift / riverpod / freezed codegen
 supabase start | supabase db reset | supabase test db                 # local backend, pgTAP tests
 # supabase/tests/rls_smoke.sql — RLS smoke test (DO block, cleans up after itself); run after any policy change
+# supabase/tests/group_live_smoke.sql — same for the live group map; run after changing sync_ride, group_live or the Realtime policy
 supabase functions serve <name>
 ```
 

@@ -23,19 +23,28 @@ Points: stored with `on conflict (id) do nothing`; out-of-range lat/lng, negativ
 Status `discarded`: the server deletes the ride's points and clears its route; later uploads for that ride are acked and ignored.
 Status `finished`: `rides.route`, `start_point`, `end_point` are rebuilt from the stored points.
 Response `{ "acked": ["uuid", …], "rejected": ["uuid", …] }` — `acked` includes IDs that already existed (idempotent).
+Since 2026-12-19 the answer also holds `followed`: `null` (no other member in the rider's groups), `false` (others, but nobody rides or looks) or `true` (upload every 4 s); docs/04 → Live updates. Missing for a discarded ride and from older servers; treat as `null`.
+Side effect: the ride's newest point goes to `live_positions` and to the rider's group channels (ADR-021). A failure there never fails the upload.
 Rate limit: 30 calls/min/user (`rate_limited`, 53400).
 
 ## my_ride_history — `POST /rest/v1/rpc/my_ride_history`
 
 SQL function, security invoker (rides RLS applies). `{ "p_limit": 100 }` (1–500) → the caller's finished rides, newest first: `id, started_at, ended_at, distance_m, moving_time_s, elapsed_time_s, avg_speed_mps, max_speed_mps, elevation_gain_m, elevation_loss_m, calories_kcal, route_geojson` (LineString simplified to ~3 m, 6 decimals). The app merges these with rides on the phone (the phone's copy wins).
 
-## live-update — `POST /functions/v1/live-update`
+## group_live — `POST /rest/v1/rpc/group_live`
+
+SQL function (security definer, ADR-021). `{ "p_group_id": "uuid" }` → `null` for anyone who isn't a current member of an active group, otherwise:
 
 ```json
-{ "ride_id": "uuid", "lat": 12.97, "lng": 77.59, "acc": 6.5, "spd": 6.1, "hdg": 84,
-  "t": "…Z", "status": "active", "discovery": true }
+{ "now": "…Z", "topic": "group:{id}:{epoch}",
+  "members": [
+    { "user_id": "uuid", "name": "Asha", "role": "leader", "status": "active", "hidden": false,
+      "seen": "…Z", "t": "…Z", "lat": 12.98, "lng": 77.59, "spd": 5.5, "hdg": 0, "acc": 5, "dist": 1112 }
+  ] }
 ```
-Effects: upsert `live_positions`, append to `recent_track`, update `group_members.last_seen_at/status`, broadcast to `group:{id}` for each active group and `share:{id}` for each live share (privacy zone applied). Rate limit: 1 req / 2 s / user. Response `204`.
+`status`: `active`, `paused`, `finished`, `idle` (no ride running). "Offline" is worked out by the app from `seen` and `now`. `lat` to `acc` are missing when the place is hidden, unknown or over 2 hours old. `topic` is the Realtime channel to listen on until the next answer. A call also tells the group's riders that someone is looking. Rate limit: 60 calls/min/user.
+
+The planned `live-update` Edge Function was dropped: `sync_ride` does its job.
 
 ## groups
 
@@ -44,7 +53,7 @@ Effects: upsert `live_positions`, append to `recent_track`, update `group_member
 | RPC | args | result |
 |---|---|---|
 | `create_group` | `p_name text, p_ride_id uuid = null` | `table(group_id, invite_code)` |
-| `join_group` | `p_invite_code text, p_ride_id uuid = null` | `uuid` group id; `P0002` if unknown/closed; refuses if blocked |
+| `join_group` | `p_invite_code text, p_ride_id uuid = null` | `uuid` group id; `null` if the code is unknown, the group closed, or a block is in the way (an error would undo the guess counter). 10 tries/min (`rate_limited`, 53400) |
 | `leave_group` | `p_group_id uuid` | `void`; transfers leadership or closes the group |
 | `group_member_profiles` | `p_group_id uuid` | members' display name, role, status, last_seen_at (members only) |
 | `auto_join_nearby` | `p_ride_id uuid` | `table(group_id, group_name)` — one row when the rider was just put in a group (by their own match or another rider's), else none. Opt-in only; rules in docs/05 → Auto-join |
@@ -59,7 +68,7 @@ Still planned (Edge Function or RPC, decided at Stage 8): `transfer_leader`, `re
 | `transfer_leader` | `{ group_id, user_id }` | `204` (leader only) |
 | `respond_suggestion` | `{ suggestion_id, accept: bool, ride_id }` | `{ group_id \| null }` |
 
-Invite URL: `https://track.repsi.app/g/{invite_code}` → app link / store fallback. Join is rate-limited (10/min) to stop code guessing; codes are 8 chars Crockford base32 (~10^12).
+Invite URL: `https://track.repsi.app/g/#{invite_code}`; its page opens the app through `app.repsi.track://join/{invite_code}` or offers the download (docs/05 → Live group map). Join is rate-limited to stop code guessing; codes are 8 chars Crockford base32 (~10^12).
 
 ## save_share, stop_share — `POST /rest/v1/rpc/…`
 
@@ -99,14 +108,14 @@ Body `{ "token": "…", "since": "<cursor of the last answer>" | null }` as `tex
 
 App applies the 10 s countdown before calling `trigger`. If offline: app falls back to opening the native SMS composer prefilled with coordinates (user presses send — OS requirement).
 
-## discovery-tick (internal)
+## discovery-tick (internal, planned for Stage 8)
 
-Invoked by `pg_cron` every 15 s with a secret header; not callable by users. Runs matching (doc 05), group status maintenance, stale `live_positions` cleanup.
+Invoked by `pg_cron` every 15 s with a secret header; not callable by users. Runs matching (doc 05).
 
 ## Realtime channels
 
 | Channel | Who can join | Events |
 |---|---|---|
-| `group:{group_id}` (private) | current members | `pos` {user_id, lat, lng, spd, hdg, acc, t}, `member` {user_id, status}, `group` {status, leader_id} |
-| `user:{user_id}` (private) | that user | `suggestion` {suggestion_id, count, distance_bucket, direction, names[]}, `group_event` |
+| `group:{group_id}:{epoch}` (private; take the name from `group_live`) | current members, listening only | `pos` (one member as in `group_live`, without `name` and `role`, plus `now`), `member` {user_id, status}: someone joined, left or finished, so ask `group_live` again |
+| `user:{user_id}` (private, planned for Stage 8) | that user | `suggestion` {suggestion_id, count, distance_bucket, direction, names[]}, `group_event` |
 | `share:{share_id}` | not used: live links poll `share-view` (ADR-019) | – |

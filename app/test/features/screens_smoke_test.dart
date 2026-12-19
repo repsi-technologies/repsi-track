@@ -15,6 +15,7 @@ import 'package:repsi_track/features/auth/presentation/verify_code_screen.dart';
 import 'package:repsi_track/features/discovery/presentation/group_discovery_screen.dart';
 import 'package:repsi_track/features/discovery/presentation/nearby_cyclists_screen.dart';
 import 'package:repsi_track/features/groups/presentation/groups_screen.dart';
+import 'package:repsi_track/features/groups/presentation/join_group_screen.dart';
 import 'package:repsi_track/features/groups/presentation/live_group_screen.dart';
 import 'package:repsi_track/features/groups/presentation/member_details_screen.dart';
 import 'package:repsi_track/features/home/presentation/home_screen.dart';
@@ -88,6 +89,7 @@ void main() {
     'live group': () => const LiveGroupScreen(groupId: 'preview'),
     'member details': () =>
         const MemberDetailsScreen(groupId: 'preview', memberId: 'p3'),
+    'join group': () => const JoinGroupScreen(code: '7K2M9QXP'),
     'live sharing': () => const LiveSharingScreen(),
     'safety centre': () => const SafetyCentreScreen(),
     'notifications': () => const NotificationsScreen(),

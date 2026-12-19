@@ -13,6 +13,7 @@ import '../../features/auth/presentation/verify_code_screen.dart';
 import '../../features/discovery/presentation/group_discovery_screen.dart';
 import '../../features/discovery/presentation/nearby_cyclists_screen.dart';
 import '../../features/groups/presentation/groups_screen.dart';
+import '../../features/groups/presentation/join_group_screen.dart';
 import '../../features/groups/presentation/live_group_screen.dart';
 import '../../features/groups/presentation/member_details_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
@@ -58,6 +59,7 @@ abstract final class Routes {
   static String liveGroup(String id) => '/group/$id';
   static String member(String groupId, String memberId) =>
       '/group/$groupId/member/$memberId';
+  static String join(String code) => '/join/$code';
   static const share = '/share';
   static const safety = '/safety';
   static const notifications = '/notifications';
@@ -66,6 +68,9 @@ abstract final class Routes {
   static const about = '/about';
 
   static const public = {splash, login, signup, verify, setupNeeded};
+
+  /// Screens that lead to Home in order; nothing may open on top of them.
+  static const beforeHome = {...public, onboarding, permissions};
 }
 
 /// Re-runs redirects whenever the auth session changes.
@@ -208,6 +213,12 @@ final routerProvider = Provider<GoRouter>((ref) {
             groupId: s.pathParameters['id']!,
             memberId: s.pathParameters['memberId']!,
           ),
+        ),
+      ),
+      GoRoute(
+        path: '/join/:code',
+        builder: (_, s) => ReadableWidth(
+          child: JoinGroupScreen(code: s.pathParameters['code']!),
         ),
       ),
       GoRoute(

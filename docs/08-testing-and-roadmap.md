@@ -8,7 +8,7 @@
 | Drift | in-memory Drift | outbox ordering, inflight → pending reset, ack handling, no-delete-before-ack |
 | Widget | `flutter test` | live ride screen states (offline, GPS lost, paused), permission screens |
 | Integration (app) | `integration_test` + `GpxReplayProvider` | full ride start→offline→reconnect→finish against local Supabase |
-| DB | pgTAP (`supabase test db`) | RLS: user A cannot read B's rides/points/live position; non-member cannot join group channel; anon has no access |
+| DB | SQL smoke tests in `supabase/tests/*_smoke.sql` (throwaway users, clean up after themselves); pgTAP is not set up yet | RLS: user A cannot read B's rides/points/live position; non-member cannot join group channel; anon has no access; hidden start zone; limits |
 | Edge Functions | Deno tests | idempotent sync, token validation, rate limits, privacy-zone trimming |
 | Discovery | `tools/gpx-replay` scenarios (doc 05) | matching correctness, no flicker, lifecycle timeouts |
 | Field | real phones on a bike | see matrix below |
@@ -46,7 +46,7 @@ Record each run in `docs/field-tests/YYYY-MM-DD-<device>.md` (device, OS, settin
 | 4 Tracking engine | 6–8 | LocationProvider, filter, metrics, Drift storage, live ride screen, Android FGS, iOS bg | Field tests 1, 6, 14 pass on 2 devices |
 | 5 Offline + sync | 9–10 | Sync worker, network monitor, recovery, history + summary | Field tests 2, 3, 4, 5 pass |
 | 6 Live sharing | 11–12 | save_share, share-view, public web page (ADR-019); shipped in v0.1.7 | Field tests 11, 12 pass |
-| 7 Groups | 13–14 | groups function, invite links, group map, lifecycle | 3-phone manual group ride works |
+| 7 Groups | 13–14 | invite links, live group map over `sync_ride` and Realtime, lifecycle (ADR-021) | 3-phone manual group ride works (still to do; tried with two simulated riders on an emulator) |
 | 8 Discovery | 15–17 | discovery-tick, suggestions, gpx-replay tool + scenarios | All replay scenarios pass; field test 8, 9 |
 | 9 Safety | 18–19 | Emergency contacts, SOS (push + SMS), warnings | Field test 13 |
 | 10 Hardening | 20–21 | Security review, perf, battery tuning, OEM guides | Field test 1 passes on all 5 devices |

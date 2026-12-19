@@ -56,7 +56,7 @@ Three pillars define V1. Everything else is secondary.
 ### Sync & network
 - FR-12 Status strip shows: GPS accuracy bucket, online/offline, wifi/cellular, pending points, last successful sync.
 - FR-13 Points upload in batches when online; retries with backoff; never duplicate server rows.
-- FR-14 Live position published at most every 5 s while online and sharing/grouped.
+- FR-14 Live position published every 4 s while online and someone can see it (live link, or a group with another member riding or looking); every 30 s otherwise.
 
 ### Sharing
 - FR-15 Create share link for the active ride with expiry (1 h / 4 h / until ride ends / 24 h) and visible fields (name, speed, route).
@@ -65,11 +65,11 @@ Three pillars define V1. Everything else is secondary.
 - FR-18 Each view logged (`share_access_logs`), rate-limited.
 
 ### Groups
-- FR-19 Create a group (name) → get invite code (8 chars) + deep link.
+- FR-19 Create a group (name) → get invite code (8 chars) + invite link. Opening the link never joins by itself.
 - FR-20 Join by code/link; leave at any time; creator is leader; leader can transfer.
-- FR-21 Group screen: live map of members, each member's status (`active` / `paused` / `offline` / `finished`), last-updated age, distance from leader.
-- FR-22 Member with no update for 60 s → `offline`; for 15 min → `left` (configurable).
-- FR-23 Group closes when all members finished/left, or after 30 min with no active members.
+- FR-21 Group screen: live map of members, each member's status (`active` / `paused` / `offline` / `finished`), last-updated age, straight-line distance from you. The live ride screen shows the other riders on its map too.
+- FR-22 Member with no update for 60 s → `offline`, last place kept for 2 h. Never removed for being silent (ADR-021).
+- FR-23 Group closes when its last member leaves, so it can be used again for the next ride.
 
 ### Discovery
 - FR-24 Discovery is off by default; toggled per user and per ride.

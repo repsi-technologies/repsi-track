@@ -51,6 +51,21 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="app.repsi.track" android:host="login-callback"/>
             </intent-filter>
+            <!-- Group invites (ADR-021): the link itself, checked by Android
+                 against web/.well-known/assetlinks.json, and the button on the
+                 page behind it. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https" android:host="track.repsi.app" android:pathPrefix="/g/"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="app.repsi.track" android:host="join"/>
+            </intent-filter>
             <!-- Health Connect (Android 13 and lower) opens this to explain why
                  REPSI asks for heart rate. -->
             <intent-filter>

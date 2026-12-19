@@ -32,7 +32,7 @@ erDiagram
 
 ```sql
 create extension if not exists postgis;
-create extension if not exists pg_cron;
+-- pg_cron: not installed; planned for Stage 8 (discovery-tick)
 
 -- profiles: 1:1 with auth.users
 create table profiles (
@@ -105,16 +105,18 @@ create table ride_points (
 create index ride_points_ride_time_idx on ride_points (ride_id, recorded_at);
 -- no spatial index needed here: spatial queries run on live_positions / recent tracks
 
--- hot table: one row per currently-active rider, overwritten every ≤5 s
+-- hot table: one row per rider in a group and on a ride, overwritten by sync_ride (ADR-021)
 create table live_positions (
   user_id uuid primary key references profiles on delete cascade,
   ride_id uuid not null references rides on delete cascade,
-  geog geography(Point,4326) not null,
+  geog geography(Point,4326),                  -- null inside the hidden start zone, or no GPS fix yet
+  hidden boolean not null default false,       -- inside the hidden start zone
   speed_mps real, heading_deg real, accuracy_m real,
-  recorded_at timestamptz not null,
+  recorded_at timestamptz,                     -- when the place was recorded
+  seen_at timestamptz not null default now(),  -- last contact with the phone
   status text not null check (status in ('active','paused')),
   discovery_enabled boolean not null default false,
-  recent_track geography(LineString,4326)      -- last ~3 min, for route similarity
+  recent_track geography(LineString,4326)      -- for Stage 8, not filled yet
 );
 create index live_positions_geog_idx on live_positions using gist (geog);
 create index live_positions_disc_idx on live_positions (discovery_enabled, recorded_at);
@@ -128,6 +130,7 @@ create table cycling_groups (
   status text not null default 'active' check (status in ('active','closed')),
   accepts_discovery boolean not null default false,
   accepts_auto_join boolean not null default false, -- ADR-015; check: needs accepts_discovery
+  live_epoch int not null default 0,           -- part of the Realtime channel's name; +1 when someone leaves (ADR-021)
   created_by uuid not null references profiles,
   created_at timestamptz not null default now(),
   closed_at timestamptz
@@ -148,6 +151,14 @@ create table group_members (
   primary key (group_id, user_id)
 );
 create index group_members_user_idx on group_members (user_id) where status <> 'left';
+
+-- who has a group's map open, so riders upload more often (ADR-021)
+create table private.group_looks (
+  group_id uuid not null references cycling_groups on delete cascade,
+  user_id uuid not null references profiles on delete cascade,
+  looked_at timestamptz not null,
+  primary key (group_id, user_id)
+);
 
 create table discovery_suggestions (
   id uuid primary key default gen_random_uuid(),
@@ -228,9 +239,9 @@ Helper: `is_group_member(g uuid)` — `security definer`, stable, checks `group_
 | devices | self | self |
 | rides | self | self |
 | ride_points | self | via `sync_ride()` only (security definer, checks `auth.uid()`; ADR-014) |
-| live_positions | self; co-members of an active group, **excluding** privacy-zone points (handled in function) | via `live-update` function only |
+| live_positions | self; co-members of an active group, for 2 hours after the last contact. Inside the hidden start zone the row holds no place at all | via `sync_ride()` only (`private.publish_live`) |
 | cycling_groups | members | create: authenticated; update: leader |
-| group_members | members of same group | via `groups` function (join by code, leave) |
+| group_members | members of same group | via `create_group`, `join_group`, `leave_group`, `auto_join_nearby` |
 | discovery_* | own rows | function only |
 | location_shares | self | self, through `save_share()` / `stop_share()`; the phone makes the token and sends only its hash (ADR-019) |
 | share_access_logs | owner of the share | function only |
@@ -241,12 +252,15 @@ Server functions for rides: `sync_ride(p_ride, p_points)` (upload, rate-limited 
 
 Server functions for live links (ADR-019): `save_share(…)` and `stop_share(p_id)` run as the rider (security invoker, RLS applies). `share_view(p_token_hash, p_since, p_ip_hash, p_user_agent)` is security definer and executable by `service_role` only: the `share-view` Edge Function is its one caller. Look counters live in `private.share_hits`.
 
-`anon` gets **no** grants on any table. Realtime channel authorization (`realtime.messages` policies) allows `group:{id}` for members and `user:{id}` for that user.
+Server functions for the group map (ADR-021): `sync_ride` calls `private.publish_live(ride)`, which updates `live_positions` and broadcasts to the rider's groups; no rider can call it. `group_live(p_group_id)` is security definer, for `authenticated`, and answers null to anyone who isn't a current member.
+
+`anon` gets **no** grants on any table. Realtime channel authorization is one select policy on `realtime.messages`, `group_members_listen`: a current member may listen on the exact channel name `group:{id}:{live_epoch}` of an active group. There is no insert policy, so phones can't send.
 
 ## Retention
 
 - `ride_points` for finished rides: kept (needed for history/GPX). Revisit if storage grows; `rides.route` is the simplified copy.
-- `live_positions`: row deleted when ride ends or after 15 min stale (cron).
+- `live_positions`: the row is deleted when the ride ends. If the phone goes silent, members see its last place for 2 hours; the row itself goes after 12 hours, when somebody opens a group map (no cron job).
+- `realtime.messages` (what was broadcast to groups, including places): Supabase keeps it for 3 days and then drops that day's table. Only current members could read it, and the app never does.
 - `share_access_logs`: 90 days.
 - Account deletion: `auth.users` cascade removes everything.
 
