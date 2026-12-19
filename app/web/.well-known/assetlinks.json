@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.repsi.repsi_track",
+      "sha256_cert_fingerprints": [
+        "F3:8A:B9:EE:F4:AD:00:E8:07:75:48:03:0F:AD:E2:AE:32:92:63:09:A1:99:2C:B7:98:A7:E4:B6:BB:BB:45:F8"
+      ]
+    }
+  }
+]

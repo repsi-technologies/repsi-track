@@ -17,6 +17,11 @@ class RideMetrics {
   /// Seconds without a fix that make a gap rather than a slow stretch.
   static const _gapS = 30;
 
+  /// A step this small, this long after the last point, is a sign of life from
+  /// a record attempt standing still (PointFilter.standingEvery), not riding.
+  static const _standingStepM = 5.0;
+  static const _standingS = 55;
+
   static const _elevationWindow = Duration(seconds: 30);
   static const _elevationStepM = 3.0;
 
@@ -54,7 +59,8 @@ class RideMetrics {
           prev.accuracyM > jitterAccuracyM &&
           p.accuracyM > jitterAccuracyM &&
           d < math.max(prev.accuracyM, p.accuracyM);
-      if (!jitter && dt > 0) {
+      final standing = d < _standingStepM && dt >= _standingS;
+      if (!jitter && !standing && dt > 0) {
         _distanceM += d;
         segmentSpeed = d / dt;
         if (segmentSpeed > movingSpeedMps) {

@@ -8,6 +8,7 @@ import '../../../core/widgets/buttons.dart';
 import '../application/auth_providers.dart';
 import '../data/auth_repository.dart';
 import 'auth_widgets.dart';
+import 'legal_text.dart';
 
 class SignUpScreen extends ConsumerStatefulWidget {
   const SignUpScreen({super.key});
@@ -125,10 +126,10 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                 value: _agreed,
                 onChanged: (v) => setState(() => _agreed = v ?? false),
               ),
-              Expanded(
-                child: Text(
-                  'I agree to the Terms and Privacy Policy, including how my location is used.',
-                  style: t.bodySmall,
+              const Expanded(
+                child: LegalText(
+                  before: 'I agree to the',
+                  after: ', including how my location is used.',
                 ),
               ),
             ],

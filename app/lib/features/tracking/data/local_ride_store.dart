@@ -19,6 +19,7 @@ class LocalRideStore {
     required DateTime startedAt,
     String? userId,
     bool discovery = false,
+    String? attempt,
   }) => _db
       .into(_db.localRides)
       .insert(
@@ -29,6 +30,7 @@ class LocalRideStore {
           startedAt: startedAt,
           updatedAt: startedAt,
           discoveryEnabled: Value(discovery),
+          attempt: Value(attempt),
         ),
       );
 

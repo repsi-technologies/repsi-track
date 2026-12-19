@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/config/env.dart';
+import '../../../core/config/links.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/open_link.dart';
 import '../../../core/widgets/cards.dart';
 import '../../../core/widgets/photos.dart';
 import '../../../core/widgets/repsi_logo.dart';
@@ -38,21 +40,28 @@ class AboutScreen extends StatelessWidget {
             style: t.bodyLarge,
           ),
           const SizedBox(height: AppSpacing.xxl),
-          const SettingsGroup(children: [_UpdateTile()]),
-          const SizedBox(height: AppSpacing.xl),
-          const SettingsGroup(
+          // Google Play updates its own copy.
+          if (Env.distribution != 'play') ...[
+            const SettingsGroup(children: [_UpdateTile()]),
+            const SizedBox(height: AppSpacing.xl),
+          ],
+          SettingsGroup(
             children: [
-              ComingLaterTile(
+              SettingsTile(
                 icon: Icons.description_outlined,
                 title: 'Terms of service',
+                onTap: () => openLink(context, Links.terms),
               ),
-              ComingLaterTile(
+              SettingsTile(
                 icon: Icons.privacy_tip_outlined,
                 title: 'Privacy policy',
+                onTap: () => openLink(context, Links.privacy),
               ),
-              ComingLaterTile(
+              SettingsTile(
                 icon: Icons.mail_outline_rounded,
                 title: 'Contact support',
+                subtitle: Links.support,
+                onTap: () => openLink(context, 'mailto:${Links.support}'),
               ),
             ],
           ),

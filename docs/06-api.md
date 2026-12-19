@@ -2,7 +2,7 @@
 
 All Edge Functions require a user JWT (`Authorization: Bearer`) unless marked **public**. Request/response bodies are JSON (sync-points accepts `Content-Encoding: gzip`). Errors: `{ "error": { "code": "string", "message": "string" } }` with 4xx/5xx.
 
-Direct PostgREST (RLS-protected) is used for: own profile, emergency contacts, devices, own rides/history, own shares list, blocks, reports.
+Direct PostgREST (RLS-protected) is used for: own profile, emergency contacts, devices, own rides/history, own shares list, unblocking (`blocks` delete).
 
 ## sync_ride — `POST /rest/v1/rpc/sync_ride`
 
@@ -53,6 +53,10 @@ The planned `live-update` Edge Function was dropped: `sync_ride` does its job.
 | RPC | args | result |
 |---|---|---|
 | `create_group` | `p_name text, p_ride_id uuid = null` | `table(group_id, invite_code)` |
+| `delete_my_account` | – | nothing; deletes the caller's account and data for good (ADR-023) |
+| `block_rider` | `p_user_id uuid` | nothing; blocks a rider you have shared a group with and ends your shared groups. `P0002` for anyone else |
+| `my_blocks` | – | `user_id`, `display_name` of the riders you blocked |
+| `report_rider` | `p_user_id uuid, p_group_id uuid, p_reason text, p_details text = null` | nothing; 20 a day (`rate_limited`, 53400) |
 | `join_group` | `p_invite_code text, p_ride_id uuid = null` | `uuid` group id; `null` if the code is unknown, the group closed, or a block is in the way (an error would undo the guess counter). 10 tries/min (`rate_limited`, 53400) |
 | `leave_group` | `p_group_id uuid` | `void`; transfers leadership or closes the group |
 | `group_member_profiles` | `p_group_id uuid` | members' display name, role, status, last_seen_at (members only) |

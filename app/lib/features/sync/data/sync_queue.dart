@@ -111,6 +111,9 @@ class SyncQueue {
     await (_db.delete(
       _db.localPoints,
     )..where((p) => p.rideId.equals(rideId))).go();
+    await (_db.delete(
+      _db.localLogEntries,
+    )..where((e) => e.rideId.equals(rideId))).go();
     await (_db.delete(_db.localRides)..where((r) => r.id.equals(rideId))).go();
   });
 

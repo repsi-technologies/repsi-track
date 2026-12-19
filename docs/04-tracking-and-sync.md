@@ -28,7 +28,7 @@ State is persisted in Drift (`local_rides.status`) on every transition, so a kil
 - Back on the app's last screen sends it to the background, like Home (`MainActivity`). Closing the activity would destroy the Flutter engine and, with it, geolocator's stream, so the ride would stop: Android 8–11 always closes on Back, and an Android 16 emulator did too (2026-12-18). With the fix, the same emulator kept the service running and recorded 26 more points after Back.
 - Swiping the app away from Recents mid-ride does not stop recording. Android destroys the activity, and by default the Flutter engine goes with it, along with geolocator's stream and service (seen on the emulator: recording ended silently until the app was reopened). `RideFlutterFragment` keeps the engine in the process while the ride service is in the foreground, and the next `MainActivity` takes it over, so reopening shows the same ride. The same path covers Android closing the activity to free memory. With no ride recording, or a paused one, the engine is destroyed as usual. Verified on an Android 16 emulator (2026-12-18) by removing the app's task (the test image has no Recents screen). Some phone makers force-stop swiped apps, which no app can prevent; recovery on launch covers those (field test 5, still to run on real phones).
 - The "Keep screen on" switch only keeps the live ride screen lit while recording (`screen_wake.dart`, ADR-018). Recording doesn't depend on it.
-- `WAKE_LOCK` not needed; the FGS + location request keeps updates flowing. Do request battery-optimisation exemption with an explanation (OEM guide, FR-5).
+- `WAKE_LOCK` is held by geolocator's service while recording (since ADR-022). Do request battery-optimisation exemption with an explanation (OEM guide, FR-5).
 - Restart after process death: `START_STICKY` + on next app launch, recovery logic (below). After reboot, do **not** auto-start (Android forbids starting location FGS from `BOOT_COMPLETED` on 14+); show a notification "Ride paused by phone restart — tap to resume".
 
 ### iOS
@@ -84,6 +84,17 @@ What maps draw is derived from the stored points and never changes them or the d
 
 The public live page runs the same steps in JavaScript (`app/web/live/route.js`); `app/test/fixtures/route_line.json` keeps the two in step.
 
+## Record attempts
+
+Rides of many days that end up as evidence (ADR-022). Same engine, with these differences:
+
+- **Location switched off:** the ride isn't paused and the location stream isn't cancelled, because Android won't let the app start it again from the background. With Google Play services the request should outlive this (read from geolocator's code, **not yet tried on a real phone**). Without them geolocator drops its request; the app starts a new one the next time it is on screen. The second case was tried on an emulator.
+- **Standing still:** one point a minute, so a night's rest can be told from a lost signal. These points add no distance.
+- **After a restart:** the gap counts as a straight line, and the export lists it.
+- **Long rides:** the map line is worked out in pieces of 2,000 points (`GrowingRouteLine`); finished pieces are kept and drawn slightly coarser (5 m). The pending count uses the upload index. Finished rides are worked out once, not after every upload. Tested with 300,000 points: recovery took 3.4 s on a PC.
+
+For all rides, the Android service now holds a wake lock (`enableWakeLock`), so fixes are stored while the phone dozes, and the pre-ride check warns when battery saving may stop the recording. Neither can stop a phone maker's own app killer, and after a reboot the rider has to open the app.
+
 ## Local storage (Drift)
 
 ```
@@ -97,6 +108,8 @@ outbox(id PK, kind: ride_upsert|ride_finish|share_create|..., payload json, atte
 Write discipline: one transaction per accepted point (or 1-second micro-batch), WAL mode on. Never delete `local_points` until `acked`; delete acked points of rides finished and synced > 7 days ago.
 
 `local_shares` (schema v3) holds the rider's live link: its secret, what it shows, which ride it follows, and whether the server knows its latest state. The secret stays on the phone.
+
+`local_rides.attempt` and `local_log_entries` (schema v4) belong to record attempts (ADR-022); the log is not uploaded.
 
 `local_rides.pauses_json` (schema v2) stores pauses as `[[startMs, endMs|null], …]` so elapsed time and paused gaps survive a killed app. `summary_json` uses the `public.rides` column names. Discarding a ride sets `status = discarded` and keeps its points; the sync worker (Stage 5) reports the discard and only then may they be purged.
 

@@ -81,6 +81,17 @@ class $LocalRidesTable extends LocalRides
     requiredDuringInsert: false,
     defaultValue: const Constant('[]'),
   );
+  static const VerificationMeta _attemptMeta = const VerificationMeta(
+    'attempt',
+  );
+  @override
+  late final GeneratedColumn<String> attempt = GeneratedColumn<String>(
+    'attempt',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _discoveryEnabledMeta = const VerificationMeta(
     'discoveryEnabled',
   );
@@ -126,6 +137,7 @@ class $LocalRidesTable extends LocalRides
     endedAt,
     summaryJson,
     pausesJson,
+    attempt,
     discoveryEnabled,
     syncState,
     updatedAt,
@@ -180,6 +192,12 @@ class $LocalRidesTable extends LocalRides
       context.handle(
         _pausesJsonMeta,
         pausesJson.isAcceptableOrUnknown(data['pauses_json']!, _pausesJsonMeta),
+      );
+    }
+    if (data.containsKey('attempt')) {
+      context.handle(
+        _attemptMeta,
+        attempt.isAcceptableOrUnknown(data['attempt']!, _attemptMeta),
       );
     }
     if (data.containsKey('discovery_enabled')) {
@@ -238,6 +256,10 @@ class $LocalRidesTable extends LocalRides
         DriftSqlType.string,
         data['${effectivePrefix}pauses_json'],
       )!,
+      attempt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}attempt'],
+      ),
       discoveryEnabled: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}discovery_enabled'],
@@ -281,6 +303,10 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
   /// Pauses as JSON `[[startMs, endMs|null], …]`; lets a killed app rebuild
   /// elapsed time and skip paused gaps.
   final String pausesJson;
+
+  /// Name of a record attempt ("Kashmir to Kanyakumari"); null for an
+  /// ordinary ride. An attempt's clock never stops (ADR-022).
+  final String? attempt;
   final bool discoveryEnabled;
   final SyncState syncState;
   final DateTime updatedAt;
@@ -292,6 +318,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
     this.endedAt,
     this.summaryJson,
     required this.pausesJson,
+    this.attempt,
     required this.discoveryEnabled,
     required this.syncState,
     required this.updatedAt,
@@ -316,6 +343,9 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
       map['summary_json'] = Variable<String>(summaryJson);
     }
     map['pauses_json'] = Variable<String>(pausesJson);
+    if (!nullToAbsent || attempt != null) {
+      map['attempt'] = Variable<String>(attempt);
+    }
     map['discovery_enabled'] = Variable<bool>(discoveryEnabled);
     {
       map['sync_state'] = Variable<String>(
@@ -341,6 +371,9 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
           ? const Value.absent()
           : Value(summaryJson),
       pausesJson: Value(pausesJson),
+      attempt: attempt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(attempt),
       discoveryEnabled: Value(discoveryEnabled),
       syncState: Value(syncState),
       updatedAt: Value(updatedAt),
@@ -362,6 +395,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
       endedAt: serializer.fromJson<DateTime?>(json['endedAt']),
       summaryJson: serializer.fromJson<String?>(json['summaryJson']),
       pausesJson: serializer.fromJson<String>(json['pausesJson']),
+      attempt: serializer.fromJson<String?>(json['attempt']),
       discoveryEnabled: serializer.fromJson<bool>(json['discoveryEnabled']),
       syncState: $LocalRidesTable.$convertersyncState.fromJson(
         serializer.fromJson<String>(json['syncState']),
@@ -382,6 +416,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
       'endedAt': serializer.toJson<DateTime?>(endedAt),
       'summaryJson': serializer.toJson<String?>(summaryJson),
       'pausesJson': serializer.toJson<String>(pausesJson),
+      'attempt': serializer.toJson<String?>(attempt),
       'discoveryEnabled': serializer.toJson<bool>(discoveryEnabled),
       'syncState': serializer.toJson<String>(
         $LocalRidesTable.$convertersyncState.toJson(syncState),
@@ -398,6 +433,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
     Value<DateTime?> endedAt = const Value.absent(),
     Value<String?> summaryJson = const Value.absent(),
     String? pausesJson,
+    Value<String?> attempt = const Value.absent(),
     bool? discoveryEnabled,
     SyncState? syncState,
     DateTime? updatedAt,
@@ -409,6 +445,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
     endedAt: endedAt.present ? endedAt.value : this.endedAt,
     summaryJson: summaryJson.present ? summaryJson.value : this.summaryJson,
     pausesJson: pausesJson ?? this.pausesJson,
+    attempt: attempt.present ? attempt.value : this.attempt,
     discoveryEnabled: discoveryEnabled ?? this.discoveryEnabled,
     syncState: syncState ?? this.syncState,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -426,6 +463,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
       pausesJson: data.pausesJson.present
           ? data.pausesJson.value
           : this.pausesJson,
+      attempt: data.attempt.present ? data.attempt.value : this.attempt,
       discoveryEnabled: data.discoveryEnabled.present
           ? data.discoveryEnabled.value
           : this.discoveryEnabled,
@@ -444,6 +482,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
           ..write('endedAt: $endedAt, ')
           ..write('summaryJson: $summaryJson, ')
           ..write('pausesJson: $pausesJson, ')
+          ..write('attempt: $attempt, ')
           ..write('discoveryEnabled: $discoveryEnabled, ')
           ..write('syncState: $syncState, ')
           ..write('updatedAt: $updatedAt')
@@ -460,6 +499,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
     endedAt,
     summaryJson,
     pausesJson,
+    attempt,
     discoveryEnabled,
     syncState,
     updatedAt,
@@ -475,6 +515,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
           other.endedAt == this.endedAt &&
           other.summaryJson == this.summaryJson &&
           other.pausesJson == this.pausesJson &&
+          other.attempt == this.attempt &&
           other.discoveryEnabled == this.discoveryEnabled &&
           other.syncState == this.syncState &&
           other.updatedAt == this.updatedAt);
@@ -488,6 +529,7 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
   final Value<DateTime?> endedAt;
   final Value<String?> summaryJson;
   final Value<String> pausesJson;
+  final Value<String?> attempt;
   final Value<bool> discoveryEnabled;
   final Value<SyncState> syncState;
   final Value<DateTime> updatedAt;
@@ -500,6 +542,7 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
     this.endedAt = const Value.absent(),
     this.summaryJson = const Value.absent(),
     this.pausesJson = const Value.absent(),
+    this.attempt = const Value.absent(),
     this.discoveryEnabled = const Value.absent(),
     this.syncState = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -513,6 +556,7 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
     this.endedAt = const Value.absent(),
     this.summaryJson = const Value.absent(),
     this.pausesJson = const Value.absent(),
+    this.attempt = const Value.absent(),
     this.discoveryEnabled = const Value.absent(),
     this.syncState = const Value.absent(),
     required DateTime updatedAt,
@@ -529,6 +573,7 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
     Expression<DateTime>? endedAt,
     Expression<String>? summaryJson,
     Expression<String>? pausesJson,
+    Expression<String>? attempt,
     Expression<bool>? discoveryEnabled,
     Expression<String>? syncState,
     Expression<DateTime>? updatedAt,
@@ -542,6 +587,7 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
       if (endedAt != null) 'ended_at': endedAt,
       if (summaryJson != null) 'summary_json': summaryJson,
       if (pausesJson != null) 'pauses_json': pausesJson,
+      if (attempt != null) 'attempt': attempt,
       if (discoveryEnabled != null) 'discovery_enabled': discoveryEnabled,
       if (syncState != null) 'sync_state': syncState,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -557,6 +603,7 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
     Value<DateTime?>? endedAt,
     Value<String?>? summaryJson,
     Value<String>? pausesJson,
+    Value<String?>? attempt,
     Value<bool>? discoveryEnabled,
     Value<SyncState>? syncState,
     Value<DateTime>? updatedAt,
@@ -570,6 +617,7 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
       endedAt: endedAt ?? this.endedAt,
       summaryJson: summaryJson ?? this.summaryJson,
       pausesJson: pausesJson ?? this.pausesJson,
+      attempt: attempt ?? this.attempt,
       discoveryEnabled: discoveryEnabled ?? this.discoveryEnabled,
       syncState: syncState ?? this.syncState,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -603,6 +651,9 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
     if (pausesJson.present) {
       map['pauses_json'] = Variable<String>(pausesJson.value);
     }
+    if (attempt.present) {
+      map['attempt'] = Variable<String>(attempt.value);
+    }
     if (discoveryEnabled.present) {
       map['discovery_enabled'] = Variable<bool>(discoveryEnabled.value);
     }
@@ -630,6 +681,7 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
           ..write('endedAt: $endedAt, ')
           ..write('summaryJson: $summaryJson, ')
           ..write('pausesJson: $pausesJson, ')
+          ..write('attempt: $attempt, ')
           ..write('discoveryEnabled: $discoveryEnabled, ')
           ..write('syncState: $syncState, ')
           ..write('updatedAt: $updatedAt, ')
@@ -2594,6 +2646,706 @@ class OutboxCompanion extends UpdateCompanion<OutboxItem> {
   }
 }
 
+class $LocalLogEntriesTable extends LocalLogEntries
+    with TableInfo<$LocalLogEntriesTable, LocalLogEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalLogEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _rideIdMeta = const VerificationMeta('rideId');
+  @override
+  late final GeneratedColumn<String> rideId = GeneratedColumn<String>(
+    'ride_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES local_rides (id)',
+    ),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<LogKind, String> kind =
+      GeneratedColumn<String>(
+        'kind',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<LogKind>($LocalLogEntriesTable.$converterkind);
+  static const VerificationMeta _atMeta = const VerificationMeta('at');
+  @override
+  late final GeneratedColumn<DateTime> at = GeneratedColumn<DateTime>(
+    'at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _latMeta = const VerificationMeta('lat');
+  @override
+  late final GeneratedColumn<double> lat = GeneratedColumn<double>(
+    'lat',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lngMeta = const VerificationMeta('lng');
+  @override
+  late final GeneratedColumn<double> lng = GeneratedColumn<double>(
+    'lng',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _accuracyMMeta = const VerificationMeta(
+    'accuracyM',
+  );
+  @override
+  late final GeneratedColumn<double> accuracyM = GeneratedColumn<double>(
+    'accuracy_m',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _distanceMMeta = const VerificationMeta(
+    'distanceM',
+  );
+  @override
+  late final GeneratedColumn<double> distanceM = GeneratedColumn<double>(
+    'distance_m',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _placeMeta = const VerificationMeta('place');
+  @override
+  late final GeneratedColumn<String> place = GeneratedColumn<String>(
+    'place',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _witnessNameMeta = const VerificationMeta(
+    'witnessName',
+  );
+  @override
+  late final GeneratedColumn<String> witnessName = GeneratedColumn<String>(
+    'witness_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _witnessContactMeta = const VerificationMeta(
+    'witnessContact',
+  );
+  @override
+  late final GeneratedColumn<String> witnessContact = GeneratedColumn<String>(
+    'witness_contact',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    rideId,
+    kind,
+    at,
+    lat,
+    lng,
+    accuracyM,
+    distanceM,
+    place,
+    note,
+    witnessName,
+    witnessContact,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_log_entries';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalLogEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('ride_id')) {
+      context.handle(
+        _rideIdMeta,
+        rideId.isAcceptableOrUnknown(data['ride_id']!, _rideIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_rideIdMeta);
+    }
+    if (data.containsKey('at')) {
+      context.handle(_atMeta, at.isAcceptableOrUnknown(data['at']!, _atMeta));
+    } else if (isInserting) {
+      context.missing(_atMeta);
+    }
+    if (data.containsKey('lat')) {
+      context.handle(
+        _latMeta,
+        lat.isAcceptableOrUnknown(data['lat']!, _latMeta),
+      );
+    }
+    if (data.containsKey('lng')) {
+      context.handle(
+        _lngMeta,
+        lng.isAcceptableOrUnknown(data['lng']!, _lngMeta),
+      );
+    }
+    if (data.containsKey('accuracy_m')) {
+      context.handle(
+        _accuracyMMeta,
+        accuracyM.isAcceptableOrUnknown(data['accuracy_m']!, _accuracyMMeta),
+      );
+    }
+    if (data.containsKey('distance_m')) {
+      context.handle(
+        _distanceMMeta,
+        distanceM.isAcceptableOrUnknown(data['distance_m']!, _distanceMMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_distanceMMeta);
+    }
+    if (data.containsKey('place')) {
+      context.handle(
+        _placeMeta,
+        place.isAcceptableOrUnknown(data['place']!, _placeMeta),
+      );
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('witness_name')) {
+      context.handle(
+        _witnessNameMeta,
+        witnessName.isAcceptableOrUnknown(
+          data['witness_name']!,
+          _witnessNameMeta,
+        ),
+      );
+    }
+    if (data.containsKey('witness_contact')) {
+      context.handle(
+        _witnessContactMeta,
+        witnessContact.isAcceptableOrUnknown(
+          data['witness_contact']!,
+          _witnessContactMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LocalLogEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalLogEntry(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      rideId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}ride_id'],
+      )!,
+      kind: $LocalLogEntriesTable.$converterkind.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}kind'],
+        )!,
+      ),
+      at: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}at'],
+      )!,
+      lat: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}lat'],
+      ),
+      lng: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}lng'],
+      ),
+      accuracyM: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}accuracy_m'],
+      ),
+      distanceM: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}distance_m'],
+      )!,
+      place: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}place'],
+      )!,
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      )!,
+      witnessName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}witness_name'],
+      )!,
+      witnessContact: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}witness_contact'],
+      )!,
+    );
+  }
+
+  @override
+  $LocalLogEntriesTable createAlias(String alias) {
+    return $LocalLogEntriesTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<LogKind, String, String> $converterkind =
+      const EnumNameConverter<LogKind>(LogKind.values);
+}
+
+class LocalLogEntry extends DataClass implements Insertable<LocalLogEntry> {
+  final String id;
+  final String rideId;
+  final LogKind kind;
+  final DateTime at;
+
+  /// Null when there was no GPS fix close to [at].
+  final double? lat;
+  final double? lng;
+  final double? accuracyM;
+  final double distanceM;
+  final String place;
+  final String note;
+  final String witnessName;
+  final String witnessContact;
+  const LocalLogEntry({
+    required this.id,
+    required this.rideId,
+    required this.kind,
+    required this.at,
+    this.lat,
+    this.lng,
+    this.accuracyM,
+    required this.distanceM,
+    required this.place,
+    required this.note,
+    required this.witnessName,
+    required this.witnessContact,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['ride_id'] = Variable<String>(rideId);
+    {
+      map['kind'] = Variable<String>(
+        $LocalLogEntriesTable.$converterkind.toSql(kind),
+      );
+    }
+    map['at'] = Variable<DateTime>(at);
+    if (!nullToAbsent || lat != null) {
+      map['lat'] = Variable<double>(lat);
+    }
+    if (!nullToAbsent || lng != null) {
+      map['lng'] = Variable<double>(lng);
+    }
+    if (!nullToAbsent || accuracyM != null) {
+      map['accuracy_m'] = Variable<double>(accuracyM);
+    }
+    map['distance_m'] = Variable<double>(distanceM);
+    map['place'] = Variable<String>(place);
+    map['note'] = Variable<String>(note);
+    map['witness_name'] = Variable<String>(witnessName);
+    map['witness_contact'] = Variable<String>(witnessContact);
+    return map;
+  }
+
+  LocalLogEntriesCompanion toCompanion(bool nullToAbsent) {
+    return LocalLogEntriesCompanion(
+      id: Value(id),
+      rideId: Value(rideId),
+      kind: Value(kind),
+      at: Value(at),
+      lat: lat == null && nullToAbsent ? const Value.absent() : Value(lat),
+      lng: lng == null && nullToAbsent ? const Value.absent() : Value(lng),
+      accuracyM: accuracyM == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accuracyM),
+      distanceM: Value(distanceM),
+      place: Value(place),
+      note: Value(note),
+      witnessName: Value(witnessName),
+      witnessContact: Value(witnessContact),
+    );
+  }
+
+  factory LocalLogEntry.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalLogEntry(
+      id: serializer.fromJson<String>(json['id']),
+      rideId: serializer.fromJson<String>(json['rideId']),
+      kind: $LocalLogEntriesTable.$converterkind.fromJson(
+        serializer.fromJson<String>(json['kind']),
+      ),
+      at: serializer.fromJson<DateTime>(json['at']),
+      lat: serializer.fromJson<double?>(json['lat']),
+      lng: serializer.fromJson<double?>(json['lng']),
+      accuracyM: serializer.fromJson<double?>(json['accuracyM']),
+      distanceM: serializer.fromJson<double>(json['distanceM']),
+      place: serializer.fromJson<String>(json['place']),
+      note: serializer.fromJson<String>(json['note']),
+      witnessName: serializer.fromJson<String>(json['witnessName']),
+      witnessContact: serializer.fromJson<String>(json['witnessContact']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'rideId': serializer.toJson<String>(rideId),
+      'kind': serializer.toJson<String>(
+        $LocalLogEntriesTable.$converterkind.toJson(kind),
+      ),
+      'at': serializer.toJson<DateTime>(at),
+      'lat': serializer.toJson<double?>(lat),
+      'lng': serializer.toJson<double?>(lng),
+      'accuracyM': serializer.toJson<double?>(accuracyM),
+      'distanceM': serializer.toJson<double>(distanceM),
+      'place': serializer.toJson<String>(place),
+      'note': serializer.toJson<String>(note),
+      'witnessName': serializer.toJson<String>(witnessName),
+      'witnessContact': serializer.toJson<String>(witnessContact),
+    };
+  }
+
+  LocalLogEntry copyWith({
+    String? id,
+    String? rideId,
+    LogKind? kind,
+    DateTime? at,
+    Value<double?> lat = const Value.absent(),
+    Value<double?> lng = const Value.absent(),
+    Value<double?> accuracyM = const Value.absent(),
+    double? distanceM,
+    String? place,
+    String? note,
+    String? witnessName,
+    String? witnessContact,
+  }) => LocalLogEntry(
+    id: id ?? this.id,
+    rideId: rideId ?? this.rideId,
+    kind: kind ?? this.kind,
+    at: at ?? this.at,
+    lat: lat.present ? lat.value : this.lat,
+    lng: lng.present ? lng.value : this.lng,
+    accuracyM: accuracyM.present ? accuracyM.value : this.accuracyM,
+    distanceM: distanceM ?? this.distanceM,
+    place: place ?? this.place,
+    note: note ?? this.note,
+    witnessName: witnessName ?? this.witnessName,
+    witnessContact: witnessContact ?? this.witnessContact,
+  );
+  LocalLogEntry copyWithCompanion(LocalLogEntriesCompanion data) {
+    return LocalLogEntry(
+      id: data.id.present ? data.id.value : this.id,
+      rideId: data.rideId.present ? data.rideId.value : this.rideId,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      at: data.at.present ? data.at.value : this.at,
+      lat: data.lat.present ? data.lat.value : this.lat,
+      lng: data.lng.present ? data.lng.value : this.lng,
+      accuracyM: data.accuracyM.present ? data.accuracyM.value : this.accuracyM,
+      distanceM: data.distanceM.present ? data.distanceM.value : this.distanceM,
+      place: data.place.present ? data.place.value : this.place,
+      note: data.note.present ? data.note.value : this.note,
+      witnessName: data.witnessName.present
+          ? data.witnessName.value
+          : this.witnessName,
+      witnessContact: data.witnessContact.present
+          ? data.witnessContact.value
+          : this.witnessContact,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalLogEntry(')
+          ..write('id: $id, ')
+          ..write('rideId: $rideId, ')
+          ..write('kind: $kind, ')
+          ..write('at: $at, ')
+          ..write('lat: $lat, ')
+          ..write('lng: $lng, ')
+          ..write('accuracyM: $accuracyM, ')
+          ..write('distanceM: $distanceM, ')
+          ..write('place: $place, ')
+          ..write('note: $note, ')
+          ..write('witnessName: $witnessName, ')
+          ..write('witnessContact: $witnessContact')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    rideId,
+    kind,
+    at,
+    lat,
+    lng,
+    accuracyM,
+    distanceM,
+    place,
+    note,
+    witnessName,
+    witnessContact,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalLogEntry &&
+          other.id == this.id &&
+          other.rideId == this.rideId &&
+          other.kind == this.kind &&
+          other.at == this.at &&
+          other.lat == this.lat &&
+          other.lng == this.lng &&
+          other.accuracyM == this.accuracyM &&
+          other.distanceM == this.distanceM &&
+          other.place == this.place &&
+          other.note == this.note &&
+          other.witnessName == this.witnessName &&
+          other.witnessContact == this.witnessContact);
+}
+
+class LocalLogEntriesCompanion extends UpdateCompanion<LocalLogEntry> {
+  final Value<String> id;
+  final Value<String> rideId;
+  final Value<LogKind> kind;
+  final Value<DateTime> at;
+  final Value<double?> lat;
+  final Value<double?> lng;
+  final Value<double?> accuracyM;
+  final Value<double> distanceM;
+  final Value<String> place;
+  final Value<String> note;
+  final Value<String> witnessName;
+  final Value<String> witnessContact;
+  final Value<int> rowid;
+  const LocalLogEntriesCompanion({
+    this.id = const Value.absent(),
+    this.rideId = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.at = const Value.absent(),
+    this.lat = const Value.absent(),
+    this.lng = const Value.absent(),
+    this.accuracyM = const Value.absent(),
+    this.distanceM = const Value.absent(),
+    this.place = const Value.absent(),
+    this.note = const Value.absent(),
+    this.witnessName = const Value.absent(),
+    this.witnessContact = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalLogEntriesCompanion.insert({
+    required String id,
+    required String rideId,
+    required LogKind kind,
+    required DateTime at,
+    this.lat = const Value.absent(),
+    this.lng = const Value.absent(),
+    this.accuracyM = const Value.absent(),
+    required double distanceM,
+    this.place = const Value.absent(),
+    this.note = const Value.absent(),
+    this.witnessName = const Value.absent(),
+    this.witnessContact = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       rideId = Value(rideId),
+       kind = Value(kind),
+       at = Value(at),
+       distanceM = Value(distanceM);
+  static Insertable<LocalLogEntry> custom({
+    Expression<String>? id,
+    Expression<String>? rideId,
+    Expression<String>? kind,
+    Expression<DateTime>? at,
+    Expression<double>? lat,
+    Expression<double>? lng,
+    Expression<double>? accuracyM,
+    Expression<double>? distanceM,
+    Expression<String>? place,
+    Expression<String>? note,
+    Expression<String>? witnessName,
+    Expression<String>? witnessContact,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (rideId != null) 'ride_id': rideId,
+      if (kind != null) 'kind': kind,
+      if (at != null) 'at': at,
+      if (lat != null) 'lat': lat,
+      if (lng != null) 'lng': lng,
+      if (accuracyM != null) 'accuracy_m': accuracyM,
+      if (distanceM != null) 'distance_m': distanceM,
+      if (place != null) 'place': place,
+      if (note != null) 'note': note,
+      if (witnessName != null) 'witness_name': witnessName,
+      if (witnessContact != null) 'witness_contact': witnessContact,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalLogEntriesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? rideId,
+    Value<LogKind>? kind,
+    Value<DateTime>? at,
+    Value<double?>? lat,
+    Value<double?>? lng,
+    Value<double?>? accuracyM,
+    Value<double>? distanceM,
+    Value<String>? place,
+    Value<String>? note,
+    Value<String>? witnessName,
+    Value<String>? witnessContact,
+    Value<int>? rowid,
+  }) {
+    return LocalLogEntriesCompanion(
+      id: id ?? this.id,
+      rideId: rideId ?? this.rideId,
+      kind: kind ?? this.kind,
+      at: at ?? this.at,
+      lat: lat ?? this.lat,
+      lng: lng ?? this.lng,
+      accuracyM: accuracyM ?? this.accuracyM,
+      distanceM: distanceM ?? this.distanceM,
+      place: place ?? this.place,
+      note: note ?? this.note,
+      witnessName: witnessName ?? this.witnessName,
+      witnessContact: witnessContact ?? this.witnessContact,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (rideId.present) {
+      map['ride_id'] = Variable<String>(rideId.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(
+        $LocalLogEntriesTable.$converterkind.toSql(kind.value),
+      );
+    }
+    if (at.present) {
+      map['at'] = Variable<DateTime>(at.value);
+    }
+    if (lat.present) {
+      map['lat'] = Variable<double>(lat.value);
+    }
+    if (lng.present) {
+      map['lng'] = Variable<double>(lng.value);
+    }
+    if (accuracyM.present) {
+      map['accuracy_m'] = Variable<double>(accuracyM.value);
+    }
+    if (distanceM.present) {
+      map['distance_m'] = Variable<double>(distanceM.value);
+    }
+    if (place.present) {
+      map['place'] = Variable<String>(place.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (witnessName.present) {
+      map['witness_name'] = Variable<String>(witnessName.value);
+    }
+    if (witnessContact.present) {
+      map['witness_contact'] = Variable<String>(witnessContact.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalLogEntriesCompanion(')
+          ..write('id: $id, ')
+          ..write('rideId: $rideId, ')
+          ..write('kind: $kind, ')
+          ..write('at: $at, ')
+          ..write('lat: $lat, ')
+          ..write('lng: $lng, ')
+          ..write('accuracyM: $accuracyM, ')
+          ..write('distanceM: $distanceM, ')
+          ..write('place: $place, ')
+          ..write('note: $note, ')
+          ..write('witnessName: $witnessName, ')
+          ..write('witnessContact: $witnessContact, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2601,6 +3353,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $LocalPointsTable localPoints = $LocalPointsTable(this);
   late final $LocalSharesTable localShares = $LocalSharesTable(this);
   late final $OutboxTable outbox = $OutboxTable(this);
+  late final $LocalLogEntriesTable localLogEntries = $LocalLogEntriesTable(
+    this,
+  );
   late final Index localPointsUploadIdx = Index(
     'local_points_upload_idx',
     'CREATE INDEX local_points_upload_idx ON local_points (upload_state, recorded_at)',
@@ -2608,6 +3363,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final Index localPointsRideIdx = Index(
     'local_points_ride_idx',
     'CREATE INDEX local_points_ride_idx ON local_points (ride_id, recorded_at)',
+  );
+  late final Index localLogRideIdx = Index(
+    'local_log_ride_idx',
+    'CREATE INDEX local_log_ride_idx ON local_log_entries (ride_id, at)',
   );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -2618,8 +3377,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     localPoints,
     localShares,
     outbox,
+    localLogEntries,
     localPointsUploadIdx,
     localPointsRideIdx,
+    localLogRideIdx,
   ];
 }
 
@@ -2631,6 +3392,7 @@ typedef $$LocalRidesTableCreateCompanionBuilder = LocalRidesCompanion Function({
   Value<DateTime?> endedAt,
   Value<String?> summaryJson,
   Value<String> pausesJson,
+  Value<String?> attempt,
   Value<bool> discoveryEnabled,
   Value<SyncState> syncState,
   required DateTime updatedAt,
@@ -2644,6 +3406,7 @@ typedef $$LocalRidesTableUpdateCompanionBuilder = LocalRidesCompanion Function({
   Value<DateTime?> endedAt,
   Value<String?> summaryJson,
   Value<String> pausesJson,
+  Value<String?> attempt,
   Value<bool> discoveryEnabled,
   Value<SyncState> syncState,
   Value<DateTime> updatedAt,
@@ -2667,6 +3430,26 @@ final class $$LocalRidesTableReferences
     ).filter((f) => f.rideId.id.sqlEquals($_itemColumn<String>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_localPointsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$LocalLogEntriesTable, List<LocalLogEntry>>
+  _localLogEntriesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.localLogEntries,
+    aliasName: 'local_rides__id__local_log_entries__ride_id',
+  );
+
+  $$LocalLogEntriesTableProcessedTableManager get localLogEntriesRefs {
+    final manager = $$LocalLogEntriesTableTableManager(
+      $_db,
+      $_db.localLogEntries,
+    ).filter((f) => f.rideId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _localLogEntriesRefsTable($_db),
+    );
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -2718,6 +3501,11 @@ class $$LocalRidesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get attempt => $composableBuilder(
+    column: $table.attempt,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<bool> get discoveryEnabled => $composableBuilder(
     column: $table.discoveryEnabled,
     builder: (column) => ColumnFilters(column),
@@ -2750,6 +3538,31 @@ class $$LocalRidesTableFilterComposer
           }) => $$LocalPointsTableFilterComposer(
             $db: $db,
             $table: $db.localPoints,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> localLogEntriesRefs(
+    Expression<bool> Function($$LocalLogEntriesTableFilterComposer f) f,
+  ) {
+    final $$LocalLogEntriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.localLogEntries,
+      getReferencedColumn: (t) => t.rideId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LocalLogEntriesTableFilterComposer(
+            $db: $db,
+            $table: $db.localLogEntries,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -2804,6 +3617,11 @@ class $$LocalRidesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get attempt => $composableBuilder(
+    column: $table.attempt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get discoveryEnabled => $composableBuilder(
     column: $table.discoveryEnabled,
     builder: (column) => ColumnOrderings(column),
@@ -2854,6 +3672,9 @@ class $$LocalRidesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get attempt =>
+      $composableBuilder(column: $table.attempt, builder: (column) => column);
+
   GeneratedColumn<bool> get discoveryEnabled => $composableBuilder(
     column: $table.discoveryEnabled,
     builder: (column) => column,
@@ -2889,6 +3710,31 @@ class $$LocalRidesTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> localLogEntriesRefs<T extends Object>(
+    Expression<T> Function($$LocalLogEntriesTableAnnotationComposer a) f,
+  ) {
+    final $$LocalLogEntriesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.localLogEntries,
+      getReferencedColumn: (t) => t.rideId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LocalLogEntriesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.localLogEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$LocalRidesTableTableManager
@@ -2904,7 +3750,10 @@ class $$LocalRidesTableTableManager
           $$LocalRidesTableUpdateCompanionBuilder,
           (LocalRide, $$LocalRidesTableReferences),
           LocalRide,
-          PrefetchHooks Function({bool localPointsRefs})
+          PrefetchHooks Function({
+            bool localPointsRefs,
+            bool localLogEntriesRefs,
+          })
         > {
   $$LocalRidesTableTableManager(_$AppDatabase db, $LocalRidesTable table)
     : super(
@@ -2926,6 +3775,7 @@ class $$LocalRidesTableTableManager
                 Value<DateTime?> endedAt = const Value.absent(),
                 Value<String?> summaryJson = const Value.absent(),
                 Value<String> pausesJson = const Value.absent(),
+                Value<String?> attempt = const Value.absent(),
                 Value<bool> discoveryEnabled = const Value.absent(),
                 Value<SyncState> syncState = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -2938,6 +3788,7 @@ class $$LocalRidesTableTableManager
                 endedAt: endedAt,
                 summaryJson: summaryJson,
                 pausesJson: pausesJson,
+                attempt: attempt,
                 discoveryEnabled: discoveryEnabled,
                 syncState: syncState,
                 updatedAt: updatedAt,
@@ -2952,6 +3803,7 @@ class $$LocalRidesTableTableManager
                 Value<DateTime?> endedAt = const Value.absent(),
                 Value<String?> summaryJson = const Value.absent(),
                 Value<String> pausesJson = const Value.absent(),
+                Value<String?> attempt = const Value.absent(),
                 Value<bool> discoveryEnabled = const Value.absent(),
                 Value<SyncState> syncState = const Value.absent(),
                 required DateTime updatedAt,
@@ -2964,6 +3816,7 @@ class $$LocalRidesTableTableManager
                 endedAt: endedAt,
                 summaryJson: summaryJson,
                 pausesJson: pausesJson,
+                attempt: attempt,
                 discoveryEnabled: discoveryEnabled,
                 syncState: syncState,
                 updatedAt: updatedAt,
@@ -2977,37 +3830,61 @@ class $$LocalRidesTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({localPointsRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [if (localPointsRefs) db.localPoints],
-              addJoins: null,
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (localPointsRefs)
-                    await $_getPrefetchedDataByColumns<
-                      LocalRide,
-                      $LocalRidesTable,
-                      LocalPoint,
-                      $LocalPointsTable
-                    >(
-                      currentTable: table,
-                      referencedTable: $$LocalRidesTableReferences
-                          ._localPointsRefsTable(db),
-                      managerFromTypedResult: (p0) =>
-                          $$LocalRidesTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).localPointsRefs,
-                      currentColumn: 'id',
-                      referencedColumn: 'ride_id',
-                      typedResults: items,
-                    ),
-                ];
+          prefetchHooksCallback:
+              ({localPointsRefs = false, localLogEntriesRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (localPointsRefs) db.localPoints,
+                    if (localLogEntriesRefs) db.localLogEntries,
+                  ],
+                  addJoins: null,
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (localPointsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          LocalRide,
+                          $LocalRidesTable,
+                          LocalPoint,
+                          $LocalPointsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$LocalRidesTableReferences
+                              ._localPointsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$LocalRidesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).localPointsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'ride_id',
+                          typedResults: items,
+                        ),
+                      if (localLogEntriesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          LocalRide,
+                          $LocalRidesTable,
+                          LocalLogEntry,
+                          $LocalLogEntriesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$LocalRidesTableReferences
+                              ._localLogEntriesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$LocalRidesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).localLogEntriesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'ride_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -3024,7 +3901,7 @@ typedef $$LocalRidesTableProcessedTableManager =
       $$LocalRidesTableUpdateCompanionBuilder,
       (LocalRide, $$LocalRidesTableReferences),
       LocalRide,
-      PrefetchHooks Function({bool localPointsRefs})
+      PrefetchHooks Function({bool localPointsRefs, bool localLogEntriesRefs})
     >;
 typedef $$LocalPointsTableCreateCompanionBuilder =
     LocalPointsCompanion Function({
@@ -4087,6 +4964,466 @@ typedef $$OutboxTableProcessedTableManager =
       OutboxItem,
       PrefetchHooks Function()
     >;
+typedef $$LocalLogEntriesTableCreateCompanionBuilder =
+    LocalLogEntriesCompanion Function({
+      required String id,
+      required String rideId,
+      required LogKind kind,
+      required DateTime at,
+      Value<double?> lat,
+      Value<double?> lng,
+      Value<double?> accuracyM,
+      required double distanceM,
+      Value<String> place,
+      Value<String> note,
+      Value<String> witnessName,
+      Value<String> witnessContact,
+      Value<int> rowid,
+    });
+typedef $$LocalLogEntriesTableUpdateCompanionBuilder =
+    LocalLogEntriesCompanion Function({
+      Value<String> id,
+      Value<String> rideId,
+      Value<LogKind> kind,
+      Value<DateTime> at,
+      Value<double?> lat,
+      Value<double?> lng,
+      Value<double?> accuracyM,
+      Value<double> distanceM,
+      Value<String> place,
+      Value<String> note,
+      Value<String> witnessName,
+      Value<String> witnessContact,
+      Value<int> rowid,
+    });
+
+final class $$LocalLogEntriesTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $LocalLogEntriesTable, LocalLogEntry> {
+  $$LocalLogEntriesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $LocalRidesTable _rideIdTable(_$AppDatabase db) =>
+      db.localRides.createAlias('local_log_entries__ride_id__local_rides__id');
+
+  $$LocalRidesTableProcessedTableManager get rideId {
+    final $_column = $_itemColumn<String>('ride_id')!;
+
+    final manager = $$LocalRidesTableTableManager(
+      $_db,
+      $_db.localRides,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_rideIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$LocalLogEntriesTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalLogEntriesTable> {
+  $$LocalLogEntriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<LogKind, LogKind, String> get kind =>
+      $composableBuilder(
+        column: $table.kind,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<DateTime> get at => $composableBuilder(
+    column: $table.at,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get lat => $composableBuilder(
+    column: $table.lat,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get lng => $composableBuilder(
+    column: $table.lng,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get accuracyM => $composableBuilder(
+    column: $table.accuracyM,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get distanceM => $composableBuilder(
+    column: $table.distanceM,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get place => $composableBuilder(
+    column: $table.place,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get witnessName => $composableBuilder(
+    column: $table.witnessName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get witnessContact => $composableBuilder(
+    column: $table.witnessContact,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$LocalRidesTableFilterComposer get rideId {
+    final $$LocalRidesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.rideId,
+      referencedTable: $db.localRides,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LocalRidesTableFilterComposer(
+            $db: $db,
+            $table: $db.localRides,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$LocalLogEntriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalLogEntriesTable> {
+  $$LocalLogEntriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get at => $composableBuilder(
+    column: $table.at,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get lat => $composableBuilder(
+    column: $table.lat,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get lng => $composableBuilder(
+    column: $table.lng,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get accuracyM => $composableBuilder(
+    column: $table.accuracyM,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get distanceM => $composableBuilder(
+    column: $table.distanceM,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get place => $composableBuilder(
+    column: $table.place,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get witnessName => $composableBuilder(
+    column: $table.witnessName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get witnessContact => $composableBuilder(
+    column: $table.witnessContact,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$LocalRidesTableOrderingComposer get rideId {
+    final $$LocalRidesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.rideId,
+      referencedTable: $db.localRides,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LocalRidesTableOrderingComposer(
+            $db: $db,
+            $table: $db.localRides,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$LocalLogEntriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalLogEntriesTable> {
+  $$LocalLogEntriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<LogKind, String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get at =>
+      $composableBuilder(column: $table.at, builder: (column) => column);
+
+  GeneratedColumn<double> get lat =>
+      $composableBuilder(column: $table.lat, builder: (column) => column);
+
+  GeneratedColumn<double> get lng =>
+      $composableBuilder(column: $table.lng, builder: (column) => column);
+
+  GeneratedColumn<double> get accuracyM =>
+      $composableBuilder(column: $table.accuracyM, builder: (column) => column);
+
+  GeneratedColumn<double> get distanceM =>
+      $composableBuilder(column: $table.distanceM, builder: (column) => column);
+
+  GeneratedColumn<String> get place =>
+      $composableBuilder(column: $table.place, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<String> get witnessName => $composableBuilder(
+    column: $table.witnessName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get witnessContact => $composableBuilder(
+    column: $table.witnessContact,
+    builder: (column) => column,
+  );
+
+  $$LocalRidesTableAnnotationComposer get rideId {
+    final $$LocalRidesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.rideId,
+      referencedTable: $db.localRides,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$LocalRidesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.localRides,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$LocalLogEntriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalLogEntriesTable,
+          LocalLogEntry,
+          $$LocalLogEntriesTableFilterComposer,
+          $$LocalLogEntriesTableOrderingComposer,
+          $$LocalLogEntriesTableAnnotationComposer,
+          $$LocalLogEntriesTableCreateCompanionBuilder,
+          $$LocalLogEntriesTableUpdateCompanionBuilder,
+          (LocalLogEntry, $$LocalLogEntriesTableReferences),
+          LocalLogEntry,
+          PrefetchHooks Function({bool rideId})
+        > {
+  $$LocalLogEntriesTableTableManager(
+    _$AppDatabase db,
+    $LocalLogEntriesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalLogEntriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalLogEntriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalLogEntriesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> rideId = const Value.absent(),
+                Value<LogKind> kind = const Value.absent(),
+                Value<DateTime> at = const Value.absent(),
+                Value<double?> lat = const Value.absent(),
+                Value<double?> lng = const Value.absent(),
+                Value<double?> accuracyM = const Value.absent(),
+                Value<double> distanceM = const Value.absent(),
+                Value<String> place = const Value.absent(),
+                Value<String> note = const Value.absent(),
+                Value<String> witnessName = const Value.absent(),
+                Value<String> witnessContact = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalLogEntriesCompanion(
+                id: id,
+                rideId: rideId,
+                kind: kind,
+                at: at,
+                lat: lat,
+                lng: lng,
+                accuracyM: accuracyM,
+                distanceM: distanceM,
+                place: place,
+                note: note,
+                witnessName: witnessName,
+                witnessContact: witnessContact,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String rideId,
+                required LogKind kind,
+                required DateTime at,
+                Value<double?> lat = const Value.absent(),
+                Value<double?> lng = const Value.absent(),
+                Value<double?> accuracyM = const Value.absent(),
+                required double distanceM,
+                Value<String> place = const Value.absent(),
+                Value<String> note = const Value.absent(),
+                Value<String> witnessName = const Value.absent(),
+                Value<String> witnessContact = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalLogEntriesCompanion.insert(
+                id: id,
+                rideId: rideId,
+                kind: kind,
+                at: at,
+                lat: lat,
+                lng: lng,
+                accuracyM: accuracyM,
+                distanceM: distanceM,
+                place: place,
+                note: note,
+                witnessName: witnessName,
+                witnessContact: witnessContact,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalLogEntriesTable, LocalLogEntry>(table),
+                  $$LocalLogEntriesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({rideId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (rideId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.rideId,
+                        referencedTable: $$LocalLogEntriesTableReferences
+                            ._rideIdTable(db),
+                        referencedColumn: $$LocalLogEntriesTableReferences
+                            ._rideIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$LocalLogEntriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalLogEntriesTable,
+      LocalLogEntry,
+      $$LocalLogEntriesTableFilterComposer,
+      $$LocalLogEntriesTableOrderingComposer,
+      $$LocalLogEntriesTableAnnotationComposer,
+      $$LocalLogEntriesTableCreateCompanionBuilder,
+      $$LocalLogEntriesTableUpdateCompanionBuilder,
+      (LocalLogEntry, $$LocalLogEntriesTableReferences),
+      LocalLogEntry,
+      PrefetchHooks Function({bool rideId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -4099,4 +5436,6 @@ class $AppDatabaseManager {
       $$LocalSharesTableTableManager(_db, _db.localShares);
   $$OutboxTableTableManager get outbox =>
       $$OutboxTableTableManager(_db, _db.outbox);
+  $$LocalLogEntriesTableTableManager get localLogEntries =>
+      $$LocalLogEntriesTableTableManager(_db, _db.localLogEntries);
 }

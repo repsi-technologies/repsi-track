@@ -99,9 +99,9 @@ class ProfileScreen extends ConsumerWidget {
                       SettingsTile(
                         icon: Icons.lock_outline_rounded,
                         title: 'Privacy',
-                        subtitle: p.discoveryEnabled
-                            ? 'Nearby riders can find you'
-                            : 'Hidden from nearby riders',
+                        subtitle: p.autoJoinNearby
+                            ? 'Auto-join is on'
+                            : 'Auto-join is off',
                         onTap: () => context.push(Routes.privacy),
                       ),
                       SettingsTile(

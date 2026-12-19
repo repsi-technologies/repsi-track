@@ -15,7 +15,7 @@ Three pillars define V1. Everything else is secondary.
 | In V1 (must) | V1.1 (if time) | Later |
 |---|---|---|
 | Google + email-OTP sign-in | Phone OTP (needs SMS provider + DLT) | Friends / follows / feed |
-| Profile: name, photo, experience, bike type, optional weight | GPX export | Leaderboards, challenges, badges |
+| Profile: name, photo, experience, bike type, optional weight | GPX export (done, with KML and log book: ADR-022) | Leaderboards, challenges, badges |
 | Emergency contacts (max 5) | Auto-pause | Group chat, voice |
 | Permission onboarding incl. per-OEM battery guidance | Voice announcements | Crash detection |
 | Start / pause / resume / finish / discard ride | Route deviation warning | Group split / reunion detection |

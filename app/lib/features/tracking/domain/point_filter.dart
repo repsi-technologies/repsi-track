@@ -14,6 +14,10 @@ class PointFilter {
     this.allowMocked = false,
   });
 
+  /// How often a record attempt stores a point while standing still, so a
+  /// break in the log can't be mistaken for a lost signal (ADR-022).
+  static const standingEvery = Duration(seconds: 60);
+
   /// Fixes less accurate than this only update the GPS-quality indicator.
   final double maxAccuracyM;
 
@@ -29,11 +33,13 @@ class PointFilter {
 
   /// Returns null when [s] should be stored. [checkJump] is false for the
   /// first fix after a resume: the rider may have moved while paused, and the
-  /// new stretch needs its first point even if they didn't.
+  /// new stretch needs its first point even if they didn't. [keepStanding]
+  /// lets a point through every [standingEvery] while the rider stands still.
   RejectReason? check(
     LocationSample s,
     TrackPoint? last, {
     bool checkJump = true,
+    bool keepStanding = false,
   }) {
     if (s.isMocked && !allowMocked) return RejectReason.mocked;
     if (s.accuracyM > maxAccuracyM) return RejectReason.lowAccuracy;
@@ -43,7 +49,11 @@ class PointFilter {
       final d = haversineM(last.lat, last.lng, s.lat, s.lng);
       final dt = s.timestampUtc.difference(last.timeUtc).inMilliseconds / 1000;
       if (d / dt > maxSpeedMps) return RejectReason.jump;
-      if (d < minStepM) return RejectReason.standing;
+      if (d < minStepM) {
+        return keepStanding && dt >= standingEvery.inSeconds
+            ? null
+            : RejectReason.standing;
+      }
     }
     return null;
   }

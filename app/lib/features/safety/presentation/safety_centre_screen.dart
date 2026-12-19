@@ -123,20 +123,6 @@ class SafetyCentreScreen extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.section),
-          const SettingsGroup(
-            title: 'Coming later',
-            children: [
-              ComingLaterTile(
-                icon: Icons.car_crash_outlined,
-                title: 'Crash detection',
-              ),
-              ComingLaterTile(
-                icon: Icons.timer_outlined,
-                title: 'Check-in timer',
-              ),
-            ],
-          ),
         ],
       ),
     );

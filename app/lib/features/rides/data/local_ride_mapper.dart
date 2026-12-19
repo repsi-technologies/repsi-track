@@ -18,7 +18,7 @@ RideRecord rideRecordFromLocal(LocalRide row, List<TrackPoint> points) {
   final started = row.startedAt.toUtc();
   return RideRecord(
     id: row.id,
-    title: rideTitle(started.toLocal()),
+    title: row.attempt ?? rideTitle(started.toLocal()),
     startedAt: started,
     distanceM: s?.distanceM ?? 0,
     movingTime: s?.movingTime ?? Duration.zero,
@@ -28,10 +28,13 @@ RideRecord rideRecordFromLocal(LocalRide row, List<TrackPoint> points) {
     elevationGainM: s?.elevationGainM ?? 0,
     elevationLossM: s?.elevationLossM ?? 0,
     caloriesKcal: s?.caloriesKcal,
-    route: buildRouteLine(
+    route: GrowingRouteLine().build(
+      row.id,
       points,
-      pauses: LocalRideStore.decodePauses(row.pausesJson),
+      LocalRideStore.decodePauses(row.pausesJson),
     ),
+    attempt: row.attempt,
+    onThisPhone: true,
     elevationProfile: _thin(
       levelAltitudes([
         for (final p in points)

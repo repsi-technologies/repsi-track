@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../features/evidence/domain/log_entry.dart' show LogKind;
 import '../../features/sharing/domain/live_share.dart' show ShareLength;
 
 /// Local ride sessions. Source of truth while a ride is active; the server
@@ -20,6 +21,10 @@ class LocalRides extends Table {
   /// Pauses as JSON `[[startMs, endMs|null], …]`; lets a killed app rebuild
   /// elapsed time and skip paused gaps.
   TextColumn get pausesJson => text().withDefault(const Constant('[]'))();
+
+  /// Name of a record attempt ("Kashmir to Kanyakumari"); null for an
+  /// ordinary ride. An attempt's clock never stops (ADR-022).
+  TextColumn get attempt => text().nullable()();
   BoolColumn get discoveryEnabled =>
       boolean().withDefault(const Constant(false))();
   TextColumn get syncState =>
@@ -92,6 +97,30 @@ class LocalShares extends Table {
 
   /// Stopped by the rider; the server may not know yet.
   BoolColumn get stopped => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// The rider's log of a ride: checkpoints, breaks, incidents and witnesses
+/// (ADR-022). On this phone only; it leaves it in an evidence export.
+@DataClassName('LocalLogEntry')
+@TableIndex(name: 'local_log_ride_idx', columns: {#rideId, #at})
+class LocalLogEntries extends Table {
+  TextColumn get id => text()();
+  TextColumn get rideId => text().references(LocalRides, #id)();
+  TextColumn get kind => textEnum<LogKind>()();
+  DateTimeColumn get at => dateTime()();
+
+  /// Null when there was no GPS fix close to [at].
+  RealColumn get lat => real().nullable()();
+  RealColumn get lng => real().nullable()();
+  RealColumn get accuracyM => real().nullable()();
+  RealColumn get distanceM => real()();
+  TextColumn get place => text().withDefault(const Constant(''))();
+  TextColumn get note => text().withDefault(const Constant(''))();
+  TextColumn get witnessName => text().withDefault(const Constant(''))();
+  TextColumn get witnessContact => text().withDefault(const Constant(''))();
 
   @override
   Set<Column> get primaryKey => {id};

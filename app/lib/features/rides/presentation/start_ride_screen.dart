@@ -9,12 +9,14 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/buttons.dart';
 import '../../../core/widgets/cards.dart';
 import '../../../core/widgets/map_view.dart';
+import '../../profile/application/profile_providers.dart';
 import '../../sharing/application/share_controller.dart';
 import '../../sharing/presentation/share_link.dart';
 import '../../tracking/application/location_access_providers.dart';
 import '../../tracking/application/ride_recorder.dart';
 import '../../tracking/application/tracking_providers.dart';
 import '../../tracking/domain/location_access.dart';
+import '../application/background_access.dart';
 import '../application/preflight.dart';
 
 class StartRideScreen extends ConsumerWidget {
@@ -30,6 +32,9 @@ class StartRideScreen extends ConsumerWidget {
     final canRecord = ref.watch(recordingSupportedProvider);
     final sharing = ref.watch(shareControllerProvider);
     final here = pre.value?.position;
+
+    final autoJoin =
+        ref.watch(myProfileProvider).value?.autoJoinNearby ?? false;
 
     Future<void> start() async {
       final messenger = ScaffoldMessenger.of(context);
@@ -50,7 +55,17 @@ class StartRideScreen extends ConsumerWidget {
       try {
         await ref
             .read(rideRecorderProvider.notifier)
-            .start(discovery: opts.discovery);
+            .start(
+              discovery: autoJoin && opts.discovery,
+              attempt: switch (opts.attempt?.trim()) {
+                '' => 'Record attempt',
+                final name => name,
+              },
+            );
+        // The next ride is an ordinary one again.
+        ref
+            .read(rideOptionsProvider.notifier)
+            .set(opts.copyWith(attempt: () => null));
         if (context.mounted) context.pushReplacement(Routes.liveRide);
       } on RideStartException catch (e) {
         messenger.showSnackBar(SnackBar(content: Text(e.message)));
@@ -141,6 +156,17 @@ class StartRideScreen extends ConsumerWidget {
                         },
                       ),
                     ],
+                    if (pre.value?.backgroundRestricted ?? false) ...[
+                      const SizedBox(height: AppSpacing.md),
+                      SecondaryButton(
+                        label: 'Allow background recording',
+                        icon: Icons.battery_charging_full_rounded,
+                        onPressed: () async {
+                          await ref.read(backgroundAccessProvider).request();
+                          ref.invalidate(preflightProvider);
+                        },
+                      ),
+                    ],
                     const SizedBox(height: AppSpacing.section),
                     const SectionHeader(title: 'This ride'),
                     if (sharing.canShare) ...[
@@ -165,16 +191,58 @@ class StartRideScreen extends ConsumerWidget {
                       ),
                     ),
                     const Divider(),
+                    // Until Stage 8 all this does is allow auto-join, so it
+                    // only shows to riders who turned that on.
+                    if (autoJoin) ...[
+                      SwitchListTile(
+                        value: opts.discovery,
+                        onChanged: (v) => ref
+                            .read(rideOptionsProvider.notifier)
+                            .set(opts.copyWith(discovery: v)),
+                        title: const Text('Auto-join on this ride'),
+                        subtitle: const Text(
+                          'Join the group of riders on the same route. They see your place on the group map.',
+                        ),
+                      ),
+                      const Divider(),
+                    ],
                     SwitchListTile(
-                      value: opts.discovery,
+                      value: opts.attempt != null,
                       onChanged: (v) => ref
                           .read(rideOptionsProvider.notifier)
-                          .set(opts.copyWith(discovery: v)),
-                      title: const Text('Find riders heading my way'),
+                          .set(
+                            opts.copyWith(
+                              attempt: () => v ? '' : null,
+                              // Days of riding: save the battery.
+                              keepScreenOn: v ? false : null,
+                            ),
+                          ),
+                      title: const Text('Record attempt'),
                       subtitle: const Text(
-                        'Others see only your first name and rough distance.',
+                        'The clock never stops, there is no Pause, and you keep a log of checkpoints and witnesses.',
                       ),
                     ),
+                    if (opts.attempt != null) ...[
+                      TextFormField(
+                        key: const Key('attempt-name'),
+                        initialValue: opts.attempt,
+                        maxLength: 80,
+                        textCapitalization: TextCapitalization.words,
+                        decoration: const InputDecoration(
+                          labelText: 'Name of the attempt',
+                          hintText: 'Kashmir to Kanyakumari',
+                          counterText: '',
+                        ),
+                        onChanged: (v) => ref
+                            .read(rideOptionsProvider.notifier)
+                            .set(opts.copyWith(attempt: () => v)),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      const InfoRow(
+                        icon: Icons.info_outline_rounded,
+                        text: 'Ask the record organisation first whether a phone counts as a GPS device. Ride with a second GPS tracker as well, and keep the phone on a power bank.',
+                      ),
+                    ],
                     const SizedBox(height: AppSpacing.xxl),
                   ],
                 ),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../application/auth_providers.dart';
 import '../data/auth_repository.dart';
+import 'legal_text.dart';
 import 'google_logo.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -223,6 +224,11 @@ class _SocialSignInState extends ConsumerState<SocialSignIn> {
               )
             : const GoogleLogo(),
         label: const Text('Continue with Google'),
+      ),
+      const SizedBox(height: AppSpacing.lg),
+      const LegalText(
+        before: 'By continuing you agree to the',
+        align: TextAlign.center,
       ),
     ],
   );

@@ -41,6 +41,10 @@ final remoteRideHistoryProvider = FutureProvider<List<RideRecord>>((ref) async {
   }
 });
 
+final _localRecordsProvider = Provider<Map<(String, DateTime), RideRecord>>(
+  (ref) => {},
+);
+
 /// Ride history: rides on this phone (full detail), plus finished rides
 /// only the server has. Dev builds with no rides show samples; prod shows
 /// the empty state.
@@ -50,8 +54,15 @@ final rideHistoryProvider = FutureProvider<List<RideRecord>>((ref) async {
   // when (if) the fetch returns.
   final remote = ref.watch(remoteRideHistoryProvider).value ?? const [];
   final store = ref.read(localRideStoreProvider);
+  // Each upload reports the ride table as changed. A finished ride is worked
+  // out once: one of several days has hundreds of thousands of points.
+  final known = ref.read(_localRecordsProvider);
   final local = [
-    for (final r in rows) rideRecordFromLocal(r, await store.points(r.id)),
+    for (final r in rows)
+      known[(r.id, r.updatedAt)] ??= rideRecordFromLocal(
+        r,
+        await store.points(r.id),
+      ),
   ];
   final ids = {for (final r in local) r.id};
   final all = [

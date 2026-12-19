@@ -72,6 +72,9 @@ class GeolocatorLocationProvider implements LocationProvider {
             defType: 'drawable',
           ),
           setOngoing: true,
+          // Fixes must be stored even when the phone dozes, e.g. next to the
+          // rider at night during a ride of several days.
+          enableWakeLock: true,
           color: Color(0xFFF15A24),
         ),
       );

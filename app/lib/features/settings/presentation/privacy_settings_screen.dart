@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:go_router/go_router.dart';
+
+import '../../../core/routing/router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/cards.dart';
 import '../../../core/widgets/states.dart';
 import '../../profile/application/profile_providers.dart';
+import '../../tracking/application/tracking_providers.dart';
+import 'delete_account_dialog.dart';
 
 /// Real: discovery opt-in and privacy-zone radius are saved to `profiles`.
 class PrivacySettingsScreen extends ConsumerWidget {
@@ -29,6 +34,22 @@ class PrivacySettingsScreen extends ConsumerWidget {
     }
   }
 
+  Future<void> _deleteAccount(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (ref.read(rideRecorderProvider).active) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Finish or discard your ride first.')),
+      );
+      return;
+    }
+    // The router goes to the login screen by itself once the session is gone.
+    if (await showDeleteAccountDialog(context)) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Your account is deleted.')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = Theme.of(context).textTheme;
@@ -49,12 +70,12 @@ class PrivacySettingsScreen extends ConsumerWidget {
                 padding: const EdgeInsets.all(AppSpacing.page),
                 children: [
                   SettingsGroup(
-                    title: 'Discovery',
+                    title: 'Riding with others',
                     children: [
                       SettingsTile(
                         icon: Icons.radar_rounded,
-                        title: 'Let nearby riders find me',
-                        subtitle: 'Only while you\'re riding. Others see your first name and rough distance, never your exact location.',
+                        title: 'Match me with riders on my route',
+                        subtitle: 'Needed for auto-join. Only during rides you allow it for.',
                         trailing: Switch(
                           value: p.discoveryEnabled,
                           // Auto-join needs discovery (DB constraint): both go off together.
@@ -72,7 +93,7 @@ class PrivacySettingsScreen extends ConsumerWidget {
                         title: 'Auto-join nearby groups',
                         subtitle: p.discoveryEnabled
                             ? 'When you ride the same route close to riders who also allow it, join their group without being asked. You can leave in one tap.'
-                            : 'Turn on "Let nearby riders find me" first.',
+                            : 'Turn on "Match me with riders on my route" first.',
                         trailing: Switch(
                           value: p.autoJoinNearby,
                           onChanged: p.discoveryEnabled
@@ -140,23 +161,23 @@ class PrivacySettingsScreen extends ConsumerWidget {
                     ],
                   ),
                   const SizedBox(height: AppSpacing.section),
-                  const SettingsGroup(
+                  SettingsGroup(
                     title: 'Who sees what',
                     children: [
-                      SettingsTile(
+                      const SettingsTile(
                         icon: Icons.groups_2_outlined,
                         title: 'Group members',
                         subtitle: 'Your live position while you\'re in the same group',
                       ),
-                      SettingsTile(
+                      const SettingsTile(
                         icon: Icons.link_rounded,
                         title: 'Share-link viewers',
                         subtitle: 'Your live position until the link expires or you stop it',
                       ),
                       SettingsTile(
-                        icon: Icons.person_search_outlined,
-                        title: 'Nearby riders',
-                        subtitle: 'First name and approx. distance, only if discovery is on',
+                        icon: Icons.block_rounded,
+                        title: 'Blocked riders',
+                        onTap: () => context.push(Routes.blocked),
                       ),
                     ],
                   ),
@@ -167,25 +188,14 @@ class PrivacySettingsScreen extends ConsumerWidget {
                       SettingsTile(
                         icon: Icons.download_outlined,
                         title: 'Export my rides (GPX)',
-                        onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'GPX export arrives with ride history (Stage 5).',
-                            ),
-                          ),
-                        ),
+                        subtitle: 'Open a ride, then tap Export GPX or KML',
+                        onTap: () => context.go(Routes.rides),
                       ),
                       SettingsTile(
                         icon: Icons.delete_forever_outlined,
                         title: 'Delete account',
                         danger: true,
-                        onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Account deletion arrives before public release.',
-                            ),
-                          ),
-                        ),
+                        onTap: () => _deleteAccount(context, ref),
                       ),
                     ],
                   ),

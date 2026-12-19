@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/env.dart';
@@ -41,12 +42,26 @@ final rideRecorderProvider = NotifierProvider<RideRecorder, RecorderState>(
 
 /// The line of the ride in progress. Only worked out while a map shows it.
 final liveRouteProvider = Provider.autoDispose<RouteLine>((ref) {
+  final lines = ref.watch(_liveLinesProvider);
   // The track grows in place; its length says when it changed.
   ref.watch(
     rideRecorderProvider.select((s) => (s.rideId, s.track.length, s.pauses)),
   );
   final ride = ref.read(rideRecorderProvider);
-  return buildRouteLine(ride.track, pauses: ride.pauses);
+  return lines.build(ride.rideId, ride.track, ride.pauses);
+});
+
+/// Outlives the map, so opening it late in a long ride is quick.
+final _liveLinesProvider = Provider<GrowingRouteLine>(
+  (ref) => GrowingRouteLine(),
+);
+
+/// Lets a record attempt pick up again when the app comes back on screen.
+final rideForegroundProvider = Provider<void>((ref) {
+  final lifecycle = AppLifecycleListener(
+    onResume: () => ref.read(rideRecorderProvider.notifier).onForeground(),
+  );
+  ref.onDispose(lifecycle.dispose);
 });
 
 /// Recovers an unfinished ride once per app run (watched by Home, which is

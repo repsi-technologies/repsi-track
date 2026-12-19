@@ -18,6 +18,7 @@ import '../../../core/widgets/metrics.dart';
 import '../../../core/widgets/states.dart';
 import '../../../core/widgets/slash.dart';
 import '../../../core/widgets/status.dart';
+import '../../evidence/presentation/log_entry_sheet.dart';
 import '../../groups/application/auto_join_controller.dart';
 import '../../groups/application/group_live_controller.dart';
 import '../../groups/application/groups_providers.dart';
@@ -242,16 +243,18 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
               },
             ),
             const SizedBox(height: AppSpacing.lg),
-            TextButton(
-              onPressed: () {
-                Navigator.of(ctx).pop();
-                _confirmDiscard();
-              },
-              child: const Text(
-                'Discard ride',
-                style: TextStyle(color: AppColors.danger),
+            // Days of evidence must not hang on one wrong tap.
+            if (!ref.read(rideRecorderProvider).isAttempt)
+              TextButton(
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  _confirmDiscard();
+                },
+                child: const Text(
+                  'Discard ride',
+                  style: TextStyle(color: AppColors.danger),
+                ),
               ),
-            ),
           ],
         ),
       ),
@@ -291,7 +294,7 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
     final standing = rec.standsStill(now);
     final battery = ref.watch(batteryProvider).value;
     return LiveRideSnapshot(
-      elapsed: ref.watch(ridePrefsProvider).autoPause
+      elapsed: !rec.isAttempt && ref.watch(ridePrefsProvider).autoPause
           ? _movingClock(rec, now)
           : rec.elapsedAt(now),
       distanceM: rec.distanceM,
@@ -516,6 +519,12 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
               elapsed: elapsed,
               paused: paused,
               onPause: _togglePause,
+              onCheckpoint: rec.isAttempt
+                  ? () => addLogEntry(context, ref, rec.rideId!)
+                  : null,
+              onLog: rec.isAttempt
+                  ? () => context.push(Routes.rideLog(rec.rideId!))
+                  : null,
               onFinish: _confirmFinish,
               onGroup: real ? _openGroup : () => _openGroup(previewGroupId),
               sharing: sharing,
@@ -675,6 +684,8 @@ class _RidePanel extends StatelessWidget {
     required this.elapsed,
     required this.paused,
     required this.onPause,
+    this.onCheckpoint,
+    this.onLog,
     required this.onFinish,
     required this.onGroup,
     required this.sharing,
@@ -686,6 +697,10 @@ class _RidePanel extends StatelessWidget {
   final Duration elapsed;
   final bool paused;
   final VoidCallback onPause;
+
+  /// Record attempts: takes the place of Pause.
+  final VoidCallback? onCheckpoint;
+  final VoidCallback? onLog;
   final VoidCallback onFinish;
   final VoidCallback onGroup;
   final bool sharing;
@@ -800,9 +815,13 @@ class _RidePanel extends StatelessWidget {
                 Expanded(
                   flex: 3,
                   child: PrimaryButton(
-                    label: paused ? 'Resume' : 'Pause',
+                    label: paused
+                        ? 'Resume'
+                        : onCheckpoint != null
+                        ? 'Checkpoint'
+                        : 'Pause',
                     height: AppSpacing.rideControl,
-                    onPressed: onPause,
+                    onPressed: paused ? onPause : onCheckpoint ?? onPause,
                   ),
                 ),
                 const SizedBox(width: AppSpacing.md),
@@ -819,6 +838,13 @@ class _RidePanel extends StatelessWidget {
             const SizedBox(height: AppSpacing.xs),
             Row(
               children: [
+                if (onLog != null)
+                  Expanded(
+                    child: TextButton(
+                      onPressed: onLog,
+                      child: const Text('Log'),
+                    ),
+                  ),
                 Expanded(
                   child: TextButton(
                     onPressed: onGroup,

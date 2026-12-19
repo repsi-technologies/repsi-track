@@ -1,0 +1,24 @@
+/* Privacy policy, terms and account deletion. Same look as /live/. */
+@font-face { font-family: Sofia; src: url(/assets/assets/fonts/SofiaSansExtraCondensed.ttf); font-weight: 1 1000; font-display: swap; }
+@font-face { font-family: Plex; src: url(/assets/assets/fonts/IBMPlexSans-Regular.ttf); font-weight: 400; font-display: swap; }
+@font-face { font-family: Plex; src: url(/assets/assets/fonts/IBMPlexSans-SemiBold.ttf); font-weight: 600; font-display: swap; }
+
+* { box-sizing: border-box; }
+html { color-scheme: dark; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: #000; color: #d6d6d6; font: 400 17px/1.6 Plex, system-ui, sans-serif; }
+main { max-width: 680px; margin: 0 auto; padding: 28px 20px 64px; overflow-wrap: break-word; }
+.logo img { display: block; height: 20px; }
+h1 { margin: 48px 0 12px; color: #fff; font: 800 clamp(44px, 11vw, 64px)/.95 Sofia, Impact, sans-serif; text-transform: uppercase; text-wrap: balance; }
+h2 { margin: 40px 0 8px; color: #fff; font: 700 30px/1.1 Sofia, Impact, sans-serif; }
+p, ul, ol { margin: 0 0 14px; }
+ul, ol { padding-left: 22px; }
+li { margin-bottom: 8px; }
+b { color: #fff; font-weight: 600; }
+a { color: #fff; text-underline-offset: 3px; }
+a:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.date { color: #a3a3a3; font-size: 15px; margin-bottom: 28px; }
+table { width: 100%; border-collapse: collapse; font-size: 16px; }
+th, td { padding: 12px 16px 12px 0; text-align: left; vertical-align: top; border-top: 1px solid #2a2a2a; }
+th { color: #a3a3a3; font-weight: 400; border-top: 0; }
+td:first-child { width: 58%; }
+footer { display: flex; flex-wrap: wrap; gap: 12px 24px; margin-top: 56px; padding-top: 20px; border-top: 1px solid #2a2a2a; }

@@ -22,12 +22,14 @@ import '../../features/onboarding/presentation/onboarding_screen.dart';
 import '../../features/onboarding/presentation/permissions_screen.dart';
 import '../../features/onboarding/presentation/setup_needed_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
+import '../../features/evidence/presentation/evidence_screen.dart';
 import '../../features/rides/presentation/live_ride_screen.dart';
 import '../../features/rides/presentation/network_status_screen.dart';
 import '../../features/rides/presentation/ride_analytics_screen.dart';
 import '../../features/rides/presentation/ride_history_screen.dart';
 import '../../features/rides/presentation/ride_summary_screen.dart';
 import '../../features/rides/presentation/start_ride_screen.dart';
+import '../../features/safety/presentation/blocked_riders_screen.dart';
 import '../../features/safety/presentation/safety_centre_screen.dart';
 import '../../features/settings/presentation/about_screen.dart';
 import '../../features/settings/presentation/privacy_settings_screen.dart';
@@ -52,6 +54,7 @@ abstract final class Routes {
   static const startRide = '/ride/start';
   static const liveRide = '/ride/live';
   static const network = '/ride/network';
+  static String rideLog(String id) => '/ride/log/$id';
   static String rideSummary(String id) => '/ride/summary/$id';
   static const analytics = '/analytics';
   static const nearby = '/nearby';
@@ -65,6 +68,7 @@ abstract final class Routes {
   static const notifications = '/notifications';
   static const settings = '/settings';
   static const privacy = '/settings/privacy';
+  static const blocked = '/settings/blocked';
   static const about = '/about';
 
   static const public = {splash, login, signup, verify, setupNeeded};
@@ -187,6 +191,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const ReadableWidth(child: NetworkStatusScreen()),
       ),
       GoRoute(
+        path: '/ride/log/:id',
+        builder: (_, s) => ReadableWidth(
+          child: EvidenceScreen(rideId: s.pathParameters['id']!),
+        ),
+      ),
+      GoRoute(
         path: '/ride/summary/:id',
         builder: (_, s) => RideSummaryScreen(rideId: s.pathParameters['id']!),
       ),
@@ -240,6 +250,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.privacy,
         builder: (_, _) => const ReadableWidth(child: PrivacySettingsScreen()),
+      ),
+      GoRoute(
+        path: Routes.blocked,
+        builder: (_, _) => const ReadableWidth(child: BlockedRidersScreen()),
       ),
       GoRoute(
         path: Routes.about,

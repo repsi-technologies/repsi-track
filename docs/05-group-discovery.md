@@ -54,8 +54,8 @@ Riders on parallel streets 150 m apart fail this; riders on the same road pass e
 
 Suggestions above ask first. Auto-join skips the question, so it needs consent on both sides:
 
-- **Rider:** Settings → Privacy → *Auto-join nearby groups* (`profiles.auto_join_nearby`). Off by default; only possible while *Let nearby riders find me* is on (DB check constraint). Turning discovery off turns it off.
-- **Ride:** *Find riders heading my way* on the start screen (`rides.discovery_enabled`, FR-24). Off by default; a ride with it off is never matched, for the caller or the other rider.
+- **Rider:** Settings → Privacy → *Auto-join nearby groups* (`profiles.auto_join_nearby`). Off by default; only possible while *Match me with riders on my route* is on (DB check constraint). Turning discovery off turns it off.
+- **Ride:** *Auto-join on this ride* on the start screen (`rides.discovery_enabled`, FR-24), shown only to riders with auto-join on, until Stage 8 adds suggestions. Off by default; a ride with it off is never matched, for the caller or the other rider.
 - **Group:** `cycling_groups.accepts_auto_join` (needs `accepts_discovery`). Groups formed by auto-join accept it; manual groups default to off.
 
 **Match rules** — same as discovery, applied by `public.auto_join_nearby(p_ride_id)`:

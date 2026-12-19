@@ -159,6 +159,8 @@ class _Summary extends StatelessWidget {
       size: MetricSize.large,
     ),
     const SizedBox(height: AppSpacing.xxl),
+    if (ride.attempt != null)
+      _numbers([('Start to finish', Fmt.duration(ride.elapsedTime), null)]),
     _numbers([
       ('Moving time', Fmt.durationShort(ride.movingTime), null),
       ('Average speed', Fmt.kmh(ride.avgSpeedMps), 'km/h'),
@@ -210,6 +212,13 @@ class _Summary extends StatelessWidget {
     const SizedBox(height: AppSpacing.section),
     PrimaryButton(label: 'Share ride', onPressed: () => _share(context)),
     const SizedBox(height: AppSpacing.md),
+    if (ride.onThisPhone) ...[
+      SecondaryButton(
+        label: ride.attempt == null ? 'Export GPX or KML' : 'Log and export',
+        onPressed: () => context.push(Routes.rideLog(ride.id)),
+      ),
+      const SizedBox(height: AppSpacing.md),
+    ],
     SecondaryButton(label: 'Done', onPressed: () => context.go(Routes.home)),
   ];
 

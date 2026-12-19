@@ -4,7 +4,7 @@ Cycling ride tracker with offline-first GPS, live share links and route-based gr
 Flutter app (Android + iOS) + Supabase backend (Postgres/PostGIS, Auth, Realtime, Edge Functions).
 
 Design docs live in `docs/` — read the relevant one before changing a module:
-`01-requirements` · `02-architecture` · `03-database` · `04-tracking-and-sync` · `05-group-discovery` · `06-api` · `07-decisions` · `08-testing-and-roadmap`.
+`01-requirements` · `02-architecture` · `03-database` · `04-tracking-and-sync` · `05-group-discovery` · `06-api` · `07-decisions` · `08-testing-and-roadmap` · `09-play-store`.
 If code and docs disagree, flag it; update the doc in the same change that alters the design.
 
 ## Layout
@@ -30,6 +30,7 @@ cd app && dart format lib test && flutter analyze && flutter test
 cd app && dart run build_runner build --delete-conflicting-outputs   # drift / riverpod / freezed codegen
 supabase start | supabase db reset | supabase test db                 # local backend, pgTAP tests
 # supabase/tests/rls_smoke.sql — RLS smoke test (DO block, cleans up after itself); run after any policy change
+# supabase/tests/account_smoke.sql — deleting an account, blocking, reporting; run after any change to groups or foreign keys
 # supabase/tests/group_live_smoke.sql — same for the live group map; run after changing sync_ride, group_live or the Realtime policy
 supabase functions serve <name>
 ```

@@ -29,7 +29,7 @@ class SettingsScreen extends ConsumerWidget {
               SettingsTile(
                 icon: Icons.lock_outline_rounded,
                 title: 'Privacy',
-                subtitle: 'Discovery, hidden zones',
+                subtitle: 'Auto-join, hidden zones, your account',
                 onTap: () => context.push(Routes.privacy),
               ),
               SettingsTile(
@@ -143,20 +143,6 @@ class SettingsScreen extends ConsumerWidget {
                     if (context.mounted) context.go(Routes.login);
                   }
                 },
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.section),
-          const SettingsGroup(
-            title: 'Coming later',
-            children: [
-              ComingLaterTile(
-                icon: Icons.straighten_rounded,
-                title: 'Miles instead of kilometres',
-              ),
-              ComingLaterTile(
-                icon: Icons.record_voice_over_outlined,
-                title: 'Voice cues',
               ),
             ],
           ),

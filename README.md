@@ -10,6 +10,10 @@ Design docs: [`docs/`](docs). Contributor/agent rules: [`CLAUDE.md`](CLAUDE.md).
 - Version name comes from the tag and the build number from the run number, so `pubspec.yaml` needs no bump. Release notes: `docs/releases/<tag>.md` (the script drafts it from the commit log if missing).
 - Details and signing status: `docs/07-decisions.md` ADR-012 and ADR-020.
 
+### Releasing on Google Play
+
+`powershell -File tools/release/play.ps1 1.0.0` builds the signed `dist/repsi-track-1.0.0-play.aab`. What to upload, declare and answer: [`docs/09-play-store.md`](docs/09-play-store.md).
+
 ### Releasing: the Android signing key
 
 Every APK must be signed with the same key. Otherwise Android refuses to update the installed app, and Google sign-in doesn't recognise it. The key is **not** in this repository.

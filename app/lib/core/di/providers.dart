@@ -5,6 +5,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/env.dart';
 import '../db/app_database.dart';
 
+/// Tries a failed load twice more, then lets the screen say so. Riverpod's own
+/// ten tries show a spinner for minutes when there is no internet. Supabase has
+/// already tried for 10 s when it can't renew an expired session.
+Duration? retryLoad(int retryCount, Object error) =>
+    retryCount >= 2 || error is AuthRetryableFetchException
+    ? null
+    : ProviderContainer.defaultRetry(retryCount, error);
+
 /// Local database. Overridden in tests with an in-memory instance.
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
   final db = AppDatabase();

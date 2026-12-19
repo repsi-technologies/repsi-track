@@ -412,4 +412,36 @@ void main() {
       await h.dispose();
     });
   });
+
+  testWidgets('a record attempt has Checkpoint instead of Pause', (
+    tester,
+  ) async {
+    final h = LiveHarness(tester);
+    await h.recorder.start(attempt: 'K2K');
+    await h.pump();
+    await h.ride(11);
+    expect(find.text('Pause'), findsNothing);
+    h.now = h.now.add(const Duration(hours: 30));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('30:00:22'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Checkpoint').first);
+    await settle(tester);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Add to log'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('log-place')), 'Nagpur');
+    await tester.ensureVisible(find.text('Save'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+    final e = await h.db.select(h.db.localLogEntries).getSingle();
+    expect(e.place, 'Nagpur');
+    expect(e.distanceM, closeTo(100, 0.5));
+
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.bySemanticsLabel('Finish').first);
+    await settle(tester);
+    expect(find.text('Discard ride'), findsNothing);
+    await h.dispose();
+  });
 }

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/di/providers.dart';
+import '../../../core/routing/router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/buttons.dart';
@@ -10,6 +12,8 @@ import '../../../core/widgets/map_view.dart';
 import '../../../core/widgets/metrics.dart';
 import '../../../core/widgets/states.dart';
 import '../../../core/widgets/status.dart';
+import '../../safety/application/moderation_providers.dart';
+import '../../safety/presentation/report_sheet.dart';
 import '../application/group_live_controller.dart';
 import '../domain/group_models.dart';
 import 'member_words.dart';
@@ -22,6 +26,66 @@ class MemberDetailsScreen extends ConsumerWidget {
   });
   final String groupId;
   final String memberId;
+
+  Future<void> _report(BuildContext context, GroupMember m) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final sent = await showReportSheet(
+      context,
+      userId: m.userId,
+      groupId: groupId,
+      name: m.name,
+    );
+    if (sent) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Report sent. You can also block this rider.'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _block(
+    BuildContext context,
+    WidgetRef ref,
+    GroupMember m, {
+    required bool leading,
+  }) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Block ${m.name}?'),
+        content: Text(
+          '${leading ? 'They are taken out of this group' : 'You leave this group'}, and you two stop seeing each other at once. You can undo it under Settings, Privacy.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text(
+              'Block',
+              style: TextStyle(color: AppColors.danger),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await ref.read(blockedRidersProvider.notifier).block(m.userId);
+      messenger.showSnackBar(SnackBar(content: Text('${m.name} is blocked.')));
+      if (context.mounted) context.go(Routes.groups);
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text("Couldn't block. Check your connection and try again."),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -134,14 +198,14 @@ class MemberDetailsScreen extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.xxl),
             SecondaryButton(
-              label: 'Report or block',
-              onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text(
-                    'Reporting arrives with the safety stage. Leave the group to stop sharing now.',
-                  ),
-                ),
-              ),
+              label: 'Report rider',
+              onPressed: () => _report(context, m),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            SecondaryButton(
+              label: 'Block rider',
+              onPressed: () =>
+                  _block(context, ref, m, leading: me?.isLeader ?? false),
             ),
           ],
         ],

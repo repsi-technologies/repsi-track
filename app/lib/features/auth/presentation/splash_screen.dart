@@ -48,7 +48,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       return;
     }
     try {
-      // Bounded: a flaky network makes the profile fetch retry indefinitely,
+      // Bounded: a flaky network can keep the profile fetch waiting,
       // and nobody should be stuck on the splash.
       final profile = await ref
           .read(myProfileProvider.future)

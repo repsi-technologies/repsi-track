@@ -10,6 +10,7 @@ import '../../../core/models/geo_point.dart';
 import '../../tracking/application/location_access_providers.dart';
 import '../../tracking/domain/location_access.dart';
 import '../domain/ride_models.dart';
+import 'background_access.dart';
 
 enum CheckState { ok, warn, fail }
 
@@ -34,6 +35,7 @@ class PreflightResult {
     this.accuracyM,
     this.position,
     this.locationAccess = LocationAccess.granted,
+    this.backgroundRestricted = false,
   });
   final List<PreflightCheck> checks;
   final double? accuracyM;
@@ -41,6 +43,9 @@ class PreflightResult {
   /// Where the rider is, to show the surroundings before the ride.
   final GeoPoint? position;
   final LocationAccess locationAccess;
+
+  /// Android may stop the recording to save battery.
+  final bool backgroundRestricted;
   bool get canStart =>
       !checks.any((c) => c.blocking && c.state == CheckState.fail);
 }
@@ -150,6 +155,17 @@ final preflightProvider = FutureProvider.autoDispose<PreflightResult>((
     );
   }
 
+  final unrestricted = await ref.read(backgroundAccessProvider).unrestricted();
+  if (unrestricted != null) {
+    checks.add(
+      PreflightCheck(
+        'Background recording',
+        unrestricted ? 'Not limited by battery saving' : 'Battery saving may stop a long ride. In the settings, tap Battery, then Unrestricted',
+        unrestricted ? CheckState.ok : CheckState.warn,
+      ),
+    );
+  }
+
   try {
     final net = await Connectivity().checkConnectivity();
     final online = net.any((r) => r != ConnectivityResult.none);
@@ -211,15 +227,29 @@ final preflightProvider = FutureProvider.autoDispose<PreflightResult>((
     accuracyM: accuracy,
     position: position,
     locationAccess: access,
+    backgroundRestricted: unrestricted == false,
   );
 });
 
 /// Toggles chosen on the start screen for the next ride.
 class RideOptions {
-  const RideOptions({this.discovery = false, this.keepScreenOn = true});
+  const RideOptions({
+    this.discovery = false,
+    this.keepScreenOn = true,
+    this.attempt,
+  });
   final bool discovery;
   final bool keepScreenOn;
-  RideOptions copyWith({bool? discovery, bool? keepScreenOn}) => RideOptions(
+
+  /// Name of a record attempt; null for an ordinary ride.
+  final String? attempt;
+
+  RideOptions copyWith({
+    bool? discovery,
+    bool? keepScreenOn,
+    String? Function()? attempt,
+  }) => RideOptions(
+    attempt: attempt == null ? this.attempt : attempt(),
     discovery: discovery ?? this.discovery,
     keepScreenOn: keepScreenOn ?? this.keepScreenOn,
   );

@@ -246,7 +246,8 @@ Helper: `is_group_member(g uuid)` — `security definer`, stable, checks `group_
 | location_shares | self | self, through `save_share()` / `stop_share()`; the phone makes the token and sends only its hash (ADR-019) |
 | share_access_logs | owner of the share | function only |
 | sos_events | self | function only |
-| blocks, reports | self | self |
+| blocks | self | insert through `block_rider()`, which also ends shared groups; delete: self |
+| reports | self | via `report_rider()` only |
 
 Server functions for rides: `sync_ride(p_ride, p_points)` (upload, rate-limited to 30 calls/min/user via `private.rate_hits`) and `my_ride_history(p_limit)` (security invoker; finished rides with a simplified GeoJSON route). Both are executable by `authenticated` only.
 
@@ -262,7 +263,7 @@ Server functions for the group map (ADR-021): `sync_ride` calls `private.publish
 - `live_positions`: the row is deleted when the ride ends. If the phone goes silent, members see its last place for 2 hours; the row itself goes after 12 hours, when somebody opens a group map (no cron job).
 - `realtime.messages` (what was broadcast to groups, including places): Supabase keeps it for 3 days and then drops that day's table. Only current members could read it, and the app never does.
 - `share_access_logs`: 90 days.
-- Account deletion: `auth.users` cascade removes everything.
+- Account deletion: `delete_my_account()` removes the `auth.users` row and cascades remove the rest. Groups led by the rider pass to the next member or go (trigger `profiles_leave_groups`); `cycling_groups.created_by` becomes null.
 
 ## Data volume estimate
 

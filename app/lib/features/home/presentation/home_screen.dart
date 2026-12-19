@@ -185,14 +185,16 @@ class HomeScreen extends ConsumerWidget {
                         onTap: () =>
                             context.push(Routes.liveGroup(groups.first.id)),
                       ),
-                    SettingsTile(
-                      icon: Icons.radar_rounded,
-                      title: 'Nearby riders',
-                      subtitle: nearby.isEmpty
-                          ? 'Only when you choose to be found'
-                          : '${nearby.length} riders around you',
-                      onTap: () => context.push(Routes.nearby),
-                    ),
+                    // Always empty until discovery is built (Stage 8).
+                    if (ref.watch(previewDataProvider))
+                      SettingsTile(
+                        icon: Icons.radar_rounded,
+                        title: 'Nearby riders',
+                        subtitle: nearby.isEmpty
+                            ? 'Only when you choose to be found'
+                            : '${nearby.length} riders around you',
+                        onTap: () => context.push(Routes.nearby),
+                      ),
                     SettingsTile(
                       icon: Icons.share_location_rounded,
                       title: sharing ? 'Sharing live' : 'Share live',
@@ -234,14 +236,14 @@ class _Page extends StatelessWidget {
 }
 
 /// Full-bleed photo with the one thing to do right now on top of it.
-class _Hero extends StatelessWidget {
+class _Hero extends ConsumerWidget {
   const _Hero({required this.photo, required this.unread, required this.child});
   final String photo;
   final int unread;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final height = (MediaQuery.sizeOf(context).height * 0.66).clamp(
       400.0,
       680.0,
@@ -267,18 +269,20 @@ class _Hero extends StatelessWidget {
                       onPressed: () => context.push(Routes.safety),
                       icon: const Icon(Icons.health_and_safety_outlined),
                     ),
-                    IconButton(
-                      tooltip: 'Notifications',
-                      color: AppColors.text,
-                      onPressed: () => context.push(Routes.notifications),
-                      icon: Badge(
-                        isLabelVisible: unread > 0,
-                        backgroundColor: AppColors.text,
-                        textColor: AppColors.ink,
-                        label: Text('$unread'),
-                        child: const Icon(Icons.notifications_none_rounded),
+                    // Always empty until push messages are built (Stage 8).
+                    if (ref.watch(previewDataProvider))
+                      IconButton(
+                        tooltip: 'Notifications',
+                        color: AppColors.text,
+                        onPressed: () => context.push(Routes.notifications),
+                        icon: Badge(
+                          isLabelVisible: unread > 0,
+                          backgroundColor: AppColors.text,
+                          textColor: AppColors.ink,
+                          label: Text('$unread'),
+                          child: const Icon(Icons.notifications_none_rounded),
+                        ),
                       ),
-                    ),
                   ],
                 ),
                 const Spacer(),

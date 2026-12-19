@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/di/providers.dart';
 import '../../../core/routing/router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/buttons.dart';
@@ -21,13 +22,16 @@ class GroupsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final groups = ref.watch(myGroupsProvider);
+    // Always empty until discovery is built (Stage 8).
+    final discovery = ref.watch(previewDataProvider);
     return Scaffold(
       appBar: AppBar(
         actions: [
-          TextButton(
-            onPressed: () => context.push(Routes.nearby),
-            child: const Text('Nearby riders'),
-          ),
+          if (discovery)
+            TextButton(
+              onPressed: () => context.push(Routes.nearby),
+              child: const Text('Nearby riders'),
+            ),
           const SizedBox(width: AppSpacing.sm),
         ],
       ),
@@ -56,13 +60,15 @@ class GroupsScreen extends ConsumerWidget {
               label: 'Join with a code',
               onPressed: () => _joinGroup(context, ref),
             ),
-            const SizedBox(height: AppSpacing.lg),
-            SettingsTile(
-              icon: Icons.radar_rounded,
-              title: 'Find riders on your route',
-              subtitle: 'Suggests riders heading the same way',
-              onTap: () => context.push(Routes.discovery),
-            ),
+            if (discovery) ...[
+              const SizedBox(height: AppSpacing.lg),
+              SettingsTile(
+                icon: Icons.radar_rounded,
+                title: 'Find riders on your route',
+                subtitle: 'Suggests riders heading the same way',
+                onTap: () => context.push(Routes.discovery),
+              ),
+            ],
             const SizedBox(height: AppSpacing.xxxl),
             const SectionHeader(title: 'Your groups'),
             groups.when(

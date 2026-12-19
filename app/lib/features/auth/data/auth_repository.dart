@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:logging/logging.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/config/links.dart';
 import 'google_account_sheet.dart';
 
 /// How far "Continue with Google" got.
@@ -107,12 +108,33 @@ class AuthRepository {
     );
   }
 
+  /// Only for [Links.reviewAccount]; riders have no password.
+  Future<void> signInWithPassword(String email, String password) =>
+      _client.auth.signInWithPassword(
+        email: email.trim().toLowerCase(),
+        password: password,
+      );
+
   Future<void> verifyCode({required String email, required String code}) async {
     await _client.auth.verifyOTP(
       email: email.trim().toLowerCase(),
       token: code.trim(),
       type: OtpType.email,
     );
+  }
+
+  /// Deletes the account and everything that belongs to it on the server.
+  Future<void> deleteAccount() => _client.rpc<void>('delete_my_account');
+
+  /// Ends the session on this phone only. The server's answer doesn't matter:
+  /// after [deleteAccount] it no longer knows the rider.
+  Future<void> forgetSession() async {
+    try {
+      await _sheet?.forget();
+      await _client.auth.signOut(scope: SignOutScope.local);
+    } catch (e) {
+      _log.info('Sign-out after deleting the account: $e');
+    }
   }
 
   Future<void> signOut() async {
@@ -145,6 +167,7 @@ String describeAuthError(Object e) {
     if (m.contains('signups not allowed') || m.contains('user not found')) {
       return 'No account found for this email. Create one instead.';
     }
+    if (e.code == 'invalid_credentials') return 'Wrong email or password.';
     if (m.contains('expired') || m.contains('invalid')) {
       return 'That code is wrong or has expired. Request a new one.';
     }

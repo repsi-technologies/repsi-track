@@ -8,6 +8,7 @@ import '../../../core/routing/router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/buttons.dart';
 import '../../../core/widgets/cards.dart';
+import '../../rides/application/background_access.dart';
 import '../../tracking/application/location_access_providers.dart';
 import '../../tracking/domain/location_access.dart';
 
@@ -53,20 +54,20 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
       _Kind.location,
       Icons.my_location_rounded,
       'Precise location',
-      'Records your route, speed and distance while a ride is active. With the screen locked, Android shows a "Ride in progress" notification and iOS shows the blue location pill.',
+      'REPSI TRACK collects your location to record your route, speed and distance during a ride you start, even when the app is closed or not in use. It stops when you finish the ride.',
     ),
     _Item(
       _Kind.notification,
       Icons.notifications_active_outlined,
       'Notifications',
-      'Ride status, group invitations, riders joining or leaving, and SOS alerts.',
+      'Shows "Ride in progress" while you ride, so you can see that it is still recording.',
       optional: true,
     ),
     _Item(
       _Kind.battery,
       Icons.battery_charging_full_rounded,
       'Unrestricted battery',
-      'Some phones (Xiaomi, Vivo, Oppo, Realme, Samsung) stop apps in the background. This keeps your ride recording.',
+      'Some phones (Xiaomi, Vivo, Oppo, Realme, Samsung) stop apps in the background. In the settings, tap Battery, then Unrestricted.',
       androidOnly: true,
       optional: true,
     ),
@@ -83,11 +84,6 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
         i,
   ];
 
-  static Permission _perm(_Kind k) => switch (k) {
-    _Kind.notification => Permission.notification,
-    _ => Permission.ignoreBatteryOptimizations,
-  };
-
   static LocationAccess _fromStatus(PermissionStatus s) => s.isGranted
       ? LocationAccess.granted
       : s.isPermanentlyDenied
@@ -98,8 +94,15 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
     if (k == _Kind.location) {
       return ref.read(locationAccessServiceProvider).check();
     }
+    if (k == _Kind.battery) {
+      return switch (await ref.read(backgroundAccessProvider).unrestricted()) {
+        true => LocationAccess.granted,
+        false => LocationAccess.denied,
+        null => LocationAccess.unsupported,
+      };
+    }
     try {
-      return _fromStatus(await _perm(k).status);
+      return _fromStatus(await Permission.notification.status);
     } catch (_) {
       return LocationAccess.unsupported;
     }
@@ -148,9 +151,13 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
       }
       return;
     }
+    if (item.kind == _Kind.battery) {
+      await ref.read(backgroundAccessProvider).request();
+      return; // Checked again when the rider comes back from the settings.
+    }
     final s = item.kind == _Kind.location
         ? await loc.request()
-        : _fromStatus(await _perm(item.kind).request());
+        : _fromStatus(await Permission.notification.request());
     if (mounted) setState(() => _status[item.kind] = s);
   }
 

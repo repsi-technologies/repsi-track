@@ -31,6 +31,7 @@ class RecorderState {
     required this.phase,
     this.rideId,
     this.startedAt,
+    this.attempt,
     this.pauses = const [],
     this.distanceM = 0,
     this.movingTime = Duration.zero,
@@ -55,6 +56,10 @@ class RecorderState {
   final RecorderPhase phase;
   final String? rideId;
   final DateTime? startedAt;
+
+  /// Name of the record attempt this ride is; null for an ordinary ride.
+  final String? attempt;
+  bool get isAttempt => attempt != null;
   final List<PauseSpan> pauses;
   final double distanceM;
   final Duration movingTime;
@@ -133,8 +138,11 @@ class RecorderState {
     pointCount: track.length,
   );
 
-  Duration elapsedAt(DateTime now) =>
-      startedAt == null ? Duration.zero : activeTime(startedAt!, now, pauses);
+  /// Time since the start without pauses. Nothing is ever deducted from a
+  /// record attempt.
+  Duration elapsedAt(DateTime now) => startedAt == null
+      ? Duration.zero
+      : activeTime(startedAt!, now, isAttempt ? const [] : pauses);
 
   RecorderState copyWith({
     RecorderPhase? phase,
@@ -153,6 +161,7 @@ class RecorderState {
     phase: phase ?? this.phase,
     rideId: rideId,
     startedAt: startedAt,
+    attempt: attempt,
     pauses: pauses ?? this.pauses,
     distanceM: metrics?.distanceM ?? distanceM,
     movingTime: metrics?.movingTime ?? movingTime,
@@ -180,12 +189,21 @@ class RideRecorder extends Notifier<RecorderState> {
   /// A recovered ride idle this long is offered for finishing, not resumed.
   static const staleAfter = Duration(hours: 6);
 
+  /// A record attempt may be off for a long sleep or a broken phone.
+  static const attemptStaleAfter = Duration(hours: 48);
+
   static const _speedSmoothing = 0.3;
 
   StreamSubscription<LocationSample>? _sub;
   RideMetrics _metrics = RideMetrics();
   final _track = <TrackPoint>[];
   bool _newSegment = false;
+
+  /// The location stream closed by itself.
+  bool _ended = false;
+
+  /// It reported an error, and nothing has come since.
+  bool _failed = false;
   Future<void> _queue = Future.value();
 
   @override
@@ -205,7 +223,10 @@ class RideRecorder extends Notifier<RecorderState> {
 
   /// Starts a new ride and the location stream. Call from the foreground
   /// (Start button): Android only allows starting the location service there.
-  Future<String> start({bool discovery = false}) async {
+  ///
+  /// [attempt] names a record attempt: no pauses, and recording carries on by
+  /// itself when the location comes back (ADR-022).
+  Future<String> start({bool discovery = false, String? attempt}) async {
     if (state.active) throw StateError('A ride is already in progress');
     final readiness = await _gps.checkReadiness();
     if (readiness != ProviderReadiness.ready) {
@@ -219,6 +240,7 @@ class RideRecorder extends Notifier<RecorderState> {
       startedAt: now,
       userId: ref.read(currentUserIdProvider),
       discovery: discovery,
+      attempt: attempt,
     );
     _metrics = RideMetrics();
     _track.clear();
@@ -226,6 +248,7 @@ class RideRecorder extends Notifier<RecorderState> {
       phase: RecorderPhase.recording,
       rideId: id,
       startedAt: now,
+      attempt: attempt,
       track: UnmodifiableListView(_track),
       caloriesKcal: _calories(),
     );
@@ -235,7 +258,7 @@ class RideRecorder extends Notifier<RecorderState> {
   }
 
   Future<void> pause() async {
-    if (state.phase != RecorderPhase.recording) return;
+    if (state.phase != RecorderPhase.recording || state.isAttempt) return;
     await _stopGps();
     final pauses = [...state.pauses, PauseSpan(_now())];
     await _store.setState(state.rideId!, RideStatus.paused, pauses, _now());
@@ -273,8 +296,25 @@ class RideRecorder extends Notifier<RecorderState> {
   Future<void> retryGps() async {
     if (state.phase == RecorderPhase.paused) return resume();
     if (state.phase != RecorderPhase.recording) return;
+    final issue = await _ensureLocation();
+    if (issue != null) {
+      state = state.copyWith(gpsIssue: () => issue);
+      return;
+    }
     state = state.copyWith(gpsIssue: () => null);
     _listen();
+  }
+
+  /// The app is on screen again, where Android lets the location service
+  /// start. Picks an attempt up again if the service had ended.
+  Future<void> onForeground() async {
+    bool broken() =>
+        state.isAttempt &&
+        state.phase == RecorderPhase.recording &&
+        (_ended || _failed);
+    if (!broken()) return;
+    if (await _gps.checkReadiness() != ProviderReadiness.ready) return;
+    if (broken()) _listen();
   }
 
   /// Before GPS restarts mid-ride: asks again for a location permission that
@@ -314,6 +354,11 @@ class RideRecorder extends Notifier<RecorderState> {
 
   /// Location failed mid-ride (permission revoked, GPS switched off): pause
   /// so the gap isn't counted, and say why (docs/08 field test 6).
+  ///
+  /// A record attempt isn't paused. Its location service stays alive, because
+  /// Android doesn't let an app in the background start it again. With Google
+  /// Play services its request outlives location being off; without them
+  /// geolocator drops the request, and [onForeground] starts a new one.
   Future<void> _pauseForIssue(String issue) async {
     if (state.phase == RecorderPhase.recording) await pause();
     state = state.copyWith(gpsIssue: () => issue);
@@ -334,7 +379,11 @@ class RideRecorder extends Notifier<RecorderState> {
     final summary = RideSummary(
       distanceM: _metrics.distanceM,
       movingTime: _metrics.movingTime,
-      elapsedTime: activeTime(state.startedAt!, end, pauses),
+      elapsedTime: activeTime(
+        state.startedAt!,
+        end,
+        state.isAttempt ? const [] : pauses,
+      ),
       avgSpeedMps: _metrics.avgSpeedMps,
       maxSpeedMps: _metrics.maxSpeedMps,
       elevationGainM: _metrics.elevationGainM,
@@ -376,7 +425,9 @@ class RideRecorder extends Notifier<RecorderState> {
       prev = p;
     }
     final lastSeen = points.isEmpty ? ride.startedAt : points.last.timeUtc;
-    final stale = _now().difference(lastSeen) > staleAfter;
+    final stale =
+        _now().difference(lastSeen) >
+        (ride.attempt == null ? staleAfter : attemptStaleAfter);
     var phase = ride.status == RideStatus.paused
         ? RecorderPhase.paused
         : RecorderPhase.recording;
@@ -391,6 +442,7 @@ class RideRecorder extends Notifier<RecorderState> {
       phase: phase,
       rideId: ride.id,
       startedAt: ride.startedAt.toUtc(),
+      attempt: ride.attempt,
       pauses: spans,
       track: UnmodifiableListView(_track),
       lastFix: points.isEmpty
@@ -406,21 +458,30 @@ class RideRecorder extends Notifier<RecorderState> {
 
   void _listen() {
     _sub?.cancel();
-    _newSegment = true;
+    _ended = _failed = false;
+    // An attempt has no pauses: a gap in it was ridden, or stood through.
+    _newSegment = !state.isAttempt || _metrics.last == null;
     _sub = _gps
         .start(TrackingProfile.moving)
         .listen(
           (s) => _queue = _queue
-              .then((_) => _onSample(s))
-              .catchError(
-                (Object e, StackTrace st) =>
-                    _log.severe('point not saved', e, st),
-              ),
+              .then((_) {
+                _failed = false;
+                return _onSample(s);
+              })
+              .catchError((Object e, StackTrace st) {
+                _log.severe('point not saved', e, st);
+                state = state.copyWith(
+                  gpsIssue: () => "Couldn't save your position. Check that the phone has free storage.",
+                );
+              }),
           onError: (Object e) {
+            _failed = true;
             _log.warning('location stream error: $e');
             _queue = _queue.then((_) => _pauseForIssue(_describe(e)));
           },
           onDone: () {
+            _ended = true;
             if (state.phase == RecorderPhase.recording && _sub != null) {
               _queue = _queue.then(
                 (_) => _pauseForIssue('Location updates stopped.'),
@@ -433,7 +494,12 @@ class RideRecorder extends Notifier<RecorderState> {
   Future<void> _onSample(LocationSample s) async {
     if (state.phase != RecorderPhase.recording) return;
     final fix = GeoPoint(s.lat, s.lng);
-    final reason = _filter.check(s, _metrics.last, checkJump: !_newSegment);
+    final reason = _filter.check(
+      s,
+      _metrics.last,
+      checkJump: !_newSegment,
+      keepStanding: state.isAttempt,
+    );
     if (reason != null) {
       state = state.copyWith(
         speedMps: reason == RejectReason.standing
@@ -445,6 +511,11 @@ class RideRecorder extends Notifier<RecorderState> {
       );
       return;
     }
+    final standing =
+        _metrics.last != null &&
+        !_newSegment &&
+        haversineM(_metrics.last!.lat, _metrics.last!.lng, s.lat, s.lng) <
+            _filter.minStepM;
     // Stored first; only then does it count (CLAUDE.md non-negotiable).
     await _store.insertPoint(state.rideId!, s);
     final p = TrackPoint.fromSample(s);
@@ -465,7 +536,7 @@ class RideRecorder extends Notifier<RecorderState> {
       speedMps: v == null ? null : _shownSpeed(v),
       lastFix: fix,
       lastFixAt: _now(),
-      lastMoveAt: _now(),
+      lastMoveAt: standing ? null : _now(),
       lastAccuracyM: s.accuracyM,
       gpsIssue: () => null,
     );

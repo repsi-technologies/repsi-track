@@ -19,6 +19,8 @@ class RideRecord {
     this.groupName,
     this.groupSize,
     this.elevationProfile = const [],
+    this.attempt,
+    this.onThisPhone = false,
   });
 
   final String id;
@@ -36,6 +38,12 @@ class RideRecord {
   final String? groupName;
   final int? groupSize;
   final List<double> elevationProfile;
+
+  /// Name of the record attempt this ride was.
+  final String? attempt;
+
+  /// Every recorded point is here, so the ride can be exported.
+  final bool onThisPhone;
 
   /// Shorter than this is a forgotten or indoor start, not a ride.
   static const minDistanceM = 50.0;

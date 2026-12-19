@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
+import '../../features/evidence/domain/log_entry.dart' show LogKind;
 import '../../features/sharing/domain/live_share.dart' show ShareLength;
 import 'tables.dart';
 
@@ -8,14 +9,16 @@ export 'tables.dart';
 
 part 'app_database.g.dart';
 
-@DriftDatabase(tables: [LocalRides, LocalPoints, LocalShares, Outbox])
+@DriftDatabase(
+  tables: [LocalRides, LocalPoints, LocalShares, Outbox, LocalLogEntries],
+)
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openDefault());
 
   static QueryExecutor _openDefault() => driftDatabase(name: 'repsi_track');
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -25,6 +28,11 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(localRides, localRides.userId);
       }
       if (from < 3) await m.createTable(localShares);
+      if (from < 4) {
+        await m.addColumn(localRides, localRides.attempt);
+        await m.createTable(localLogEntries);
+        await m.createIndex(localLogRideIdx);
+      }
     },
     beforeOpen: (details) async {
       // WAL keeps point writes cheap while the sync worker reads.
@@ -43,6 +51,19 @@ class AppDatabase extends _$AppDatabase {
           ))
           .get();
 
+  /// Everything on this phone that belongs to [userId], for good.
+  Future<void> deleteAllOf(String userId) => transaction(() async {
+    final rides = selectOnly(localRides)
+      ..addColumns([localRides.id])
+      ..where(ownedBy(localRides, userId));
+    await (delete(localPoints)..where((p) => p.rideId.isInQuery(rides))).go();
+    await (delete(
+      localLogEntries,
+    )..where((e) => e.rideId.isInQuery(rides))).go();
+    await (delete(localRides)..where((r) => ownedBy(r, userId))).go();
+    await (delete(localShares)..where((s) => s.userId.equals(userId))).go();
+  });
+
   /// Rides belonging to [userId], or not yet claimed by anyone.
   Expression<bool> ownedBy($LocalRidesTable r, String? userId) => userId == null
       ? const Constant(true)
@@ -57,7 +78,12 @@ class AppDatabase extends _$AppDatabase {
       ])
       ..addColumns([count])
       ..where(
-        localPoints.uploadState.equalsValue(UploadState.acked).not() &
+        // Not "anything but acked": that can't use the index, and this count
+        // runs again after every point of a ride of hundreds of thousands.
+        localPoints.uploadState.isInValues([
+              UploadState.pending,
+              UploadState.inflight,
+            ]) &
             ownedBy(localRides, userId),
       );
     return query.map((row) => row.read(count) ?? 0).watchSingle();

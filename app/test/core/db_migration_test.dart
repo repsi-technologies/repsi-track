@@ -1,6 +1,8 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:repsi_track/core/db/app_database.dart';
+import 'package:repsi_track/features/evidence/data/evidence_store.dart';
+import 'package:repsi_track/features/evidence/domain/log_entry.dart';
 import 'package:repsi_track/features/sharing/data/share_store.dart';
 import 'package:repsi_track/features/sharing/domain/live_share.dart';
 
@@ -81,4 +83,46 @@ void main() {
       expect((await store.active('u1', at))!.token, link.token);
     },
   );
+
+  test('v3 database (app v0.1.8) gets the ride log, keeps rides', () async {
+    final db = AppDatabase(
+      NativeDatabase.memory(
+        setup: (raw) {
+          raw.execute('''
+            CREATE TABLE local_rides (
+              id TEXT NOT NULL, status TEXT NOT NULL,
+              started_at INTEGER NOT NULL, ended_at INTEGER NULL,
+              summary_json TEXT NULL,
+              discovery_enabled INTEGER NOT NULL DEFAULT 0
+                CHECK (discovery_enabled IN (0, 1)),
+              sync_state TEXT NOT NULL DEFAULT 'pending',
+              updated_at INTEGER NOT NULL,
+              pauses_json TEXT NOT NULL DEFAULT '[]',
+              user_id TEXT NULL, PRIMARY KEY (id));
+          ''');
+          raw.execute(
+            "INSERT INTO local_rides (id, status, started_at, updated_at, user_id) "
+            "VALUES ('old', 'recording', 1700000000, 1700000000, 'u1')",
+          );
+          raw.execute('PRAGMA user_version = 3');
+        },
+      ),
+    );
+    addTearDown(db.close);
+
+    final ride = (await db.unfinishedRides('u1')).single;
+    expect(ride.attempt, isNull);
+    final log = EvidenceStore(db);
+    await log.addEntry(
+      'old',
+      LogEntry(
+        id: 'e1',
+        kind: LogKind.checkpoint,
+        at: DateTime.utc(2026, 12, 19),
+        distanceM: 5,
+        place: 'Nagpur',
+      ),
+    );
+    expect((await log.watchLog('old').first).single.place, 'Nagpur');
+  });
 }

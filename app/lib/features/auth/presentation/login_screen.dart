@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/config/links.dart';
 import '../../../core/routing/router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/buttons.dart';
@@ -19,14 +20,19 @@ class LoginScreen extends ConsumerStatefulWidget {
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _form = GlobalKey<FormState>();
   final _email = TextEditingController();
+  final _password = TextEditingController();
   bool _busy = false;
   String? _error;
 
   @override
   void dispose() {
     _email.dispose();
+    _password.dispose();
     super.dispose();
   }
+
+  bool get _withPassword =>
+      _email.text.trim().toLowerCase() == Links.reviewAccount;
 
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
@@ -35,6 +41,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _error = null;
     });
     try {
+      if (_withPassword) {
+        await ref
+            .read(authRepositoryProvider)!
+            .signInWithPassword(_email.text, _password.text);
+        return; // The router moves on once the session is there.
+      }
       await ref
           .read(authRepositoryProvider)!
           .sendCode(email: _email.text, createUser: false);
@@ -44,7 +56,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         );
       }
     } catch (e) {
-      setState(() => _error = describeAuthError(e));
+      if (mounted) setState(() => _error = describeAuthError(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -73,7 +85,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             keyboardType: TextInputType.emailAddress,
             autofillHints: const [AutofillHints.email],
             textInputAction: TextInputAction.go,
-            onFieldSubmitted: (_) => _submit(),
+            onFieldSubmitted: (_) => _withPassword ? null : _submit(),
+            onChanged: (_) => setState(() {}),
             validator: validateEmail,
             decoration: const InputDecoration(
               labelText: 'Email',
@@ -81,9 +94,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
           ),
         ),
+        if (_withPassword) ...[
+          const SizedBox(height: AppSpacing.md),
+          TextField(
+            controller: _password,
+            obscureText: true,
+            onSubmitted: (_) => _submit(),
+            decoration: const InputDecoration(
+              labelText: 'Password',
+              prefixIcon: Icon(Icons.lock_outline_rounded),
+            ),
+          ),
+        ],
         AuthErrorText(_error),
         const SizedBox(height: AppSpacing.xl),
-        PrimaryButton(label: 'Send code', loading: _busy, onPressed: _submit),
+        PrimaryButton(
+          label: _withPassword ? 'Sign in' : 'Send code',
+          loading: _busy,
+          onPressed: _submit,
+        ),
         const SizedBox(height: AppSpacing.xxl),
         const SocialSignIn(),
       ],

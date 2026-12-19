@@ -33,6 +33,7 @@ Devices: 1 Xiaomi/Redmi, 1 Samsung, 1 Vivo/Oppo/Realme, 1 Pixel or Motorola, 1 i
 | 12 | Expired / guessed token | "no longer available", nothing leaked |
 | 13 | SOS trigger + cancel | contacts get message; cancel sends follow-up |
 | 14 | Distance accuracy, measured 10 km loop | within 3 % of reference device |
+| 15 | Record attempt, 48 h on the rider's own phone and power bank, screen off, next to a GPS computer; include a reboot, location off/on and an overnight stop | no gap > 2 min except the planned ones; distance within 3 %; GPX opens in another app, KML in Google Earth. **Required before anyone relies on it for a record** |
 
 Record each run in `docs/field-tests/YYYY-MM-DD-<device>.md` (device, OS, settings, result, GPX export).
 
@@ -56,6 +57,7 @@ Stages 4–5 are the critical path; if they slip, cut from stage 9 (SMS → push
 
 ## Store compliance checklist (start in Stage 2, finish in Stage 11)
 
+- **Google Play: everything is in docs/09.**
 - Play Console: foreground-service type declaration (location) with video of the user-initiated ride; Data safety form (precise location, shared with group/share viewers); prominent disclosure screen before location permission.
 - App Store: purpose strings, background mode justification, privacy nutrition label, account deletion in-app.
 - Privacy policy covering location sharing, retention (doc 03), and deletion.

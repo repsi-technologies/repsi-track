@@ -149,3 +149,26 @@ Stage 7: members of a group see each other move on the map. The earlier plan was
 - **Costs:** every place counts as one Realtime message per group plus one per phone that listens. Ten riders who all watch the map for two hours make about 200,000; the free plan includes 2 million a month. Uploading every 4 s for a whole ride uses more battery than every 30 s; not measured yet (field test 1).
 - **Limits:** a place goes to every active group the rider is in, not to one chosen for the ride. Someone blocked during a ride still sees the group until one of the two leaves; there is no screen for blocking yet. What was broadcast stays in Supabase's `realtime.messages` for 3 days, readable only by current members.
 - **Revisit** if groups grow beyond some 20 riders, or if battery tests show the faster uploads cost too much.
+
+## ADR-022 Record attempts: a clock that never stops, a log, and GPX/KML files — Accepted (2026-12-19)
+A rider wants to use the app for a Guinness World Records attempt, Kashmir to Kanyakumari (about 3,600 km; the listed record is 8 days 1 h 39 min). The rules they were sent ask for GPS tracking of the whole journey, `.kml` or `.gpx` files with timestamped points, and total elapsed time with nothing deducted.
+- **A switch on the start screen**, not a separate mode: `local_rides.attempt` holds the name. Such a ride has no Pause and no Discard, shows time since the start, and is only offered for finishing after 48 h without a fix (ordinary rides: 6 h).
+- **Recording doesn't pause itself** when location fails. See docs/04 → Record attempts.
+- **The log** (`local_log_entries`): checkpoint, break, incident, witness. Time, place and distance are taken at the tap. No place is saved without a current GPS signal. Entries can't be edited or deleted: it is evidence.
+- **Export** works offline, during the ride too, for any ride on this phone: GPX 1.1, KML 2.2 (`gx:Track`, a time for every point) and a log book as CSV. Made from the stored points, never from the smoothed map line. Gaps of 2 minutes or more split the track and are listed; nothing is filled in.
+- **No hidden zone in the files.** They are the rider's own, and need the exact start and finish; the screen says so.
+- **Limits:** the log is only on the phone until it is exported. Witness signatures, photos and video are up to the rider. The rules say "accurate, professional GPS tracking device": whether a phone counts is for the record organisation to decide, so the app advises asking first and carrying a second tracker.
+- **Revisit:** uploading the log, and the server's route line for rides of this length (`sync_ride` rebuilds it from all points on every batch after the finish; not tested with 300,000).
+
+## ADR-023 What Google Play requires: deleting, blocking, reporting, battery — Accepted (2026-12-19)
+The steps and form answers are in docs/09.
+- **Delete account** in the app and by email (`/delete-account/`). `delete_my_account()` deletes the row in `auth.users`; everything else follows by cascade. A trigger hands groups over to the member who joined first, or deletes them if nobody is left. Before this, deleting a rider who had made a group failed. The phone's copy goes only after the server has confirmed.
+- **Block = no shared group.** Members of a group see each other's place over one common channel, so one rider can't be filtered out for another. A block therefore ends the groups the two share: the leader takes the other rider out, anyone else leaves. Joining again is refused for as long as the block stands.
+- **Report** goes through `report_rider()`: only about someone from the same group, 20 a day. Reports are read in the Supabase dashboard; there is no admin screen.
+- **Battery:** `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` is gone. Play allows that one-tap prompt only where an app's core function breaks without it, and refuses many. The app opens its own settings page instead and says what to tap.
+- **No Android backup** (`allowBackup="false"`): rides and the session would otherwise go to the rider's Google Drive. Rides come back from the server; the log of a record attempt doesn't, so it must be exported.
+- **Review account:** Play demands a login that skips one-time codes. One fixed address (`Links.reviewAccount`) gets a password field; riders still have no passwords.
+- **Nothing unfinished in a release:** Nearby riders, group suggestions and notifications have no data behind them until Stage 8, so release builds don't link to them. "Coming later" rows are gone too (amends ADR-017).
+- **Adults only (18+)**, because the app shows live positions to other people, and Indian law asks for a parent's verifiable consent below 18.
+- **Versions:** Play builds start at 1.0.0 with a build number made from the version (10000 and up), always above the GitHub run numbers.
+- **No internet is said, not spun:** a failed load is tried twice more (`retryLoad`) and then shows *Try again*. Before, two layers of retries showed a spinner for minutes.

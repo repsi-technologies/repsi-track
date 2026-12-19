@@ -21,11 +21,12 @@ import 'track_point.dart';
 RouteLine buildRouteLine(
   List<TrackPoint> track, {
   List<PauseSpan> pauses = const [],
+  double simplifyM = _simplifyM,
 }) {
   final parts = <List<GeoPoint>>[];
   var run = <TrackPoint>[];
   void close() {
-    if (run.isNotEmpty) parts.add(_draw(run));
+    if (run.isNotEmpty) parts.add(_draw(run, simplifyM));
     run = [];
   }
 
@@ -55,7 +56,7 @@ const _lostM = 150.0;
 const _accel = 1.8;
 const _simplifyM = 1.0;
 
-List<GeoPoint> _draw(List<TrackPoint> run) {
+List<GeoPoint> _draw(List<TrackPoint> run, double simplifyM) {
   final lat0 = run.first.lat, lng0 = run.first.lng;
   final perLat = earthRadiusM * math.pi / 180;
   final perLng = perLat * math.cos(lat0 * math.pi / 180);
@@ -69,7 +70,7 @@ List<GeoPoint> _draw(List<TrackPoint> run) {
       ),
   ];
   pts = _withoutStandingStill(_withoutSpikes(pts));
-  final line = _simplify(_smooth(pts));
+  final line = _simplify(_smooth(pts), simplifyM);
   return [
     for (final (x, y) in line) GeoPoint(lat0 + y / perLat, lng0 + x / perLng),
   ];
@@ -169,14 +170,14 @@ List<(double, double)> _smooth(List<_Fix> p) {
 }
 
 /// Douglas–Peucker without recursion (a day's ride has thousands of points).
-List<(double, double)> _simplify(List<(double, double)> p) {
+List<(double, double)> _simplify(List<(double, double)> p, double withinM) {
   if (p.length < 3) return p;
   final keep = List<bool>.filled(p.length, false);
   keep[0] = keep[p.length - 1] = true;
   final todo = [(0, p.length - 1)];
   while (todo.isNotEmpty) {
     final (from, to) = todo.removeLast();
-    var worst = _simplifyM, at = -1;
+    var worst = withinM, at = -1;
     for (var i = from + 1; i < to; i++) {
       final d = _toSegment(p[i], p[from], p[to]);
       if (d > worst) (worst, at) = (d, i);
@@ -200,4 +201,71 @@ double _toSegment((double, double) p, (double, double) a, (double, double) b) {
       ? 0.0
       : (((p.$1 - a.$1) * dx + (p.$2 - a.$2) * dy) / len2).clamp(0.0, 1.0);
   return _dist(p.$1, p.$2, a.$1 + t * dx, a.$2 + t * dy);
+}
+
+/// The line of a ride of any length, worked out piece by piece.
+///
+/// Smoothing the whole track again for every fix is fine for a day's ride but
+/// not for one of 300,000 points. Full pieces are drawn once and kept, a little
+/// coarser than the newest, which stays exactly as [buildRouteLine] draws it.
+class GrowingRouteLine {
+  GrowingRouteLine({this.pieceLength = 2000});
+
+  /// Points per finished piece. Shorter rides are one piece.
+  final int pieceLength;
+
+  String? _rideId;
+  int _done = 0; // index of the point the newest piece starts with
+  final _parts = <List<GeoPoint>>[];
+
+  RouteLine build(
+    String? rideId,
+    List<TrackPoint> track,
+    List<PauseSpan> pauses,
+  ) {
+    if (rideId != _rideId || track.length <= _done) {
+      _rideId = rideId;
+      _done = 0;
+      _parts.clear();
+    }
+    // The newest piece has 1 to 2 lengths, so the part just ridden is never
+    // the coarse one.
+    while (track.length - _done > 2 * pieceLength) {
+      final end = _done + pieceLength;
+      _join(
+        _parts,
+        buildRouteLine(
+          track.sublist(_done, end + 1),
+          pauses: pauses,
+          simplifyM: _coarseM,
+        ).parts,
+        joined: _done > 0,
+      );
+      _done = end;
+    }
+    final tail = buildRouteLine(
+      _done == 0 ? track : track.sublist(_done),
+      pauses: pauses,
+    );
+    if (_parts.isEmpty) return tail;
+    final all = [..._parts];
+    _join(all, tail.parts, joined: true);
+    return RouteLine(all);
+  }
+
+  static const _coarseM = 5.0;
+
+  /// Pieces share their border point: the stretch goes on across it.
+  static void _join(
+    List<List<GeoPoint>> to,
+    List<List<GeoPoint>> more, {
+    required bool joined,
+  }) {
+    if (joined && to.isNotEmpty && more.isNotEmpty) {
+      to.last = [...to.last, ...more.first.skip(1)];
+      to.addAll(more.skip(1));
+    } else {
+      to.addAll(more);
+    }
+  }
 }
