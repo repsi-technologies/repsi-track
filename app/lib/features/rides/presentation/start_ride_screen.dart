@@ -8,6 +8,9 @@ import '../../../core/routing/router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/buttons.dart';
 import '../../../core/widgets/cards.dart';
+import '../../../core/widgets/map_view.dart';
+import '../../sharing/application/share_controller.dart';
+import '../../sharing/presentation/share_link.dart';
 import '../../tracking/application/location_access_providers.dart';
 import '../../tracking/application/ride_recorder.dart';
 import '../../tracking/application/tracking_providers.dart';
@@ -25,6 +28,8 @@ class StartRideScreen extends ConsumerWidget {
     final preview = ref.watch(previewDataProvider);
 
     final canRecord = ref.watch(recordingSupportedProvider);
+    final sharing = ref.watch(shareControllerProvider);
+    final here = pre.value?.position;
 
     Future<void> start() async {
       final messenger = ScaffoldMessenger.of(context);
@@ -78,6 +83,20 @@ class StartRideScreen extends ConsumerWidget {
                           : 'NOT READY YET',
                       style: t.displayLarge,
                     ),
+                    if (here != null) ...[
+                      const SizedBox(height: AppSpacing.xl),
+                      SizedBox(
+                        height: 180,
+                        child: RepsiMap(
+                          // A new place needs a new camera.
+                          key: ValueKey(here),
+                          center: here,
+                          zoom: 14.5,
+                          me: here,
+                          interactive: false,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: AppSpacing.xxl),
                     pre.when(
                       loading: () => const InfoRow(
@@ -124,6 +143,17 @@ class StartRideScreen extends ConsumerWidget {
                     ],
                     const SizedBox(height: AppSpacing.section),
                     const SectionHeader(title: 'This ride'),
+                    if (sharing.canShare) ...[
+                      SettingsTile(
+                        icon: Icons.share_location_rounded,
+                        title: sharing.sharing ? 'Sharing live' : 'Share live',
+                        subtitle: sharing.sharing
+                            ? 'Your link goes live when you start'
+                            : 'Send a link now; it goes live when you start',
+                        onTap: () => shareLiveNow(context, ref),
+                      ),
+                      const Divider(),
+                    ],
                     SwitchListTile(
                       value: opts.keepScreenOn,
                       onChanged: (v) => ref

@@ -1,17 +1,19 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
-import '../models/geo_point.dart';
+import '../models/route_line.dart';
 import '../theme/app_theme.dart';
 
-/// Lightweight route thumbnail (no tiles) for lists. Draws the polyline
-/// normalised into the box.
+/// Lightweight route thumbnail (no tiles) for lists: the route's shape, north
+/// up, fitted into the box. Nothing is drawn across a jump.
 class RouteSketch extends StatelessWidget {
   const RouteSketch({
     super.key,
     required this.route,
     this.size = const Size(72, 72),
   });
-  final List<GeoPoint> route;
+  final RouteLine route;
   final Size size;
 
   @override
@@ -21,20 +23,24 @@ class RouteSketch extends StatelessWidget {
 
 class _RoutePainter extends CustomPainter {
   _RoutePainter(this.route);
-  final List<GeoPoint> route;
+  final RouteLine route;
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (route.length < 2) return;
-    var minLat = route.first.lat,
+    final first = route.start;
+    if (first == null || route.points.length < 2) return;
+    // A degree of longitude is shorter than one of latitude.
+    final squash = math.cos(first.lat * math.pi / 180);
+    var minLat = first.lat,
         maxLat = minLat,
-        minLng = route.first.lng,
+        minLng = first.lng * squash,
         maxLng = minLng;
-    for (final p in route) {
+    for (final p in route.points) {
+      final lng = p.lng * squash;
       if (p.lat < minLat) minLat = p.lat;
       if (p.lat > maxLat) maxLat = p.lat;
-      if (p.lng < minLng) minLng = p.lng;
-      if (p.lng > maxLng) maxLng = p.lng;
+      if (lng < minLng) minLng = lng;
+      if (lng > maxLng) maxLng = lng;
     }
     const pad = 4.0;
     final w = size.width - pad * 2, h = size.height - pad * 2;
@@ -45,12 +51,14 @@ class _RoutePainter extends CustomPainter {
         dy = pad + (h - spanLat * scale) / 2;
 
     final path = Path();
-    for (var i = 0; i < route.length; i++) {
-      final o = Offset(
-        dx + (route[i].lng - minLng) * scale,
-        dy + (maxLat - route[i].lat) * scale,
-      );
-      i == 0 ? path.moveTo(o.dx, o.dy) : path.lineTo(o.dx, o.dy);
+    for (final part in route.parts) {
+      for (final (i, p) in part.indexed) {
+        final o = Offset(
+          dx + (p.lng * squash - minLng) * scale,
+          dy + (maxLat - p.lat) * scale,
+        );
+        i == 0 ? path.moveTo(o.dx, o.dy) : path.lineTo(o.dx, o.dy);
+      }
     }
     canvas.drawPath(
       path,

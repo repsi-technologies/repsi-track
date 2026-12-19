@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/di/providers.dart';
+import '../../../core/prefs/ride_prefs.dart';
 import '../../../core/preview/sample_data.dart';
 import '../../../core/routing/router.dart';
 import '../../../core/theme/app_theme.dart';
@@ -20,6 +21,8 @@ import '../../../core/widgets/status.dart';
 import '../../groups/application/auto_join_controller.dart';
 import '../../groups/application/groups_providers.dart';
 import '../../groups/domain/group_models.dart';
+import '../../sharing/application/share_controller.dart';
+import '../../sharing/presentation/share_link.dart';
 import '../../tracking/application/ride_recorder.dart';
 import '../../tracking/application/tracking_providers.dart';
 import '../application/device_status.dart';
@@ -43,6 +46,9 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
   Duration _previewExtra = Duration.zero;
   Timer? _tick;
   bool _busy = false;
+
+  /// Longest moving time shown; the estimate between fixes never steps back.
+  Duration _shownMoving = Duration.zero;
 
   late final ScreenWake _setWake;
   late final AppLifecycleListener _lifecycle;
@@ -136,7 +142,53 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
     if (mounted) context.go(Routes.home);
   }
 
+  /// A ride that never got going (indoors, started by mistake) would only
+  /// add an empty row to the history.
+  Future<void> _nothingRecorded() => showModalBottomSheet<void>(
+    context: context,
+    builder: (ctx) => Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.xxl,
+        0,
+        AppSpacing.xxl,
+        AppSpacing.xxl,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Nothing to save yet',
+            style: Theme.of(ctx).textTheme.headlineMedium,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            'You haven\'t moved far enough for a ride. Under open sky, GPS usually starts within a minute.',
+            style: Theme.of(ctx).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: AppSpacing.xxl),
+          PrimaryButton(
+            label: 'Keep riding',
+            onPressed: () => Navigator.of(ctx).pop(),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          SecondaryButton(
+            label: 'End without saving',
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              _discard();
+            },
+          ),
+        ],
+      ),
+    ),
+  );
+
   Future<void> _confirmFinish() async {
+    if (_real &&
+        ref.read(rideRecorderProvider).distanceM < RideRecord.minDistanceM) {
+      return _nothingRecorded();
+    }
     await showModalBottomSheet<void>(
       context: context,
       builder: (ctx) => Padding(
@@ -218,27 +270,40 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
   /// Snapshot of the real ride for the shared UI below.
   LiveRideSnapshot _snapshot(RecorderState rec, DateTime now) {
     final paused = rec.phase == RecorderPhase.paused;
-    final fresh =
-        rec.lastFixAt != null &&
-        now.difference(rec.lastFixAt!) < const Duration(seconds: 15);
+    final fresh = rec.hasSignal(now);
+    final standing = rec.standsStill(now);
+    final battery = ref.watch(batteryProvider).value;
     return LiveRideSnapshot(
-      elapsed: rec.elapsedAt(now),
+      elapsed: ref.watch(ridePrefsProvider).autoPause
+          ? _movingClock(rec, now)
+          : rec.elapsedAt(now),
       distanceM: rec.distanceM,
-      speedMps: paused || !fresh ? 0 : rec.speedMps,
+      speedMps: paused || !fresh || standing ? 0 : rec.speedMps,
       avgSpeedMps: rec.avgSpeedMps,
       maxSpeedMps: rec.maxSpeedMps,
       elevationGainM: rec.elevationGainM,
       caloriesKcal: rec.caloriesKcal,
-      route: rec.route,
+      route: ref.watch(liveRouteProvider),
       lastFix: rec.lastFix,
       gpsAccuracyM: fresh ? rec.lastAccuracyM : null,
       online: ref.watch(networkStatusProvider).value?.online ?? false,
-      batteryPct: ref.watch(batteryLevelProvider).value,
+      batteryPct: battery?.percent,
+      charging: battery?.charging ?? false,
       pendingPoints: ref.watch(pendingPointCountProvider).value ?? 0,
       lastSync: ref.watch(syncControllerProvider).lastSyncAt,
       groupRiders: 0,
       paused: paused,
+      standing: standing,
     );
+  }
+
+  Duration _movingClock(RecorderState rec, DateTime now) {
+    final t = rec.movingAt(now);
+    // A new ride starts over.
+    if (t > _shownMoving || _shownMoving - t > const Duration(seconds: 5)) {
+      _shownMoving = t;
+    }
+    return _shownMoving;
   }
 
   @override
@@ -267,6 +332,10 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
               .toList();
 
     final autoJoined = real ? ref.watch(autoJoinProvider) : null;
+    final sharing = ref.watch(shareControllerProvider).sharing;
+    final offline =
+        real && ref.watch(networkStatusProvider).value?.online == false;
+    final options = ref.watch(rideOptionsProvider);
     final banners = <Widget>[
       if (!real)
         const PreviewBanner(
@@ -302,10 +371,28 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
           icon: Icons.satellite_alt_rounded,
           text: 'Finding GPS. Recording starts with the first good fix.',
         )
-      else if (rec.recovered)
+      else if (rec.recoveredAt != null &&
+          now.difference(rec.recoveredAt!) < const Duration(minutes: 1))
         const _Notice(
           icon: Icons.restore_rounded,
           text: 'Ride recovered after the app closed. Nothing was lost.',
+        )
+      else if (ride.batteryLow && options.keepScreenOn)
+        _Notice(
+          icon: Icons.battery_alert_rounded,
+          text:
+              'Battery at ${ride.batteryPct}%. Letting the screen turn off saves the most; recording goes on.',
+          action: 'Let it',
+          onAction: () => ref
+              .read(rideOptionsProvider.notifier)
+              .set(options.copyWith(keepScreenOn: false)),
+        )
+      else if (offline)
+        _Notice(
+          icon: Icons.cloud_off_rounded,
+          text: sharing
+              ? 'No internet. Your ride records on this phone. People following you see it when you reconnect.'
+              : 'No internet. Your ride records on this phone and uploads later.',
         ),
     ];
 
@@ -331,7 +418,7 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
                     route: ride.route,
                     me: ride.position,
                     follow: true,
-                    start: ride.route.isEmpty ? null : ride.route.first,
+                    start: ride.route.start,
                     riders: [
                       for (final m in members)
                         if (m.position != null)
@@ -416,7 +503,8 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
               onGroup: () => context.push(
                 real ? Routes.groups : Routes.liveGroup('preview'),
               ),
-              onShare: () => context.push(Routes.share),
+              sharing: sharing,
+              onShare: () => shareLiveNow(context, ref),
             ),
           ],
         ),
@@ -478,7 +566,7 @@ class _StatusStrip extends StatelessWidget {
     return Semantics(
       button: true,
       label:
-          '${gps.label}, ${ride.online ? 'online' : 'offline'}, battery ${ride.batteryPct == null ? 'unknown' : '${ride.batteryPct} percent'}. Tap for details',
+          '${gps.label}${ride.gpsAccuracyM == null ? '' : ', within ${ride.gpsAccuracyM!.round()} metres'}, ${ride.online ? 'online' : 'offline'}, battery ${ride.batteryPct == null ? 'unknown' : '${ride.batteryPct} percent${ride.batteryLow ? ', low' : ''}'}. Tap for details',
       excludeSemantics: true,
       child: Material(
         color: AppColors.ink,
@@ -492,29 +580,44 @@ class _StatusStrip extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
                 _Chip(
-                  icon: Icons.gps_fixed_rounded,
-                  label: 'GPS',
-                  color: gps.color,
+                  mark: SignalBars(quality: gps),
+                  label: ride.gpsAccuracyM == null
+                      ? 'No GPS'
+                      : '±${ride.gpsAccuracyM!.round()} m',
                 ),
                 _Chip(
-                  icon: ride.online
-                      ? Icons.cloud_done_outlined
-                      : Icons.cloud_off_rounded,
+                  mark: Icon(
+                    ride.online
+                        ? Icons.cloud_done_outlined
+                        : Icons.cloud_off_rounded,
+                    size: 16,
+                    color: ride.online ? AppColors.text : AppColors.warning,
+                  ),
                   label: ride.online ? 'Online' : 'Offline',
-                  color: ride.online ? AppColors.text : AppColors.warning,
                 ),
-                _Chip(
-                  icon: Icons.battery_5_bar_rounded,
-                  label: ride.batteryPct == null ? '?' : '${ride.batteryPct}%',
-                  color: (ride.batteryPct ?? 100) < 15
-                      ? AppColors.danger
-                      : AppColors.text,
-                ),
+                if (ride.batteryPct != null)
+                  _Chip(
+                    mark: Icon(
+                      ride.charging
+                          ? Icons.battery_charging_full_rounded
+                          : ride.batteryLow
+                          ? Icons.battery_alert_rounded
+                          : Icons.battery_5_bar_rounded,
+                      size: 16,
+                      color: ride.batteryLow
+                          ? AppColors.danger
+                          : AppColors.text,
+                    ),
+                    label: '${ride.batteryPct}%',
+                  ),
                 if (ride.groupRiders > 0)
                   _Chip(
-                    icon: Icons.groups_2_rounded,
+                    mark: const Icon(
+                      Icons.groups_2_rounded,
+                      size: 16,
+                      color: AppColors.text,
+                    ),
                     label: '${ride.groupRiders}',
-                    color: AppColors.text,
                   ),
               ],
             ),
@@ -526,10 +629,9 @@ class _StatusStrip extends StatelessWidget {
 }
 
 class _Chip extends StatelessWidget {
-  const _Chip({required this.icon, required this.label, required this.color});
-  final IconData icon;
+  const _Chip({required this.mark, required this.label});
+  final Widget mark;
   final String label;
-  final Color color;
 
   @override
   Widget build(BuildContext context) => Flexible(
@@ -538,8 +640,8 @@ class _Chip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 16, color: color),
-          const SizedBox(width: 4),
+          mark,
+          const SizedBox(width: 5),
           Text(
             label,
             style: Theme.of(context).textTheme.labelMedium
@@ -560,6 +662,7 @@ class _RidePanel extends StatelessWidget {
     required this.onPause,
     required this.onFinish,
     required this.onGroup,
+    required this.sharing,
     required this.onShare,
   });
 
@@ -570,6 +673,7 @@ class _RidePanel extends StatelessWidget {
   final VoidCallback onPause;
   final VoidCallback onFinish;
   final VoidCallback onGroup;
+  final bool sharing;
   final VoidCallback onShare;
 
   @override
@@ -595,12 +699,18 @@ class _RidePanel extends StatelessWidget {
             Row(
               children: [
                 SlashMark(
-                  color: paused ? AppColors.textMuted : AppColors.flame,
+                  color: paused || ride.standing
+                      ? AppColors.textMuted
+                      : AppColors.flame,
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
-                    paused ? 'PAUSED' : 'RECORDING',
+                    paused
+                        ? 'PAUSED'
+                        : ride.standing
+                        ? 'STANDING STILL'
+                        : 'RECORDING',
                     style: t.titleMedium,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -703,7 +813,16 @@ class _RidePanel extends StatelessWidget {
                 Expanded(
                   child: TextButton(
                     onPressed: onShare,
-                    child: const Text('Share live'),
+                    child: sharing
+                        ? const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              SlashMark(height: 12),
+                              SizedBox(width: AppSpacing.sm),
+                              Flexible(child: Text('Sharing live')),
+                            ],
+                          )
+                        : const Text('Share live'),
                   ),
                 ),
               ],

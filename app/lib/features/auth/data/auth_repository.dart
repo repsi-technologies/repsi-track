@@ -5,14 +5,29 @@ import 'package:http/http.dart' as http;
 import 'package:logging/logging.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// Email one-time-code sign-in (ADR-007). Google is added once an OAuth
-/// client is configured in Google Cloud + Supabase.
+import 'google_account_sheet.dart';
+
+/// How far "Continue with Google" got.
+enum GoogleStep {
+  /// Signed in without leaving the app.
+  signedIn,
+
+  /// Google is open in the browser; the session arrives with the return link.
+  inBrowser,
+
+  /// The rider closed Google's account sheet.
+  dismissed,
+}
+
+/// Email one-time-code and Google sign-in (ADR-007, ADR-020).
 class AuthRepository {
-  /// [_url] and [_key] are the Supabase URL and publishable key.
-  AuthRepository(this._client, this._url, this._key);
+  /// [_url] and [_key] are the Supabase URL and publishable key. [_sheet] is
+  /// Google's account sheet, where the platform has one.
+  AuthRepository(this._client, this._url, this._key, [this._sheet]);
   final SupabaseClient _client;
   final String _url;
   final String _key;
+  final GoogleAccountSheet? _sheet;
 
   /// Mobile apps return from the browser through this deep link
   /// (AndroidManifest intent-filter / iOS CFBundleURLTypes).
@@ -36,8 +51,27 @@ class AuthRepository {
     return (body['external'] as Map<String, dynamic>?)?['google'] == true;
   }
 
+  /// Android shows Google's account sheet over the app. Where it can't be
+  /// shown, and on every other platform, Google opens in the browser.
+  Future<GoogleStep> signInWithGoogle() async {
+    switch (await _sheet?.pick()) {
+      case SheetAccount(:final idToken, :final rawNonce):
+        await _client.auth.signInWithIdToken(
+          provider: OAuthProvider.google,
+          idToken: idToken,
+          nonce: rawNonce,
+        );
+        return GoogleStep.signedIn;
+      case SheetDismissed():
+        return GoogleStep.dismissed;
+      case SheetUnavailable() || null:
+        await _signInInBrowser();
+        return GoogleStep.inBrowser;
+    }
+  }
+
   /// Opens Google in the browser; the session arrives via [authChanges].
-  Future<void> signInWithGoogle() async {
+  Future<void> _signInInBrowser() async {
     await _client.auth.signInWithOAuth(
       OAuthProvider.google,
       // Trailing slash so the origin matches the `https://host/**` entries
@@ -81,7 +115,10 @@ class AuthRepository {
     );
   }
 
-  Future<void> signOut() => _client.auth.signOut();
+  Future<void> signOut() async {
+    await _sheet?.forget();
+    await _client.auth.signOut();
+  }
 }
 
 /// Turns Supabase auth errors into short, user-facing sentences.

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/models/geo_point.dart';
+import '../../../core/models/route_line.dart';
 import '../domain/ride_models.dart';
 import 'local_ride_mapper.dart';
 
@@ -36,7 +37,7 @@ class RideHistoryRepository {
       elevationGainM: d('elevation_gain_m'),
       elevationLossM: d('elevation_loss_m'),
       caloriesKcal: (r['calories_kcal'] as num?)?.toInt(),
-      route: routeFromGeoJson(r['route_geojson'] as String?),
+      route: RouteLine.through(routeFromGeoJson(r['route_geojson'] as String?)),
     );
   }
 

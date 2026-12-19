@@ -1412,6 +1412,730 @@ class LocalPointsCompanion extends UpdateCompanion<LocalPoint> {
   }
 }
 
+class $LocalSharesTable extends LocalShares
+    with TableInfo<$LocalSharesTable, LocalShare> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalSharesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _tokenMeta = const VerificationMeta('token');
+  @override
+  late final GeneratedColumn<String> token = GeneratedColumn<String>(
+    'token',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _rideIdMeta = const VerificationMeta('rideId');
+  @override
+  late final GeneratedColumn<String> rideId = GeneratedColumn<String>(
+    'ride_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<ShareLength, String> length =
+      GeneratedColumn<String>(
+        'length',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<ShareLength>($LocalSharesTable.$converterlength);
+  static const VerificationMeta _showNameMeta = const VerificationMeta(
+    'showName',
+  );
+  @override
+  late final GeneratedColumn<bool> showName = GeneratedColumn<bool>(
+    'show_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("show_name" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _showNumbersMeta = const VerificationMeta(
+    'showNumbers',
+  );
+  @override
+  late final GeneratedColumn<bool> showNumbers = GeneratedColumn<bool>(
+    'show_numbers',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("show_numbers" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _showRouteMeta = const VerificationMeta(
+    'showRoute',
+  );
+  @override
+  late final GeneratedColumn<bool> showRoute = GeneratedColumn<bool>(
+    'show_route',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("show_route" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _expiresAtMeta = const VerificationMeta(
+    'expiresAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> expiresAt = GeneratedColumn<DateTime>(
+    'expires_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _syncedMeta = const VerificationMeta('synced');
+  @override
+  late final GeneratedColumn<bool> synced = GeneratedColumn<bool>(
+    'synced',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("synced" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _stoppedMeta = const VerificationMeta(
+    'stopped',
+  );
+  @override
+  late final GeneratedColumn<bool> stopped = GeneratedColumn<bool>(
+    'stopped',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("stopped" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    userId,
+    token,
+    rideId,
+    length,
+    showName,
+    showNumbers,
+    showRoute,
+    createdAt,
+    expiresAt,
+    synced,
+    stopped,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_shares';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalShare> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('user_id')) {
+      context.handle(
+        _userIdMeta,
+        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_userIdMeta);
+    }
+    if (data.containsKey('token')) {
+      context.handle(
+        _tokenMeta,
+        token.isAcceptableOrUnknown(data['token']!, _tokenMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_tokenMeta);
+    }
+    if (data.containsKey('ride_id')) {
+      context.handle(
+        _rideIdMeta,
+        rideId.isAcceptableOrUnknown(data['ride_id']!, _rideIdMeta),
+      );
+    }
+    if (data.containsKey('show_name')) {
+      context.handle(
+        _showNameMeta,
+        showName.isAcceptableOrUnknown(data['show_name']!, _showNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_showNameMeta);
+    }
+    if (data.containsKey('show_numbers')) {
+      context.handle(
+        _showNumbersMeta,
+        showNumbers.isAcceptableOrUnknown(
+          data['show_numbers']!,
+          _showNumbersMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_showNumbersMeta);
+    }
+    if (data.containsKey('show_route')) {
+      context.handle(
+        _showRouteMeta,
+        showRoute.isAcceptableOrUnknown(data['show_route']!, _showRouteMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_showRouteMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('expires_at')) {
+      context.handle(
+        _expiresAtMeta,
+        expiresAt.isAcceptableOrUnknown(data['expires_at']!, _expiresAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_expiresAtMeta);
+    }
+    if (data.containsKey('synced')) {
+      context.handle(
+        _syncedMeta,
+        synced.isAcceptableOrUnknown(data['synced']!, _syncedMeta),
+      );
+    }
+    if (data.containsKey('stopped')) {
+      context.handle(
+        _stoppedMeta,
+        stopped.isAcceptableOrUnknown(data['stopped']!, _stoppedMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LocalShare map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalShare(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_id'],
+      )!,
+      token: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}token'],
+      )!,
+      rideId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}ride_id'],
+      ),
+      length: $LocalSharesTable.$converterlength.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}length'],
+        )!,
+      ),
+      showName: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}show_name'],
+      )!,
+      showNumbers: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}show_numbers'],
+      )!,
+      showRoute: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}show_route'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      expiresAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}expires_at'],
+      )!,
+      synced: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}synced'],
+      )!,
+      stopped: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}stopped'],
+      )!,
+    );
+  }
+
+  @override
+  $LocalSharesTable createAlias(String alias) {
+    return $LocalSharesTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<ShareLength, String, String> $converterlength =
+      const EnumNameConverter<ShareLength>(ShareLength.values);
+}
+
+class LocalShare extends DataClass implements Insertable<LocalShare> {
+  final String id;
+  final String userId;
+
+  /// The secret part of the link; the server only gets its hash.
+  final String token;
+  final String? rideId;
+  final ShareLength length;
+  final bool showName;
+  final bool showNumbers;
+  final bool showRoute;
+  final DateTime createdAt;
+  final DateTime expiresAt;
+
+  /// The server knows the link as it is now.
+  final bool synced;
+
+  /// Stopped by the rider; the server may not know yet.
+  final bool stopped;
+  const LocalShare({
+    required this.id,
+    required this.userId,
+    required this.token,
+    this.rideId,
+    required this.length,
+    required this.showName,
+    required this.showNumbers,
+    required this.showRoute,
+    required this.createdAt,
+    required this.expiresAt,
+    required this.synced,
+    required this.stopped,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['user_id'] = Variable<String>(userId);
+    map['token'] = Variable<String>(token);
+    if (!nullToAbsent || rideId != null) {
+      map['ride_id'] = Variable<String>(rideId);
+    }
+    {
+      map['length'] = Variable<String>(
+        $LocalSharesTable.$converterlength.toSql(length),
+      );
+    }
+    map['show_name'] = Variable<bool>(showName);
+    map['show_numbers'] = Variable<bool>(showNumbers);
+    map['show_route'] = Variable<bool>(showRoute);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['expires_at'] = Variable<DateTime>(expiresAt);
+    map['synced'] = Variable<bool>(synced);
+    map['stopped'] = Variable<bool>(stopped);
+    return map;
+  }
+
+  LocalSharesCompanion toCompanion(bool nullToAbsent) {
+    return LocalSharesCompanion(
+      id: Value(id),
+      userId: Value(userId),
+      token: Value(token),
+      rideId: rideId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(rideId),
+      length: Value(length),
+      showName: Value(showName),
+      showNumbers: Value(showNumbers),
+      showRoute: Value(showRoute),
+      createdAt: Value(createdAt),
+      expiresAt: Value(expiresAt),
+      synced: Value(synced),
+      stopped: Value(stopped),
+    );
+  }
+
+  factory LocalShare.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalShare(
+      id: serializer.fromJson<String>(json['id']),
+      userId: serializer.fromJson<String>(json['userId']),
+      token: serializer.fromJson<String>(json['token']),
+      rideId: serializer.fromJson<String?>(json['rideId']),
+      length: $LocalSharesTable.$converterlength.fromJson(
+        serializer.fromJson<String>(json['length']),
+      ),
+      showName: serializer.fromJson<bool>(json['showName']),
+      showNumbers: serializer.fromJson<bool>(json['showNumbers']),
+      showRoute: serializer.fromJson<bool>(json['showRoute']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      expiresAt: serializer.fromJson<DateTime>(json['expiresAt']),
+      synced: serializer.fromJson<bool>(json['synced']),
+      stopped: serializer.fromJson<bool>(json['stopped']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'userId': serializer.toJson<String>(userId),
+      'token': serializer.toJson<String>(token),
+      'rideId': serializer.toJson<String?>(rideId),
+      'length': serializer.toJson<String>(
+        $LocalSharesTable.$converterlength.toJson(length),
+      ),
+      'showName': serializer.toJson<bool>(showName),
+      'showNumbers': serializer.toJson<bool>(showNumbers),
+      'showRoute': serializer.toJson<bool>(showRoute),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'expiresAt': serializer.toJson<DateTime>(expiresAt),
+      'synced': serializer.toJson<bool>(synced),
+      'stopped': serializer.toJson<bool>(stopped),
+    };
+  }
+
+  LocalShare copyWith({
+    String? id,
+    String? userId,
+    String? token,
+    Value<String?> rideId = const Value.absent(),
+    ShareLength? length,
+    bool? showName,
+    bool? showNumbers,
+    bool? showRoute,
+    DateTime? createdAt,
+    DateTime? expiresAt,
+    bool? synced,
+    bool? stopped,
+  }) => LocalShare(
+    id: id ?? this.id,
+    userId: userId ?? this.userId,
+    token: token ?? this.token,
+    rideId: rideId.present ? rideId.value : this.rideId,
+    length: length ?? this.length,
+    showName: showName ?? this.showName,
+    showNumbers: showNumbers ?? this.showNumbers,
+    showRoute: showRoute ?? this.showRoute,
+    createdAt: createdAt ?? this.createdAt,
+    expiresAt: expiresAt ?? this.expiresAt,
+    synced: synced ?? this.synced,
+    stopped: stopped ?? this.stopped,
+  );
+  LocalShare copyWithCompanion(LocalSharesCompanion data) {
+    return LocalShare(
+      id: data.id.present ? data.id.value : this.id,
+      userId: data.userId.present ? data.userId.value : this.userId,
+      token: data.token.present ? data.token.value : this.token,
+      rideId: data.rideId.present ? data.rideId.value : this.rideId,
+      length: data.length.present ? data.length.value : this.length,
+      showName: data.showName.present ? data.showName.value : this.showName,
+      showNumbers: data.showNumbers.present
+          ? data.showNumbers.value
+          : this.showNumbers,
+      showRoute: data.showRoute.present ? data.showRoute.value : this.showRoute,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      expiresAt: data.expiresAt.present ? data.expiresAt.value : this.expiresAt,
+      synced: data.synced.present ? data.synced.value : this.synced,
+      stopped: data.stopped.present ? data.stopped.value : this.stopped,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalShare(')
+          ..write('id: $id, ')
+          ..write('userId: $userId, ')
+          ..write('token: $token, ')
+          ..write('rideId: $rideId, ')
+          ..write('length: $length, ')
+          ..write('showName: $showName, ')
+          ..write('showNumbers: $showNumbers, ')
+          ..write('showRoute: $showRoute, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('expiresAt: $expiresAt, ')
+          ..write('synced: $synced, ')
+          ..write('stopped: $stopped')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    userId,
+    token,
+    rideId,
+    length,
+    showName,
+    showNumbers,
+    showRoute,
+    createdAt,
+    expiresAt,
+    synced,
+    stopped,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalShare &&
+          other.id == this.id &&
+          other.userId == this.userId &&
+          other.token == this.token &&
+          other.rideId == this.rideId &&
+          other.length == this.length &&
+          other.showName == this.showName &&
+          other.showNumbers == this.showNumbers &&
+          other.showRoute == this.showRoute &&
+          other.createdAt == this.createdAt &&
+          other.expiresAt == this.expiresAt &&
+          other.synced == this.synced &&
+          other.stopped == this.stopped);
+}
+
+class LocalSharesCompanion extends UpdateCompanion<LocalShare> {
+  final Value<String> id;
+  final Value<String> userId;
+  final Value<String> token;
+  final Value<String?> rideId;
+  final Value<ShareLength> length;
+  final Value<bool> showName;
+  final Value<bool> showNumbers;
+  final Value<bool> showRoute;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> expiresAt;
+  final Value<bool> synced;
+  final Value<bool> stopped;
+  final Value<int> rowid;
+  const LocalSharesCompanion({
+    this.id = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.token = const Value.absent(),
+    this.rideId = const Value.absent(),
+    this.length = const Value.absent(),
+    this.showName = const Value.absent(),
+    this.showNumbers = const Value.absent(),
+    this.showRoute = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.expiresAt = const Value.absent(),
+    this.synced = const Value.absent(),
+    this.stopped = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalSharesCompanion.insert({
+    required String id,
+    required String userId,
+    required String token,
+    this.rideId = const Value.absent(),
+    required ShareLength length,
+    required bool showName,
+    required bool showNumbers,
+    required bool showRoute,
+    required DateTime createdAt,
+    required DateTime expiresAt,
+    this.synced = const Value.absent(),
+    this.stopped = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       userId = Value(userId),
+       token = Value(token),
+       length = Value(length),
+       showName = Value(showName),
+       showNumbers = Value(showNumbers),
+       showRoute = Value(showRoute),
+       createdAt = Value(createdAt),
+       expiresAt = Value(expiresAt);
+  static Insertable<LocalShare> custom({
+    Expression<String>? id,
+    Expression<String>? userId,
+    Expression<String>? token,
+    Expression<String>? rideId,
+    Expression<String>? length,
+    Expression<bool>? showName,
+    Expression<bool>? showNumbers,
+    Expression<bool>? showRoute,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? expiresAt,
+    Expression<bool>? synced,
+    Expression<bool>? stopped,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (userId != null) 'user_id': userId,
+      if (token != null) 'token': token,
+      if (rideId != null) 'ride_id': rideId,
+      if (length != null) 'length': length,
+      if (showName != null) 'show_name': showName,
+      if (showNumbers != null) 'show_numbers': showNumbers,
+      if (showRoute != null) 'show_route': showRoute,
+      if (createdAt != null) 'created_at': createdAt,
+      if (expiresAt != null) 'expires_at': expiresAt,
+      if (synced != null) 'synced': synced,
+      if (stopped != null) 'stopped': stopped,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalSharesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? userId,
+    Value<String>? token,
+    Value<String?>? rideId,
+    Value<ShareLength>? length,
+    Value<bool>? showName,
+    Value<bool>? showNumbers,
+    Value<bool>? showRoute,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? expiresAt,
+    Value<bool>? synced,
+    Value<bool>? stopped,
+    Value<int>? rowid,
+  }) {
+    return LocalSharesCompanion(
+      id: id ?? this.id,
+      userId: userId ?? this.userId,
+      token: token ?? this.token,
+      rideId: rideId ?? this.rideId,
+      length: length ?? this.length,
+      showName: showName ?? this.showName,
+      showNumbers: showNumbers ?? this.showNumbers,
+      showRoute: showRoute ?? this.showRoute,
+      createdAt: createdAt ?? this.createdAt,
+      expiresAt: expiresAt ?? this.expiresAt,
+      synced: synced ?? this.synced,
+      stopped: stopped ?? this.stopped,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
+    }
+    if (token.present) {
+      map['token'] = Variable<String>(token.value);
+    }
+    if (rideId.present) {
+      map['ride_id'] = Variable<String>(rideId.value);
+    }
+    if (length.present) {
+      map['length'] = Variable<String>(
+        $LocalSharesTable.$converterlength.toSql(length.value),
+      );
+    }
+    if (showName.present) {
+      map['show_name'] = Variable<bool>(showName.value);
+    }
+    if (showNumbers.present) {
+      map['show_numbers'] = Variable<bool>(showNumbers.value);
+    }
+    if (showRoute.present) {
+      map['show_route'] = Variable<bool>(showRoute.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (expiresAt.present) {
+      map['expires_at'] = Variable<DateTime>(expiresAt.value);
+    }
+    if (synced.present) {
+      map['synced'] = Variable<bool>(synced.value);
+    }
+    if (stopped.present) {
+      map['stopped'] = Variable<bool>(stopped.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalSharesCompanion(')
+          ..write('id: $id, ')
+          ..write('userId: $userId, ')
+          ..write('token: $token, ')
+          ..write('rideId: $rideId, ')
+          ..write('length: $length, ')
+          ..write('showName: $showName, ')
+          ..write('showNumbers: $showNumbers, ')
+          ..write('showRoute: $showRoute, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('expiresAt: $expiresAt, ')
+          ..write('synced: $synced, ')
+          ..write('stopped: $stopped, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxItem> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -1875,6 +2599,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $LocalRidesTable localRides = $LocalRidesTable(this);
   late final $LocalPointsTable localPoints = $LocalPointsTable(this);
+  late final $LocalSharesTable localShares = $LocalSharesTable(this);
   late final $OutboxTable outbox = $OutboxTable(this);
   late final Index localPointsUploadIdx = Index(
     'local_points_upload_idx',
@@ -1891,6 +2616,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     localRides,
     localPoints,
+    localShares,
     outbox,
     localPointsUploadIdx,
     localPointsRideIdx,
@@ -2779,6 +3505,351 @@ typedef $$LocalPointsTableProcessedTableManager =
       LocalPoint,
       PrefetchHooks Function({bool rideId})
     >;
+typedef $$LocalSharesTableCreateCompanionBuilder =
+    LocalSharesCompanion Function({
+      required String id,
+      required String userId,
+      required String token,
+      Value<String?> rideId,
+      required ShareLength length,
+      required bool showName,
+      required bool showNumbers,
+      required bool showRoute,
+      required DateTime createdAt,
+      required DateTime expiresAt,
+      Value<bool> synced,
+      Value<bool> stopped,
+      Value<int> rowid,
+    });
+typedef $$LocalSharesTableUpdateCompanionBuilder =
+    LocalSharesCompanion Function({
+      Value<String> id,
+      Value<String> userId,
+      Value<String> token,
+      Value<String?> rideId,
+      Value<ShareLength> length,
+      Value<bool> showName,
+      Value<bool> showNumbers,
+      Value<bool> showRoute,
+      Value<DateTime> createdAt,
+      Value<DateTime> expiresAt,
+      Value<bool> synced,
+      Value<bool> stopped,
+      Value<int> rowid,
+    });
+
+class $$LocalSharesTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalSharesTable> {
+  $$LocalSharesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get token => $composableBuilder(
+    column: $table.token,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get rideId => $composableBuilder(
+    column: $table.rideId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<ShareLength, ShareLength, String> get length =>
+      $composableBuilder(
+        column: $table.length,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<bool> get showName => $composableBuilder(
+    column: $table.showName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get showNumbers => $composableBuilder(
+    column: $table.showNumbers,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get showRoute => $composableBuilder(
+    column: $table.showRoute,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get expiresAt => $composableBuilder(
+    column: $table.expiresAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get synced => $composableBuilder(
+    column: $table.synced,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get stopped => $composableBuilder(
+    column: $table.stopped,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalSharesTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalSharesTable> {
+  $$LocalSharesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get token => $composableBuilder(
+    column: $table.token,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get rideId => $composableBuilder(
+    column: $table.rideId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get length => $composableBuilder(
+    column: $table.length,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get showName => $composableBuilder(
+    column: $table.showName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get showNumbers => $composableBuilder(
+    column: $table.showNumbers,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get showRoute => $composableBuilder(
+    column: $table.showRoute,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get expiresAt => $composableBuilder(
+    column: $table.expiresAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get synced => $composableBuilder(
+    column: $table.synced,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get stopped => $composableBuilder(
+    column: $table.stopped,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalSharesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalSharesTable> {
+  $$LocalSharesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<String> get token =>
+      $composableBuilder(column: $table.token, builder: (column) => column);
+
+  GeneratedColumn<String> get rideId =>
+      $composableBuilder(column: $table.rideId, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<ShareLength, String> get length =>
+      $composableBuilder(column: $table.length, builder: (column) => column);
+
+  GeneratedColumn<bool> get showName =>
+      $composableBuilder(column: $table.showName, builder: (column) => column);
+
+  GeneratedColumn<bool> get showNumbers => $composableBuilder(
+    column: $table.showNumbers,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get showRoute =>
+      $composableBuilder(column: $table.showRoute, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get expiresAt =>
+      $composableBuilder(column: $table.expiresAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get synced =>
+      $composableBuilder(column: $table.synced, builder: (column) => column);
+
+  GeneratedColumn<bool> get stopped =>
+      $composableBuilder(column: $table.stopped, builder: (column) => column);
+}
+
+class $$LocalSharesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalSharesTable,
+          LocalShare,
+          $$LocalSharesTableFilterComposer,
+          $$LocalSharesTableOrderingComposer,
+          $$LocalSharesTableAnnotationComposer,
+          $$LocalSharesTableCreateCompanionBuilder,
+          $$LocalSharesTableUpdateCompanionBuilder,
+          (
+            LocalShare,
+            BaseReferences<_$AppDatabase, $LocalSharesTable, LocalShare>,
+          ),
+          LocalShare,
+          PrefetchHooks Function()
+        > {
+  $$LocalSharesTableTableManager(_$AppDatabase db, $LocalSharesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalSharesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalSharesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalSharesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> userId = const Value.absent(),
+                Value<String> token = const Value.absent(),
+                Value<String?> rideId = const Value.absent(),
+                Value<ShareLength> length = const Value.absent(),
+                Value<bool> showName = const Value.absent(),
+                Value<bool> showNumbers = const Value.absent(),
+                Value<bool> showRoute = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> expiresAt = const Value.absent(),
+                Value<bool> synced = const Value.absent(),
+                Value<bool> stopped = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalSharesCompanion(
+                id: id,
+                userId: userId,
+                token: token,
+                rideId: rideId,
+                length: length,
+                showName: showName,
+                showNumbers: showNumbers,
+                showRoute: showRoute,
+                createdAt: createdAt,
+                expiresAt: expiresAt,
+                synced: synced,
+                stopped: stopped,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String userId,
+                required String token,
+                Value<String?> rideId = const Value.absent(),
+                required ShareLength length,
+                required bool showName,
+                required bool showNumbers,
+                required bool showRoute,
+                required DateTime createdAt,
+                required DateTime expiresAt,
+                Value<bool> synced = const Value.absent(),
+                Value<bool> stopped = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalSharesCompanion.insert(
+                id: id,
+                userId: userId,
+                token: token,
+                rideId: rideId,
+                length: length,
+                showName: showName,
+                showNumbers: showNumbers,
+                showRoute: showRoute,
+                createdAt: createdAt,
+                expiresAt: expiresAt,
+                synced: synced,
+                stopped: stopped,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalSharesTable, LocalShare>(table),
+                  BaseReferences<_$AppDatabase, $LocalSharesTable, LocalShare>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalSharesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalSharesTable,
+      LocalShare,
+      $$LocalSharesTableFilterComposer,
+      $$LocalSharesTableOrderingComposer,
+      $$LocalSharesTableAnnotationComposer,
+      $$LocalSharesTableCreateCompanionBuilder,
+      $$LocalSharesTableUpdateCompanionBuilder,
+      (
+        LocalShare,
+        BaseReferences<_$AppDatabase, $LocalSharesTable, LocalShare>,
+      ),
+      LocalShare,
+      PrefetchHooks Function()
+    >;
 typedef $$OutboxTableCreateCompanionBuilder = OutboxCompanion Function({
   Value<int> id,
   required String kind,
@@ -3024,6 +4095,8 @@ class $AppDatabaseManager {
       $$LocalRidesTableTableManager(_db, _db.localRides);
   $$LocalPointsTableTableManager get localPoints =>
       $$LocalPointsTableTableManager(_db, _db.localPoints);
+  $$LocalSharesTableTableManager get localShares =>
+      $$LocalSharesTableTableManager(_db, _db.localShares);
   $$OutboxTableTableManager get outbox =>
       $$OutboxTableTableManager(_db, _db.outbox);
 }

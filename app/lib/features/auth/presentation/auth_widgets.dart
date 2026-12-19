@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../application/auth_providers.dart';
 import '../data/auth_repository.dart';
+import 'google_logo.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/photos.dart';
@@ -220,14 +221,7 @@ class _SocialSignInState extends ConsumerState<SocialSignIn> {
                 dimension: 18,
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
-            : const Text(
-                'G',
-                style: TextStyle(
-                  fontFamily: AppTypography.family,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 18,
-                ),
-              ),
+            : const GoogleLogo(),
         label: const Text('Continue with Google'),
       ),
     ],

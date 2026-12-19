@@ -45,7 +45,7 @@ Record each run in `docs/field-tests/YYYY-MM-DD-<device>.md` (device, OS, settin
 | 3 Backend core | 4–5 | Migrations, RLS, pgTAP tests, Auth (Google + email OTP), profiles | pgTAP RLS suite passes |
 | 4 Tracking engine | 6–8 | LocationProvider, filter, metrics, Drift storage, live ride screen, Android FGS, iOS bg | Field tests 1, 6, 14 pass on 2 devices |
 | 5 Offline + sync | 9–10 | Sync worker, network monitor, recovery, history + summary | Field tests 2, 3, 4, 5 pass |
-| 6 Live sharing | 11–12 | live-update, shares, share-view, public web page | Field tests 11, 12 pass |
+| 6 Live sharing | 11–12 | save_share, share-view, public web page (ADR-019); shipped in v0.1.7 | Field tests 11, 12 pass |
 | 7 Groups | 13–14 | groups function, invite links, group map, lifecycle | 3-phone manual group ride works |
 | 8 Discovery | 15–17 | discovery-tick, suggestions, gpx-replay tool + scenarios | All replay scenarios pass; field test 8, 9 |
 | 9 Safety | 18–19 | Emergency contacts, SOS (push + SMS), warnings | Field test 13 |

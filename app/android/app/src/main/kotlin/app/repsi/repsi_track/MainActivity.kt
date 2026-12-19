@@ -22,6 +22,12 @@ class MainActivity : FlutterFragmentActivity() {
             }
         })
         super.onCreate(savedInstanceState)
+        // Flutter attaches its screen only during onStart, after Android has
+        // told everyone that the app is visible. Plugins that wait for that
+        // news, like the map, would believe the app is hidden and draw nothing
+        // until the rider leaves the app and comes back. Attaching here is
+        // what a plain FlutterActivity does.
+        supportFragmentManager.executePendingTransactions()
     }
 
     /** The default fragment's setup, in one that outlives the UI mid-ride. */

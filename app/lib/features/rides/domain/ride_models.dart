@@ -1,4 +1,5 @@
 import '../../../core/models/geo_point.dart';
+import '../../../core/models/route_line.dart';
 
 /// A finished ride as shown in history, summary and analytics.
 class RideRecord {
@@ -30,11 +31,15 @@ class RideRecord {
   final double maxSpeedMps;
   final double elevationGainM;
   final double elevationLossM;
-  final List<GeoPoint> route;
+  final RouteLine route;
   final int? caloriesKcal;
   final String? groupName;
   final int? groupSize;
   final List<double> elevationProfile;
+
+  /// Shorter than this is a forgotten or indoor start, not a ride.
+  static const minDistanceM = 50.0;
+  bool get hasDistance => distanceM >= minDistanceM;
 
   /// Minutes per km.
   Duration get pace => distanceM == 0
@@ -60,8 +65,12 @@ class LiveRideSnapshot {
     required this.lastSync,
     required this.groupRiders,
     this.paused = false,
+    this.standing = false,
+    this.charging = false,
     this.lastFix,
   });
+
+  static const lowBatteryPct = 20;
 
   final Duration elapsed;
   final double distanceM;
@@ -70,7 +79,7 @@ class LiveRideSnapshot {
   final double maxSpeedMps;
   final double elevationGainM;
   final int? caloriesKcal;
-  final List<GeoPoint> route;
+  final RouteLine route;
   final double? gpsAccuracyM;
   final bool online;
   final int? batteryPct;
@@ -79,10 +88,17 @@ class LiveRideSnapshot {
   final int groupRiders;
   final bool paused;
 
+  /// Recording, but the rider isn't moving.
+  final bool standing;
+  final bool charging;
+
+  bool get batteryLow =>
+      !charging && batteryPct != null && batteryPct! <= lowBatteryPct;
+
   /// Latest fix even if it wasn't good enough to record.
   final GeoPoint? lastFix;
 
-  GeoPoint? get position => route.isEmpty ? lastFix : route.last;
+  GeoPoint? get position => route.end ?? lastFix;
 }
 
 /// Average rides per week since the first ride. A rider's first seven days
@@ -102,6 +118,34 @@ double averageSpeedMps(List<RideRecord> rides) {
   final seconds = rides.fold<int>(0, (a, r) => a + r.movingTime.inSeconds);
   if (seconds == 0) return 0;
   return rides.fold<double>(0, (a, r) => a + r.distanceM) / seconds;
+}
+
+/// The rider's best rides. Null values: no ride counts yet.
+class RideBests {
+  const RideBests({this.longest, this.fastest, this.mostClimb});
+  final RideRecord? longest;
+  final RideRecord? fastest;
+  final RideRecord? mostClimb;
+
+  bool get isEmpty => longest == null;
+}
+
+/// Very short rides don't count: their average speed says little.
+RideBests bestsOf(List<RideRecord> rides) {
+  RideRecord? best(double Function(RideRecord r) by) {
+    RideRecord? top;
+    for (final r in rides) {
+      if (r.distanceM < 1000 || by(r) <= 0) continue;
+      if (top == null || by(r) > by(top)) top = r;
+    }
+    return top;
+  }
+
+  return RideBests(
+    longest: best((r) => r.distanceM),
+    fastest: best((r) => r.avgSpeedMps),
+    mostClimb: best((r) => r.elevationGainM.roundToDouble()),
+  );
 }
 
 /// Weekly aggregates for analytics.

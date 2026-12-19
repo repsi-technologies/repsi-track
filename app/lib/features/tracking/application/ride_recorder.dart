@@ -40,12 +40,13 @@ class RecorderState {
     this.elevationLossM = 0,
     this.caloriesKcal,
     this.speedMps = 0,
-    this.route = const [],
+    this.track = const [],
     this.lastFix,
     this.lastFixAt,
+    this.lastMoveAt,
     this.lastAccuracyM,
     this.gpsIssue,
-    this.recovered = false,
+    this.recoveredAt,
     this.stale = false,
   });
 
@@ -65,25 +66,72 @@ class RecorderState {
 
   /// Smoothed current speed for display (stored values stay raw).
   final double speedMps;
-  final List<GeoPoint> route;
+
+  /// Accepted fixes so far. [liveRouteProvider] turns them into the line.
+  final List<TrackPoint> track;
 
   /// Latest fix, accepted or not — drives the map dot and GPS indicator.
   final GeoPoint? lastFix;
 
   /// When [lastFix] arrived (device clock); stale fixes mean no GPS signal.
   final DateTime? lastFixAt;
+
+  /// When the rider last moved on (device clock).
+  final DateTime? lastMoveAt;
   final double? lastAccuracyM;
 
   /// Set when the location stream failed; recording needs a retry.
   final String? gpsIssue;
 
-  /// Rebuilt from storage after the app was closed mid-ride.
-  final bool recovered;
+  /// When it was rebuilt from storage, after the app was closed mid-ride.
+  final DateTime? recoveredAt;
 
   /// Recovered ride whose last fix is over 6 h old: ask to finish it.
   final bool stale;
 
   bool get active => phase != RecorderPhase.idle;
+
+  /// No fix for longer than this: the signal is gone.
+  static const signalLostAfter = Duration(seconds: 15);
+  static const _standsAfter = Duration(seconds: 10);
+
+  bool hasSignal(DateTime now) =>
+      lastFixAt != null && now.difference(lastFixAt!) < signalLostAfter;
+
+  /// GPS works, but the rider isn't getting anywhere: a red light, a break.
+  bool standsStill(DateTime now) =>
+      phase == RecorderPhase.recording &&
+      hasSignal(now) &&
+      lastMoveAt != null &&
+      now.difference(lastMoveAt!) >= _standsAfter;
+
+  /// Moving time, running on for a moment between two fixes so the clock
+  /// ticks evenly.
+  Duration movingAt(DateTime now) {
+    if (phase != RecorderPhase.recording ||
+        standsStill(now) ||
+        lastMoveAt == null ||
+        speedMps < RideMetrics.movingSpeedMps) {
+      return movingTime;
+    }
+    final since = now.difference(lastMoveAt!);
+    if (since.isNegative) return movingTime;
+    const most = Duration(seconds: 3);
+    return movingTime + (since < most ? since : most);
+  }
+
+  /// The numbers so far, as a finished ride would store them.
+  RideSummary summaryAt(DateTime now) => RideSummary(
+    distanceM: distanceM,
+    movingTime: movingTime,
+    elapsedTime: elapsedAt(now),
+    avgSpeedMps: avgSpeedMps,
+    maxSpeedMps: maxSpeedMps,
+    elevationGainM: elevationGainM,
+    elevationLossM: elevationLossM,
+    caloriesKcal: caloriesKcal,
+    pointCount: track.length,
+  );
 
   Duration elapsedAt(DateTime now) =>
       startedAt == null ? Duration.zero : activeTime(startedAt!, now, pauses);
@@ -94,12 +142,12 @@ class RecorderState {
     RideMetrics? metrics,
     int? Function()? caloriesKcal,
     double? speedMps,
-    List<GeoPoint>? route,
     GeoPoint? lastFix,
     DateTime? lastFixAt,
+    DateTime? lastMoveAt,
     double? lastAccuracyM,
     String? Function()? gpsIssue,
-    bool? recovered,
+    DateTime? recoveredAt,
     bool? stale,
   }) => RecorderState(
     phase: phase ?? this.phase,
@@ -114,12 +162,13 @@ class RecorderState {
     elevationLossM: metrics?.elevationLossM ?? elevationLossM,
     caloriesKcal: caloriesKcal == null ? this.caloriesKcal : caloriesKcal(),
     speedMps: speedMps ?? this.speedMps,
-    route: route ?? this.route,
+    track: track,
     lastFix: lastFix ?? this.lastFix,
     lastFixAt: lastFixAt ?? this.lastFixAt,
+    lastMoveAt: lastMoveAt ?? this.lastMoveAt,
     lastAccuracyM: lastAccuracyM ?? this.lastAccuracyM,
     gpsIssue: gpsIssue == null ? this.gpsIssue : gpsIssue(),
-    recovered: recovered ?? this.recovered,
+    recoveredAt: recoveredAt ?? this.recoveredAt,
     stale: stale ?? this.stale,
   );
 }
@@ -135,7 +184,7 @@ class RideRecorder extends Notifier<RecorderState> {
 
   StreamSubscription<LocationSample>? _sub;
   RideMetrics _metrics = RideMetrics();
-  final _route = <GeoPoint>[];
+  final _track = <TrackPoint>[];
   bool _newSegment = false;
   Future<void> _queue = Future.value();
 
@@ -172,12 +221,12 @@ class RideRecorder extends Notifier<RecorderState> {
       discovery: discovery,
     );
     _metrics = RideMetrics();
-    _route.clear();
+    _track.clear();
     state = RecorderState(
       phase: RecorderPhase.recording,
       rideId: id,
       startedAt: now,
-      route: UnmodifiableListView(_route),
+      track: UnmodifiableListView(_track),
       caloriesKcal: _calories(),
     );
     _listen();
@@ -317,13 +366,13 @@ class RideRecorder extends Notifier<RecorderState> {
     final pauses = LocalRideStore.decodePauses(ride.pausesJson);
     final points = await _store.points(ride.id);
     _metrics = RideMetrics();
-    _route.clear();
+    _track.clear();
     TrackPoint? prev;
     for (final p in points) {
       final split =
           prev != null && pauses.any((x) => x.splits(prev!.timeUtc, p.timeUtc));
       _metrics.add(p, newSegment: split);
-      _route.add(GeoPoint(p.lat, p.lng));
+      _track.add(p);
       prev = p;
     }
     final lastSeen = points.isEmpty ? ride.startedAt : points.last.timeUtc;
@@ -343,9 +392,11 @@ class RideRecorder extends Notifier<RecorderState> {
       rideId: ride.id,
       startedAt: ride.startedAt.toUtc(),
       pauses: spans,
-      route: UnmodifiableListView(_route),
-      lastFix: _route.isEmpty ? null : _route.last,
-      recovered: true,
+      track: UnmodifiableListView(_track),
+      lastFix: points.isEmpty
+          ? null
+          : GeoPoint(points.last.lat, points.last.lng),
+      recoveredAt: _now(),
       stale: stale,
     ).copyWith(metrics: _metrics, caloriesKcal: _calories);
     if (phase == RecorderPhase.recording) _listen();
@@ -385,6 +436,9 @@ class RideRecorder extends Notifier<RecorderState> {
     final reason = _filter.check(s, _metrics.last, checkJump: !_newSegment);
     if (reason != null) {
       state = state.copyWith(
+        speedMps: reason == RejectReason.standing
+            ? _shownSpeed(s.speedMps ?? 0)
+            : null,
         lastFix: fix,
         lastFixAt: _now(),
         lastAccuracyM: s.accuracyM,
@@ -396,7 +450,7 @@ class RideRecorder extends Notifier<RecorderState> {
     final p = TrackPoint.fromSample(s);
     final prev = _metrics.last;
     _metrics.add(p, newSegment: _newSegment);
-    _route.add(fix);
+    _track.add(p);
     // Display speed: the fix's own speed, else distance / time since the
     // previous point.
     var v = s.speedMps;
@@ -405,19 +459,20 @@ class RideRecorder extends Notifier<RecorderState> {
       if (dt > 0) v = haversineM(prev.lat, prev.lng, p.lat, p.lng) / dt;
     }
     _newSegment = false;
-    final shown = v == null
-        ? state.speedMps
-        : state.speedMps + _speedSmoothing * (v - state.speedMps);
     state = state.copyWith(
       metrics: _metrics,
       caloriesKcal: _calories,
-      speedMps: shown,
+      speedMps: v == null ? null : _shownSpeed(v),
       lastFix: fix,
       lastFixAt: _now(),
+      lastMoveAt: _now(),
       lastAccuracyM: s.accuracyM,
       gpsIssue: () => null,
     );
   }
+
+  double _shownSpeed(double v) =>
+      state.speedMps + _speedSmoothing * (v - state.speedMps);
 
   int? _calories() => estimateCalories(
     weightKg: ref.read(riderWeightProvider),
@@ -434,7 +489,7 @@ class RideRecorder extends Notifier<RecorderState> {
 
   void _reset() {
     _metrics = RideMetrics();
-    _route.clear();
+    _track.clear();
     state = RecorderState.idle;
   }
 

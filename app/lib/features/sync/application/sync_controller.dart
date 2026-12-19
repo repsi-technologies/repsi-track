@@ -90,6 +90,9 @@ class SyncController extends Notifier<SyncStatus> {
   static const period = Duration(seconds: 30);
   static const maxBackoff = Duration(minutes: 5);
 
+  /// While sharing live, longest silence towards the server.
+  static const liveTouch = Duration(seconds: 20);
+
   Timer? _tick;
   Timer? _retry;
   AppLifecycleListener? _lifecycle;
@@ -134,11 +137,12 @@ class SyncController extends Notifier<SyncStatus> {
   }
 
   /// Runs one upload pass unless one is running (then joins it). Without
-  /// [force], a pending backoff is respected.
-  Future<void> syncNow({bool force = false}) =>
-      _running ??= _run(force).whenComplete(() => _running = null);
+  /// [force], a pending backoff is respected. [live]: people are following
+  /// the ride, so stay in touch even when there is nothing new.
+  Future<void> syncNow({bool force = false, bool live = false}) =>
+      _running ??= _run(force, live).whenComplete(() => _running = null);
 
-  Future<void> _run(bool force) async {
+  Future<void> _run(bool force, bool live) async {
     if (!ref.mounted || state.phase == SyncPhase.unavailable) return;
     final api = ref.read(rideSyncApiProvider);
     final userId = ref.read(currentUserIdProvider);
@@ -162,10 +166,22 @@ class SyncController extends Notifier<SyncStatus> {
       queue: ref.read(syncQueueProvider),
       api: api,
       now: _now,
+      liveSummary: (id) {
+        final ride = ref.read(rideRecorderProvider);
+        return ride.rideId == id ? ride.summaryAt(_now()).toJson() : null;
+      },
     );
     try {
-      final run = await worker.run(userId);
+      var run = await worker.run(userId);
       if (!ref.mounted) return;
+      final rideId = ref.read(rideRecorderProvider).rideId;
+      final quiet = state.lastSyncAt == null
+          ? liveTouch
+          : _now().difference(state.lastSyncAt!);
+      if (live && run.requests == 0 && rideId != null && quiet >= liveTouch) {
+        run = await worker.touch(rideId);
+        if (!ref.mounted) return;
+      }
       if (run.requests > 0) {
         _log.fine('uploaded ${run.points} points in ${run.requests} calls');
       }

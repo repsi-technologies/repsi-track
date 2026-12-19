@@ -17,10 +17,15 @@ import '../../groups/application/groups_providers.dart';
 import '../../notifications/application/notifications_providers.dart';
 import '../../profile/application/profile_providers.dart';
 import '../../rides/application/rides_providers.dart';
+import '../../rides/domain/ride_models.dart';
 import '../../rides/presentation/ride_card.dart';
+import '../../sharing/application/share_controller.dart';
+import '../../sharing/presentation/share_link.dart';
 import '../../tracking/application/ride_recorder.dart';
 import '../../tracking/application/tracking_providers.dart';
 import '../../updates/presentation/update_banner.dart';
+import 'gps_line.dart';
+import 'weekly_goal.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -54,6 +59,8 @@ class HomeScreen extends ConsumerWidget {
     // app was closed in the middle of.
     ref.watch(rideRecoveryProvider);
     final rec = ref.watch(rideRecorderProvider);
+    final bests = ref.watch(rideBestsProvider);
+    final sharing = ref.watch(shareControllerProvider).sharing;
 
     return Scaffold(
       body: RefreshIndicator(
@@ -116,14 +123,21 @@ class HomeScreen extends ConsumerWidget {
                         value: Fmt.durationShort(week.movingTime),
                         size: MetricSize.small,
                       ),
+                      MetricTile(
+                        label: 'Climbed',
+                        value: '${week.elevationM.round()}',
+                        unit: 'm',
+                        size: MetricSize.small,
+                      ),
                     ],
                   ),
-                  const SizedBox(height: AppSpacing.xl),
+                  const SizedBox(height: AppSpacing.lg),
+                  WeeklyGoal(km: week.totalKm),
+                  const SizedBox(height: AppSpacing.lg),
                   BarChart(
                     values: week.dayKm,
                     labels: week.dayLabels,
                     highlightIndex: DateTime.now().weekday - 1,
-                    height: 120,
                   ),
                 ],
                 const SizedBox(height: AppSpacing.section),
@@ -152,6 +166,11 @@ class HomeScreen extends ConsumerWidget {
                   error: (e, _) =>
                       Text('Couldn\'t load rides', style: t.bodyMedium),
                 ),
+                if (!bests.isEmpty) ...[
+                  const SizedBox(height: AppSpacing.section),
+                  const SectionHeader(title: 'Your best rides'),
+                  _Bests(bests: bests),
+                ],
                 const SizedBox(height: AppSpacing.section),
                 SettingsGroup(
                   title: 'Ride together',
@@ -176,9 +195,11 @@ class HomeScreen extends ConsumerWidget {
                     ),
                     SettingsTile(
                       icon: Icons.share_location_rounded,
-                      title: 'Share live',
-                      subtitle: 'Let family follow your ride',
-                      onTap: () => context.push(Routes.share),
+                      title: sharing ? 'Sharing live' : 'Share live',
+                      subtitle: sharing
+                          ? 'Your link is on'
+                          : 'Send a link so family can follow your ride',
+                      onTap: () => shareLiveNow(context, ref),
                     ),
                   ],
                 ),
@@ -301,6 +322,47 @@ class _StartRide extends StatelessWidget {
         height: AppSpacing.rideControl,
         onPressed: onStart,
       ),
+      const GpsLine(),
+    ],
+  );
+}
+
+/// Personal bests; each opens its ride.
+class _Bests extends StatelessWidget {
+  const _Bests({required this.bests});
+  final RideBests bests;
+
+  @override
+  Widget build(BuildContext context) => MetricRow(
+    children: [
+      for (final (ride, label, value, unit) in [
+        (bests.longest, 'Longest', Fmt.km(bests.longest?.distanceM ?? 0), 'km'),
+        (
+          bests.fastest,
+          'Best average',
+          Fmt.kmh(bests.fastest?.avgSpeedMps ?? 0),
+          'km/h',
+        ),
+        (
+          bests.mostClimb,
+          'Most climbing',
+          '${bests.mostClimb?.elevationGainM.round() ?? 0}',
+          'm',
+        ),
+      ])
+        if (ride != null)
+          InkWell(
+            onTap: () => context.push(Routes.rideSummary(ride.id)),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+              child: MetricTile(
+                label: label,
+                value: value,
+                unit: unit,
+                size: MetricSize.small,
+              ),
+            ),
+          ),
     ],
   );
 }

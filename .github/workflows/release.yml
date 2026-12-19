@@ -35,6 +35,9 @@ env:
   # CARTO basemaps key (ADR-009), set as a repository secret. Empty, or not
   # accepted by CARTO → the map uses OpenStreetMap, for light use only.
   MAP_TILES_KEY: ${{ secrets.MAP_TILES_KEY }}
+  # Public fingerprint of the permanent Android key; the same value is in the
+  # Android OAuth client in Google Cloud.
+  RELEASE_CERT_SHA1: ddfe5d1a431bdfbfdabde0ba1f28b7d43e51ac74
   GH_TOKEN: ${{ github.token }}
 
 jobs:
@@ -83,12 +86,35 @@ jobs:
       - uses: subosito/flutter-action@v2
         with: { channel: stable, flutter-version: '${{ env.FLUTTER_VERSION }}', cache: true }
       - run: bash ../tools/release/write_env.sh
+      # One permanent key for every release (ADR-020). With another key Android
+      # refuses the update and Google doesn't show its account sheet, so a
+      # missing key stops the build instead of shipping a throwaway one.
+      - name: Permanent signing key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE" ] || [ -z "$PASSWORD" ]; then
+            echo "::error::Save ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD as repository secrets (README, Releasing)."
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$KEYSTORE" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/release.jks"
+          PASSWORD="$(printf '%s' "$PASSWORD" | tr -d '[:space:]')"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=repsi-track\nkeyPassword=%s\n' \
+            "$RUNNER_TEMP/release.jks" "$PASSWORD" "$PASSWORD" > android/key.properties
       # Phones only (arm + arm64): faster build, smaller APK.
       - run: >
           flutter build apk --release --dart-define-from-file=env/prod.json
           --target-platform android-arm,android-arm64
           --build-name "$VERSION" --build-number ${{ github.run_number }}
+      - name: Check who signed it
+        run: |
+          SIGNER="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
+          "$SIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk | tee /tmp/signer.txt
+          grep -qi "SHA-1 digest: $RELEASE_CERT_SHA1" /tmp/signer.txt || { echo "::error::Not signed with the permanent key"; exit 1; }
       - run: |
+          rm -f android/key.properties "$RUNNER_TEMP/release.jks"
           mkdir -p ../dist
           cp build/app/outputs/flutter-apk/app-release.apk "../dist/repsi-track-$TAG-android.apk"
           gh release upload "$TAG" ../dist/* --clobber

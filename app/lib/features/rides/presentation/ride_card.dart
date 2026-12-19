@@ -40,15 +40,18 @@ class RideCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  Wrap(
-                    spacing: AppSpacing.xl,
-                    runSpacing: 2,
-                    children: [
-                      _Stat(value: Fmt.km(ride.distanceM), unit: 'km'),
-                      _Stat(value: Fmt.durationShort(ride.movingTime)),
-                      _Stat(value: Fmt.kmh(ride.avgSpeedMps), unit: 'km/h'),
-                    ],
-                  ),
+                  if (!ride.hasDistance)
+                    Text('No distance recorded', style: t.bodyMedium)
+                  else
+                    Wrap(
+                      spacing: AppSpacing.xl,
+                      runSpacing: 2,
+                      children: [
+                        _Stat(value: Fmt.km(ride.distanceM), unit: 'km'),
+                        _Stat(value: Fmt.durationShort(ride.movingTime)),
+                        _Stat(value: Fmt.kmh(ride.avgSpeedMps), unit: 'km/h'),
+                      ],
+                    ),
                 ],
               ),
             ),

@@ -71,7 +71,7 @@ class AboutScreen extends StatelessWidget {
               SettingsTile(
                 icon: Icons.map_outlined,
                 title: 'Map data',
-                subtitle: '© OpenStreetMap contributors. Tap to report a map mistake.',
+                subtitle: 'OpenFreeMap © OpenMapTiles, data from OpenStreetMap. Tap to report a map mistake.',
                 onTap: _reportMap,
               ),
               const SettingsTile(

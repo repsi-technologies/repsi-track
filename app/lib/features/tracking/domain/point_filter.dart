@@ -3,13 +3,14 @@ import 'location_sample.dart';
 import 'track_point.dart';
 
 /// Why a fix was not stored (docs/04 → Point filter).
-enum RejectReason { lowAccuracy, outOfOrder, jump, mocked }
+enum RejectReason { lowAccuracy, outOfOrder, jump, standing, mocked }
 
 /// Decides which raw fixes become stored points. Pure and deterministic.
 class PointFilter {
   const PointFilter({
     this.maxAccuracyM = 25,
     this.maxSpeedMps = 25,
+    this.minStepM = 5,
     this.allowMocked = false,
   });
 
@@ -19,11 +20,16 @@ class PointFilter {
   /// Implied speed above this (90 km/h) from the last point is a GPS jump.
   final double maxSpeedMps;
 
+  /// Closer than this to the last stored point: standing still. Nothing is
+  /// lost, because the distance is measured from the stored point.
+  final double minStepM;
+
   /// Mock locations are accepted only in dev builds.
   final bool allowMocked;
 
   /// Returns null when [s] should be stored. [checkJump] is false for the
-  /// first fix after a resume, when the rider may have moved while paused.
+  /// first fix after a resume: the rider may have moved while paused, and the
+  /// new stretch needs its first point even if they didn't.
   RejectReason? check(
     LocationSample s,
     TrackPoint? last, {
@@ -37,6 +43,7 @@ class PointFilter {
       final d = haversineM(last.lat, last.lng, s.lat, s.lng);
       final dt = s.timestampUtc.difference(last.timeUtc).inMilliseconds / 1000;
       if (d / dt > maxSpeedMps) return RejectReason.jump;
+      if (d < minStepM) return RejectReason.standing;
     }
     return null;
   }

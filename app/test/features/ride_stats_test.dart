@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:repsi_track/core/models/route_line.dart';
 import 'package:repsi_track/core/utils/format.dart';
 import 'package:repsi_track/features/rides/domain/ride_models.dart';
 
@@ -13,7 +14,7 @@ RideRecord _ride(DateTime at, {double km = 10, int minutes = 30}) => RideRecord(
   maxSpeedMps: 10,
   elevationGainM: 0,
   elevationLossM: 0,
-  route: const [],
+  route: RouteLine.empty,
 );
 
 void main() {
@@ -39,6 +40,20 @@ void main() {
     });
 
     test('no rides is zero', () => expect(ridesPerWeek([], now), 0));
+  });
+
+  group('best rides', () {
+    test('longest, fastest and most climbing; short rides do not count', () {
+      final long = _ride(now, km: 60, minutes: 180);
+      final fast = _ride(now, km: 10, minutes: 20);
+      final sprint = _ride(now, km: 0.4, minutes: 0);
+      final b = bestsOf([long, fast, sprint]);
+      expect(b.longest, long);
+      expect(b.fastest, fast);
+      expect(b.mostClimb, isNull, reason: 'nobody climbed');
+    });
+
+    test('none yet', () => expect(bestsOf([]).isEmpty, isTrue));
   });
 
   group('average speed', () {

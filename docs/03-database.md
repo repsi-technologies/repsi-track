@@ -173,6 +173,7 @@ create table location_shares (
   show_speed boolean not null default false,
   show_route boolean not null default true,
   purpose text not null default 'share' check (purpose in ('share','sos')),
+  ends_with_ride boolean not null default false,     -- "until the ride ends"; expires_at is then a safety stop
   expires_at timestamptz not null,
   revoked_at timestamptz,
   created_at timestamptz not null default now()
@@ -182,7 +183,7 @@ create table share_access_logs (
   id bigint generated always as identity primary key,
   share_id uuid not null references location_shares on delete cascade,
   accessed_at timestamptz not null default now(),
-  ip_hash bytea,                                     -- sha256(ip || daily salt)
+  ip_hash bytea,                                     -- keyed hash (HMAC); can't be turned back into an address
   user_agent text
 );
 
@@ -231,12 +232,14 @@ Helper: `is_group_member(g uuid)` — `security definer`, stable, checks `group_
 | cycling_groups | members | create: authenticated; update: leader |
 | group_members | members of same group | via `groups` function (join by code, leave) |
 | discovery_* | own rows | function only |
-| location_shares | self | self (create/revoke); token minted by function |
+| location_shares | self | self, through `save_share()` / `stop_share()`; the phone makes the token and sends only its hash (ADR-019) |
 | share_access_logs | owner of the share | function only |
 | sos_events | self | function only |
 | blocks, reports | self | self |
 
 Server functions for rides: `sync_ride(p_ride, p_points)` (upload, rate-limited to 30 calls/min/user via `private.rate_hits`) and `my_ride_history(p_limit)` (security invoker; finished rides with a simplified GeoJSON route). Both are executable by `authenticated` only.
+
+Server functions for live links (ADR-019): `save_share(…)` and `stop_share(p_id)` run as the rider (security invoker, RLS applies). `share_view(p_token_hash, p_since, p_ip_hash, p_user_agent)` is security definer and executable by `service_role` only: the `share-view` Edge Function is its one caller. Look counters live in `private.share_hits`.
 
 `anon` gets **no** grants on any table. Realtime channel authorization (`realtime.messages` policies) allows `group:{id}` for members and `user:{id}` for that user.
 

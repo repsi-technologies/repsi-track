@@ -1,0 +1,68 @@
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+final _log = Logger('prefs');
+
+/// Choices kept on this phone between rides.
+class RidePrefs {
+  const RidePrefs({this.autoPause = true, this.weeklyGoalKm});
+
+  factory RidePrefs.fromJson(Map<String, dynamic> j) => RidePrefs(
+    autoPause: j['auto_pause'] as bool? ?? true,
+    weeklyGoalKm: (j['weekly_goal_km'] as num?)?.toInt(),
+  );
+
+  /// The ride clock stops while the rider stands still.
+  final bool autoPause;
+
+  /// Null: no goal.
+  final int? weeklyGoalKm;
+
+  Map<String, Object?> toJson() => {
+    'auto_pause': autoPause,
+    'weekly_goal_km': weeklyGoalKm,
+  };
+
+  RidePrefs copyWith({bool? autoPause, int? Function()? weeklyGoalKm}) =>
+      RidePrefs(
+        autoPause: autoPause ?? this.autoPause,
+        weeklyGoalKm: weeklyGoalKm == null ? this.weeklyGoalKm : weeklyGoalKm(),
+      );
+}
+
+final ridePrefsProvider = NotifierProvider<RidePrefsNotifier, RidePrefs>(
+  RidePrefsNotifier.new,
+);
+
+class RidePrefsNotifier extends Notifier<RidePrefs> {
+  static const _key = 'ride_prefs';
+
+  @override
+  RidePrefs build() {
+    _load();
+    return const RidePrefs();
+  }
+
+  Future<void> _load() async {
+    try {
+      final saved = (await SharedPreferences.getInstance()).getString(_key);
+      if (saved == null || !ref.mounted) return;
+      state = RidePrefs.fromJson(jsonDecode(saved) as Map<String, dynamic>);
+    } catch (e) {
+      _log.info('not loaded: $e');
+    }
+  }
+
+  Future<void> set(RidePrefs p) async {
+    state = p;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_key, jsonEncode(p.toJson()));
+    } catch (e) {
+      _log.info('not saved: $e');
+    }
+  }
+}

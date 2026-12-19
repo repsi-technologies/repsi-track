@@ -482,6 +482,12 @@
     }
   },
 
+  "functions": {
+    // Opened by people without an account. It checks the link itself:
+    // token hash, expiry and revocation (ADR-019).
+    "share-view": { "verify_jwt": false }
+  },
+
   "edge_runtime": {
     "enabled": true,
     // Supported request policies: `oneshot`, `per_worker`.

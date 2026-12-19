@@ -50,6 +50,10 @@ class SyncQueue {
         .getSingleOrNull();
   }
 
+  Future<LocalRide?> ride(String id) => (_db.select(
+    _db.localRides,
+  )..where((r) => r.id.equals(id))).getSingleOrNull();
+
   /// Up to [limit] pending points of [rideId], oldest first, marked inflight.
   Future<List<LocalPoint>> takeBatch(
     String rideId,
@@ -125,15 +129,19 @@ class SyncQueue {
 
   static String _iso(DateTime t) => t.toUtc().toIso8601String();
 
-  /// `p_ride` for sync_ride (docs/06).
-  static Map<String, Object?> ridePayload(LocalRide r) => {
+  /// `p_ride` for sync_ride (docs/06). [live] is the summary so far of a ride
+  /// that is still going; people following it see those numbers.
+  static Map<String, Object?> ridePayload(
+    LocalRide r, {
+    Map<String, Object?>? live,
+  }) => {
     'id': r.id,
     'status': r.status.name,
     'started_at': _iso(r.startedAt),
     'ended_at': r.endedAt == null ? null : _iso(r.endedAt!),
     'discovery_enabled': r.discoveryEnabled,
     'summary': r.summaryJson == null
-        ? const <String, Object?>{}
+        ? live ?? const <String, Object?>{}
         : jsonDecode(r.summaryJson!) as Map<String, Object?>,
   };
 

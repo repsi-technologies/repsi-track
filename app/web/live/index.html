@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>REPSI TRACK live</title>
+  <meta name="description" content="See where the rider is right now. No app or account needed.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#000000">
+  <meta name="color-scheme" content="dark">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="REPSI TRACK">
+  <meta property="og:title" content="Follow this ride live">
+  <meta property="og:description" content="See where the rider is right now. No app or account needed.">
+  <meta property="og:image" content="https://track.repsi.app/assets/assets/images/ride_golden.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- Public address of the share-view function. The link's secret is the part
+       after # in the address; browsers never send that part to a web server. -->
+  <meta name="share-endpoint" content="https://youvcfemqxqogycixded.supabase.co/functions/v1/share-view">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://cdn.jsdelivr.net 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://youvcfemqxqogycixded.supabase.co https://tiles.openfreemap.org; worker-src blob:; base-uri 'none'; form-action 'none'">
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="preload" href="/assets/assets/fonts/SofiaSansExtraCondensed.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.css" integrity="sha256-qx5w1Z7EBGW65+cDDaLzzPKBM/1QLmK9WY7vut/XpzI=" crossorigin="anonymous">
+  <link rel="stylesheet" href="/live/live.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.js" integrity="sha256-6ZgdNFWrBbxJPxG37BYUjURFM1ci3B9I7/uKvM+Jbbk=" crossorigin="anonymous"></script>
+  <script type="module" src="/live/live.js"></script>
+</head>
+<body data-view="none">
+  <div id="photo" aria-hidden="true"></div>
+  <div id="map" role="region" aria-label="Map of the ride"></div>
+
+  <a id="logo" href="https://track.repsi.app/"><img src="/assets/assets/brand/repsi_logo_white.png" alt="REPSI"></a>
+  <button id="follow" type="button" hidden>Follow rider</button>
+
+  <main id="panel">
+    <h1><span id="mark" aria-hidden="true"></span><span id="title">Opening the ride</span></h1>
+    <p id="detail" role="status">One moment.</p>
+    <dl id="numbers" hidden>
+      <div><dt>Distance</dt><dd><span id="distance">0.0</span> <small>km</small></dd></div>
+      <div id="speed-box"><dt>Speed</dt><dd><span id="speed">0.0</span> <small>km/h</small></dd></div>
+      <div><dt>Moving time</dt><dd id="moving">0 min</dd></div>
+    </dl>
+    <p id="note"></p>
+  </main>
+  <noscript><p style="position:fixed;inset:auto 20px 20px;color:#fff;font:16px sans-serif">Turn on JavaScript to follow this ride.</p></noscript>
+</body>
+</html>

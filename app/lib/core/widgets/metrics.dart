@@ -92,7 +92,8 @@ class MetricRow extends StatelessWidget {
   );
 }
 
-/// Distances per day or month. The current one is flame.
+/// Distances per day or month, each bar with its kilometres. The current one
+/// is flame.
 class BarChart extends StatelessWidget {
   const BarChart({
     super.key,
@@ -128,18 +129,12 @@ class BarChart extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     Expanded(
-                      child: FractionallySizedBox(
-                        alignment: Alignment.bottomCenter,
-                        // A day without a ride still shows a thin base line.
-                        heightFactor: max == 0
-                            ? 0.02
-                            : (values[i] / max).clamp(0.02, 1.0),
-                        child: ColoredBox(
-                          color: i == highlightIndex
-                              ? AppColors.flame
-                              : AppColors.surfaceHigh,
-                          child: const SizedBox(width: double.infinity),
-                        ),
+                      child: _Bar(
+                        value: values[i],
+                        max: max,
+                        color: i == highlightIndex
+                            ? AppColors.flame
+                            : AppColors.surfaceHigh,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -159,6 +154,50 @@ class BarChart extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// One bar, as tall as its share of [max], under its own number.
+class _Bar extends StatelessWidget {
+  const _Bar({required this.value, required this.max, required this.color});
+  final double value;
+  final double max;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = MediaQuery.textScalerOf(context).scale(18);
+    return LayoutBuilder(
+      builder: (context, box) {
+        final room = box.maxHeight - label;
+        // A day without a ride still shows a thin base line.
+        final height = max == 0 || room < 2
+            ? 2.0
+            : (value / max * room).clamp(2.0, room);
+        return Column(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            if (value >= 0.05 && room >= 2)
+              SizedBox(
+                height: label,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.topCenter,
+                  child: Text(
+                    value.toStringAsFixed(value < 10 ? 1 : 0),
+                    style: Theme.of(context).textTheme.labelSmall
+                        ?.copyWith(color: AppColors.text),
+                  ),
+                ),
+              ),
+            ColoredBox(
+              color: color,
+              child: SizedBox(width: double.infinity, height: height),
+            ),
+          ],
+        );
+      },
     );
   }
 }

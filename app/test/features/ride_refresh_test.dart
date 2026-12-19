@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:repsi_track/core/models/route_line.dart';
 import 'package:repsi_track/core/db/app_database.dart';
 import 'package:repsi_track/core/di/providers.dart';
 import 'package:repsi_track/core/theme/app_theme.dart';
@@ -32,8 +33,22 @@ final _ride = RideRecord(
   maxSpeedMps: 10,
   elevationGainM: 60,
   elevationLossM: 60,
-  route: const [],
+  route: RouteLine.empty,
   elevationProfile: const [900, 930, 910],
+);
+
+final _still = RideRecord(
+  id: 'still',
+  title: 'Night ride',
+  startedAt: DateTime.utc(2026, 12, 17, 16),
+  distanceM: 12,
+  movingTime: const Duration(seconds: 8),
+  elapsedTime: const Duration(minutes: 3),
+  avgSpeedMps: 1,
+  maxSpeedMps: 1,
+  elevationGainM: 0,
+  elevationLossM: 0,
+  route: RouteLine.empty,
 );
 
 /// Rides are re-read after every upload, about every 30 s during a ride.
@@ -54,7 +69,7 @@ void main() {
         rideHistoryProvider.overrideWith((ref) async {
           ref.watch(_uploads);
           await Future<void>.delayed(const Duration(milliseconds: 200));
-          return [_ride];
+          return [_ride, _still];
         }),
       ],
     );
@@ -105,6 +120,16 @@ void main() {
     await t.pump(const Duration(milliseconds: 300));
     await t.pump();
     expect(offset(), before);
+    await unmount(t, c);
+  });
+
+  testWidgets('a ride that went nowhere says so instead of zeros', (t) async {
+    final c = await pumpScreen(t, const RideSummaryScreen(rideId: 'still'));
+    expect(find.text('No distance recorded'), findsOneWidget);
+    expect(find.text('Average speed'), findsNothing);
+    expect(find.text('Share ride'), findsNothing);
+    expect(find.byTooltip('Share'), findsNothing);
+    expect(find.text('Done'), findsOneWidget);
     await unmount(t, c);
   });
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -24,15 +26,23 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     duration: const Duration(milliseconds: 500),
   )..forward();
 
+  Timer? _next;
+
   @override
   void initState() {
     super.initState();
-    _route();
+    _next = Timer(const Duration(milliseconds: 1400), _route);
   }
 
+  /// Opens the next screen. If the router sends the rider straight back here
+  /// (the session changed in between), it decides again a second later, so
+  /// the splash can never be the last stop.
   Future<void> _route() async {
-    await Future<void>.delayed(const Duration(milliseconds: 1400));
-    if (!mounted) return;
+    await _openNext();
+    if (mounted) _next = Timer(const Duration(seconds: 1), _route);
+  }
+
+  Future<void> _openNext() async {
     if (!ref.read(isSignedInProvider)) {
       context.go(Routes.login);
       return;
@@ -56,6 +66,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
 
   @override
   void dispose() {
+    _next?.cancel();
     _c.dispose();
     super.dispose();
   }

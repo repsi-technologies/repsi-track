@@ -6,6 +6,8 @@ import 'package:repsi_track/core/db/app_database.dart';
 import 'package:repsi_track/core/di/providers.dart';
 import 'package:repsi_track/core/theme/app_theme.dart';
 import 'package:repsi_track/core/widgets/map_view.dart';
+import 'package:repsi_track/core/widgets/metrics.dart';
+import 'package:repsi_track/features/rides/application/device_status.dart';
 import 'package:repsi_track/features/rides/application/network_status.dart';
 import 'package:repsi_track/features/rides/application/preflight.dart';
 import 'package:repsi_track/features/rides/application/screen_wake.dart';
@@ -27,7 +29,7 @@ Future<void> settle(WidgetTester t) async {
 /// Live ride screen on a 412×915 phone with fake GPS, an in-memory database
 /// and a controllable clock.
 class LiveHarness {
-  LiveHarness(this.tester, {NetworkStatus? network}) {
+  LiveHarness(this.tester, {NetworkStatus? network, BatteryStatus? battery}) {
     tester.view.physicalSize = const Size(412, 915);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -43,6 +45,7 @@ class LiveHarness {
         clockProvider.overrideWithValue(() => now),
         riderWeightProvider.overrideWithValue(null),
         screenWakeProvider.overrideWithValue((on) async => wake.add(on)),
+        batteryProvider.overrideWith((ref) => Stream.value(battery)),
         // Never the real permission plugins: their platform calls never
         // complete under the widget-test clock.
         locationAccessServiceProvider.overrideWithValue(FakeLocationAccess()),
@@ -143,6 +146,10 @@ void main() {
     await settle(tester);
 
     expect(find.text('Offline'), findsOneWidget);
+    expect(
+      find.textContaining('No internet. Your ride records'),
+      findsOneWidget,
+    );
     expect(find.text('Online'), findsNothing);
     expect(find.text('0.10'), findsOneWidget);
     expect(await h.db.select(h.db.localPoints).get(), hasLength(11));
@@ -196,7 +203,7 @@ void main() {
   testWidgets('recovered ride after an app kill shows the recovery note', (
     tester,
   ) async {
-    final h = LiveHarness(tester);
+    final h = LiveHarness(tester, battery: (percent: 16, charging: false));
     await h.recorder.start();
     await h.ride(4);
     // Simulate the process dying: a fresh recorder over the same database.
@@ -207,6 +214,93 @@ void main() {
     await settle(tester);
     expect(find.textContaining('Ride recovered'), findsOneWidget);
     expect(h.state.phase, RecorderPhase.recording);
+
+    // Then it makes room for messages the rider can act on.
+    await h.ride(40);
+    await settle(tester);
+    expect(find.textContaining('Ride recovered'), findsNothing);
+    expect(find.textContaining('Battery at 16%'), findsOneWidget);
+    await h.dispose();
+  });
+
+  testWidgets('standing still: says so and the ride clock stops', (
+    tester,
+  ) async {
+    final h = LiveHarness(tester);
+    await h.pump();
+    await h.recorder.start();
+    await h.ride(11);
+    expect(find.text('RECORDING'), findsOneWidget);
+    expect(find.text('±5 m'), findsOneWidget);
+
+    // A minute at a red light: fixes keep coming, the place stays the same.
+    for (var i = 0; i < 30; i++) {
+      // Phones often claim a little speed while standing.
+      h.gps.emit(fixAt(h.now, northM: 101, speedMps: 1.2));
+      h.now = h.now.add(const Duration(seconds: 2));
+    }
+    await settle(tester);
+    await h.recorder.drained;
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('STANDING STILL'), findsOneWidget);
+    final speed = tester.widget<MetricTile>(
+      find.byWidgetPredicate((w) => w is MetricTile && w.label == 'Speed'),
+    );
+    expect(speed.value, '0.0');
+    expect(h.state.phase, RecorderPhase.recording, reason: 'GPS stays on');
+    expect(h.state.movingAt(h.now), const Duration(seconds: 20));
+    expect(h.state.elapsedAt(h.now), greaterThan(const Duration(seconds: 70)));
+    expect(await h.db.select(h.db.localPoints).get(), hasLength(11));
+
+    h.gps.emit(fixAt(h.now, northM: 115, speedMps: 5));
+    await tester.pump();
+    await h.recorder.drained;
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('RECORDING'), findsOneWidget);
+    await h.dispose();
+  });
+
+  testWidgets('low battery: warns and offers to let the screen turn off', (
+    tester,
+  ) async {
+    final h = LiveHarness(tester, battery: (percent: 16, charging: false));
+    await h.pump();
+    await h.recorder.start();
+    await h.ride(3);
+    await settle(tester);
+    expect(find.textContaining('Battery at 16%'), findsOneWidget);
+    await tester.tap(find.text('Let it'));
+    await settle(tester);
+    expect(find.textContaining('Battery at 16%'), findsNothing);
+    expect(h.wake.last, isFalse);
+    expect(h.state.phase, RecorderPhase.recording);
+    await h.dispose();
+  });
+
+  testWidgets('on the charger: no battery warning', (tester) async {
+    final h = LiveHarness(tester, battery: (percent: 16, charging: true));
+    await h.pump();
+    await h.recorder.start();
+    await h.ride(3);
+    await settle(tester);
+    expect(find.text('16%'), findsOneWidget);
+    expect(find.textContaining('Battery at'), findsNothing);
+    await h.dispose();
+  });
+
+  testWidgets('a ride that never moved is not saved as 0.0 km', (tester) async {
+    final h = LiveHarness(tester);
+    await h.pump();
+    await h.recorder.start();
+    await h.ride(2);
+    await h.recorder.pause();
+    await settle(tester);
+    await tester.tap(find.bySemanticsLabel(RegExp('Finish')).first);
+    await settle(tester);
+    expect(find.text('Nothing to save yet'), findsOneWidget);
+    await tester.tap(find.text('Keep riding'));
+    await settle(tester);
+    expect(h.state.active, isTrue);
     await h.dispose();
   });
 

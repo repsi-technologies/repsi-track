@@ -1,20 +1,21 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
+import '../../features/sharing/domain/live_share.dart' show ShareLength;
 import 'tables.dart';
 
 export 'tables.dart';
 
 part 'app_database.g.dart';
 
-@DriftDatabase(tables: [LocalRides, LocalPoints, Outbox])
+@DriftDatabase(tables: [LocalRides, LocalPoints, LocalShares, Outbox])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openDefault());
 
   static QueryExecutor _openDefault() => driftDatabase(name: 'repsi_track');
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -23,6 +24,7 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(localRides, localRides.pausesJson);
         await m.addColumn(localRides, localRides.userId);
       }
+      if (from < 3) await m.createTable(localShares);
     },
     beforeOpen: (details) async {
       // WAL keeps point writes cheap while the sync worker reads.

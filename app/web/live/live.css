@@ -1,0 +1,62 @@
+/* REPSI TRACK live page: the app's live ride screen, for people without the app. */
+@font-face { font-family: Sofia; src: url(/assets/assets/fonts/SofiaSansExtraCondensed.ttf); font-weight: 1 1000; font-display: swap; }
+@font-face { font-family: Plex; src: url(/assets/assets/fonts/IBMPlexSans-Regular.ttf); font-weight: 400; font-display: swap; }
+@font-face { font-family: Plex; src: url(/assets/assets/fonts/IBMPlexSans-SemiBold.ttf); font-weight: 600; font-display: swap; }
+
+:root { --flame: #f15a24; --soft: #a3a3a3; --line: #2a2a2a; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; background: #000; color: #fff; font: 400 16px/1.45 Plex, system-ui, sans-serif; overflow: hidden; }
+
+/* The map when there is a place to show, otherwise a road at sunrise. */
+#map { flex: 1; min-height: 0; background: #0d0d0d; }
+#photo { position: fixed; inset: 0 0 auto; height: 72%; background: linear-gradient(#0000 40%, #000), url(/assets/assets/images/ride_golden.jpg) 60% 35% / cover; }
+body[data-view="none"] #map { visibility: hidden; }
+body[data-view="map"] #photo { display: none; }
+
+#logo { position: fixed; z-index: 2; top: calc(env(safe-area-inset-top) + 18px); left: 20px; }
+#logo img { display: block; height: 20px; filter: drop-shadow(0 0 6px #000); }
+
+#panel { position: relative; z-index: 1; padding: 20px 20px calc(env(safe-area-inset-bottom) + 18px); background: #000; }
+body[data-view="none"] #panel { background: none; }
+h1 { display: flex; align-items: center; gap: 12px; margin: 0; font: 800 clamp(38px, 11.5vw, 60px)/0.95 Sofia, Impact, sans-serif; text-transform: uppercase; overflow-wrap: anywhere; }
+/* REPSI's slash. Orange only while the ride is live. */
+#mark { flex: none; width: 9px; height: .72em; background: #8f8f8f; transform: skewX(-18deg); }
+body[data-live] #mark { background: var(--flame); }
+p { margin: 8px 0 0; color: var(--soft); text-wrap: pretty; }
+#detail { color: #fff; }
+#note { font-size: 13px; }
+#note:empty { display: none; }
+
+dl { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 16px; margin: 18px 0 0; padding: 14px 0 0; border-top: 1px solid var(--line); }
+dl[hidden], dl div[hidden] { display: none; }
+dt { font-size: 14px; color: var(--soft); }
+dd { margin: 2px 0 0; font: 700 clamp(34px, 10vw, 46px)/1 Sofia, Impact, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
+dd small { font-size: .55em; font-weight: 600; color: var(--soft); }
+
+#follow { position: fixed; z-index: 2; top: calc(env(safe-area-inset-top) + 10px); right: 16px; min-height: 44px; padding: 0 18px; border: 0; border-radius: 2px; background: #fff; color: #000; font: 600 15px Plex, system-ui, sans-serif; cursor: pointer; }
+#follow[hidden] { display: none; }
+:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+.rider { width: 26px; height: 26px; border: 3px solid #fff; border-radius: 50%; background: #8f8f8f; }
+.rider.live { background: var(--flame); }
+.rider.live::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid var(--flame); animation: ping 2.4s ease-out infinite; }
+@keyframes ping { to { transform: scale(2.6); opacity: 0; } }
+.start { width: 18px; height: 18px; border: 4px solid #fff; border-radius: 50%; background: #000; }
+.maplibregl-ctrl-attrib { background: #000a !important; color: #b0b0b0 !important; font: 11px Plex, sans-serif; }
+.maplibregl-ctrl-attrib-button { filter: invert(1); background-color: transparent !important; }
+.maplibregl-ctrl-attrib a { color: #b0b0b0 !important; }
+
+/* Wide screens: the numbers sit beside the map, like the app turned sideways. */
+@media (min-width: 800px) {
+  body { flex-direction: row-reverse; }
+  #panel { width: 400px; padding: 84px 32px 32px; display: flex; flex-direction: column; justify-content: flex-end; }
+  body[data-view="none"] #map { display: none; }
+  body[data-view="none"] #panel { width: 100%; padding-left: 48px; max-width: none; }
+  #photo { height: 100%; }
+  #logo { top: 32px; left: 32px; }
+  h1 { font-size: 60px; }
+  dl { grid-template-columns: 1fr; gap: 14px; }
+  dd { font-size: 52px; }
+}
+@media (prefers-reduced-motion: reduce) { .rider.live::after { animation: none; display: none; } }

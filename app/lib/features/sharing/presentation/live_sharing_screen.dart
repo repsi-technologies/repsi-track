@@ -1,43 +1,40 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-import '../../../core/di/providers.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/format.dart';
 import '../../../core/widgets/buttons.dart';
 import '../../../core/widgets/cards.dart';
+import '../../../core/widgets/slash.dart';
+import '../../profile/application/profile_providers.dart';
+import '../../rides/application/network_status.dart';
+import '../../tracking/application/ride_recorder.dart';
+import '../../tracking/application/tracking_providers.dart';
+import '../application/share_controller.dart';
+import '../domain/live_share.dart';
+import 'share_link.dart';
 
-enum ShareExpiry {
-  rideEnd('When ride ends'),
-  oneHour('1 hour'),
-  fourHours('4 hours'),
-  oneDay('24 hours');
-
-  const ShareExpiry(this.label);
-  final String label;
-}
-
-/// Live link sharing. The link is created by the `share-create` Edge Function
-/// in Stage 6; until then dev builds show a preview link.
-class LiveSharingScreen extends ConsumerStatefulWidget {
+/// Share live: one tap makes the link and sends it. Afterwards this is where
+/// the rider sees that it is on, changes what it shows and stops it.
+class LiveSharingScreen extends ConsumerWidget {
   const LiveSharingScreen({super.key});
 
   @override
-  ConsumerState<LiveSharingScreen> createState() => _LiveSharingScreenState();
-}
-
-class _LiveSharingScreenState extends ConsumerState<LiveSharingScreen> {
-  ShareExpiry _expiry = ShareExpiry.rideEnd;
-  bool _active = false;
-  bool _showSpeed = true;
-
-  String get _link => 'https://track.repsi.app/s/preview-7KQ2';
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = Theme.of(context).textTheme;
-    final ready = ref.watch(previewDataProvider);
+    final sharing = ref.watch(shareControllerProvider);
+    final link = sharing.link;
+    final ShareOptions options =
+        link?.options ?? ref.watch(shareOptionsProvider);
+    final zoneM = ref.watch(myProfileProvider).value?.privacyZoneM ?? 300;
+    final controller = ref.read(shareControllerProvider.notifier);
+
+    void change(ShareOptions o) {
+      ref.read(shareOptionsProvider.notifier).set(o);
+      if (link != null) controller.show(o);
+    }
+
     return Scaffold(
       appBar: AppBar(),
       body: ListView(
@@ -45,98 +42,176 @@ class _LiveSharingScreenState extends ConsumerState<LiveSharingScreen> {
           AppSpacing.page,
           0,
           AppSpacing.page,
-          AppSpacing.page,
+          AppSpacing.section,
         ),
         children: [
-          Text(_active ? 'SHARING LIVE' : 'SHARE LIVE', style: t.displayLarge),
-          const SizedBox(height: AppSpacing.md),
           Text(
-            'Anyone with the link can follow your ride in a browser. They don\'t need the app or an account.',
-            style: t.bodyMedium,
+            link == null ? 'SHARE LIVE' : 'SHARING LIVE',
+            semanticsLabel: link == null ? 'Share live' : 'Sharing live',
+            style: t.displayLarge,
           ),
-          const SizedBox(height: AppSpacing.xl),
-          InfoRow(
-            icon: Icons.schedule_rounded,
-            color: AppColors.text,
-            text: ready ? 'Sample link, shown in development builds only.' : 'Live links aren\'t ready yet. They arrive in a coming update.',
-          ),
-          const SizedBox(height: AppSpacing.xxl),
-          if (_active) ...[
-            ColoredBox(
-              color: AppColors.surfaceRaised,
-              child: Row(
+          const SizedBox(height: AppSpacing.md),
+          if (!sharing.canShare)
+            Text(
+              'Live sharing starts in the REPSI TRACK phone app, where your ride is recorded. The people you send it to only need a browser.',
+              style: t.bodyMedium,
+            )
+          else ...[
+            if (link == null)
+              Text(
+                'Send a link, and anyone who opens it can follow your ride in a browser. They don\'t need the app or an account.',
+                style: t.bodyMedium,
+              )
+            else
+              _Status(link: link),
+            if (sharing.stopping) ...[
+              const SizedBox(height: AppSpacing.lg),
+              const InfoRow(
+                icon: Icons.link_off_rounded,
+                color: AppColors.warning,
+                text: 'The link you stopped still opens until this phone is back online.',
+              ),
+            ],
+            const SizedBox(height: AppSpacing.xxl),
+            if (link == null)
+              PrimaryButton(
+                label: 'SHARE LIVE',
+                height: AppSpacing.rideControl,
+                onPressed: () => shareLiveNow(context, ref),
+              )
+            else ...[
+              PrimaryButton(
+                label: 'Send link',
+                onPressed: () => sendLink(context, link),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Row(
                 children: [
-                  const SizedBox(width: AppSpacing.lg),
                   Expanded(
-                    child: Text(
-                      _link,
-                      style: t.titleSmall,
-                      overflow: TextOverflow.ellipsis,
+                    child: SecondaryButton(
+                      label: 'Copy link',
+                      onPressed: () => copyLink(context, link),
                     ),
                   ),
-                  IconButton(
-                    tooltip: 'Copy link',
-                    icon: const Icon(Icons.copy_rounded),
-                    onPressed: () {
-                      Clipboard.setData(ClipboardData(text: _link));
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Link copied')),
-                      );
-                    },
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: SecondaryButton(
+                      label: 'Open it',
+                      onPressed: () => launchUrl(
+                        Uri.parse(link.url),
+                        mode: LaunchMode.externalApplication,
+                      ),
+                    ),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            PrimaryButton(
-              label: 'Send link',
-              onPressed: () => SharePlus.instance.share(
-                ShareParams(text: 'Follow my ride live on REPSI TRACK: $_link'),
+              const SizedBox(height: AppSpacing.sm),
+              TextButton(
+                onPressed: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  await controller.stop();
+                  if (!context.mounted) return;
+                  if (!ref.read(shareControllerProvider).stopping) {
+                    messenger.showSnackBar(
+                      const SnackBar(content: Text('Sharing has stopped')),
+                    );
+                  }
+                },
+                child: const Text(
+                  'Stop sharing',
+                  style: TextStyle(color: AppColors.danger),
+                ),
               ),
+            ],
+            const SizedBox(height: AppSpacing.section),
+            if (link == null) ...[
+              const SectionHeader(title: 'The link works'),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final l in ShareLength.values)
+                    ChoiceChip(
+                      label: Text(l.label),
+                      selected: l == options.length,
+                      onSelected: (_) => change(options.copyWith(length: l)),
+                    ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xxxl),
+            ],
+            const SectionHeader(title: 'What people see'),
+            SwitchListTile(
+              value: options.showName,
+              onChanged: (v) => change(options.copyWith(showName: v)),
+              title: const Text('Your first name'),
             ),
-            const SizedBox(height: AppSpacing.md),
-            SecondaryButton(
-              label: 'Stop sharing',
-              onPressed: () => setState(() => _active = false),
+            const Divider(),
+            SwitchListTile(
+              value: options.showRoute,
+              onChanged: (v) => change(options.copyWith(showRoute: v)),
+              title: const Text('The route so far'),
+              subtitle: const Text('Off: only where you are now'),
+            ),
+            const Divider(),
+            SwitchListTile(
+              value: options.showNumbers,
+              onChanged: (v) => change(options.copyWith(showNumbers: v)),
+              title: const Text('Speed, distance and time'),
             ),
             const SizedBox(height: AppSpacing.xl),
-          ],
-          const SectionHeader(title: 'Link expires'),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final e in ShareExpiry.values)
-                ChoiceChip(
-                  label: Text(e.label),
-                  selected: e == _expiry,
-                  onSelected: _active
-                      ? null
-                      : (_) => setState(() => _expiry = e),
-                ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          SwitchListTile(
-            value: _showSpeed,
-            onChanged: (v) => setState(() => _showSpeed = v),
-            title: const Text('Show speed and distance'),
-          ),
-          const Divider(),
-          const SizedBox(height: AppSpacing.lg),
-          const InfoRow(
-            icon: Icons.lock_outline_rounded,
-            text: 'The first and last 300 m or so of your ride are never shown, so your home stays private.',
-          ),
-          if (!_active) ...[
-            const SizedBox(height: AppSpacing.xxl),
-            PrimaryButton(
-              label: 'Create live link',
-              onPressed: ready ? () => setState(() => _active = true) : null,
+            InfoRow(
+              icon: Icons.lock_outline_rounded,
+              text: zoneM == 0
+                  ? 'Your hidden zone is off, so people see exactly where you start and finish. Turn it on in Settings, Privacy.'
+                  : 'The first $zoneM m are never shown. The last $zoneM m disappear when you finish the ride; until then, people can see you arrive.',
             ),
           ],
         ],
       ),
+    );
+  }
+}
+
+/// Whether people can see the rider right now, in one sentence.
+class _Status extends ConsumerWidget {
+  const _Status({required this.link});
+  final LiveShare link;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final phase = ref.watch(rideRecorderProvider.select((r) => r.phase));
+    final offline = ref.watch(networkStatusProvider).value?.online == false;
+    final live = link.synced && !offline && phase == RecorderPhase.recording;
+    final until = link.options.length == ShareLength.ride
+        ? 'The link stops when the ride ends.'
+        : 'The link works until ${Fmt.time(link.expiresAt)}.';
+    final now = offline
+        ? 'Your phone is offline. People see your ride again when it reconnects.'
+        : !link.synced
+        ? 'You can send the link now. It opens in a moment.'
+        : switch (phase) {
+            RecorderPhase.idle =>
+              'The link is on. It goes live when you start riding.',
+            RecorderPhase.paused => 'Your ride is paused, and people see that.',
+            RecorderPhase.recording =>
+              'Anyone with the link can see where you are.',
+          };
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: SlashMark(color: live ? AppColors.flame : AppColors.textMuted),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: Text(
+            '$now $until',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+        ),
+      ],
     );
   }
 }

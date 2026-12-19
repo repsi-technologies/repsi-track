@@ -17,7 +17,7 @@ supabase/
   migrations/       SQL migrations (only way to change the schema)
   functions/        Edge Functions (Deno/TypeScript)
   seed.sql          dev-only seed data
-web/share/          public live-tracking page (static, no app install)
+app/web/live/       public live page (static, no app install), published with the web app at /live/
 tools/gpx-replay/   multi-rider simulator for discovery testing
 docs/
 ```

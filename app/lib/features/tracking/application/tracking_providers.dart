@@ -3,11 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/env.dart';
 import '../../../core/di/providers.dart';
+import '../../../core/models/route_line.dart';
 import '../../profile/application/profile_providers.dart';
 import '../data/geolocator_location_provider.dart';
 import '../data/local_ride_store.dart';
 import '../domain/location_provider.dart';
 import '../domain/point_filter.dart';
+import '../domain/route_builder.dart';
 import 'ride_recorder.dart';
 
 /// Phone GPS in every build. Tests override this with a fake or replay.
@@ -36,6 +38,16 @@ final recordingSupportedProvider = Provider<bool>((ref) => !kIsWeb);
 final rideRecorderProvider = NotifierProvider<RideRecorder, RecorderState>(
   RideRecorder.new,
 );
+
+/// The line of the ride in progress. Only worked out while a map shows it.
+final liveRouteProvider = Provider.autoDispose<RouteLine>((ref) {
+  // The track grows in place; its length says when it changed.
+  ref.watch(
+    rideRecorderProvider.select((s) => (s.rideId, s.track.length, s.pauses)),
+  );
+  final ride = ref.read(rideRecorderProvider);
+  return buildRouteLine(ride.track, pauses: ride.pauses);
+});
 
 /// Recovers an unfinished ride once per app run (watched by Home, which is
 /// always in the foreground when it builds).

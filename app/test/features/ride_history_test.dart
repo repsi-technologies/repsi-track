@@ -21,9 +21,9 @@ void main() {
     expect(r.movingTime, const Duration(minutes: 55));
     expect(r.elapsedTime, const Duration(hours: 1));
     expect(r.caloriesKcal, isNull);
-    expect(r.route, hasLength(2));
-    expect(r.route.first.lat, 12.97, reason: 'GeoJSON is lng,lat');
-    expect(r.route.first.lng, 77.59);
+    expect(r.route.points, hasLength(2));
+    expect(r.route.start!.lat, 12.97, reason: 'GeoJSON is lng,lat');
+    expect(r.route.start!.lng, 77.59);
     expect(r.startedAt.isUtc, isTrue);
   });
 

@@ -98,16 +98,39 @@ class _LiveDotState extends State<LiveDot> with SingleTickerProviderStateMixin {
   );
 }
 
+/// Signal strength as bars, like the phone's own status bar.
+class SignalBars extends StatelessWidget {
+  const SignalBars({super.key, required this.quality, this.height = 14});
+  final GpsQuality quality;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.end,
+    children: [
+      for (var i = 1; i <= 3; i++) ...[
+        if (i > 1) const SizedBox(width: 2),
+        ColoredBox(
+          color: i <= quality.bars ? quality.color : AppColors.borderStrong,
+          child: SizedBox(width: 4, height: height * (0.25 + 0.25 * i)),
+        ),
+      ],
+    ],
+  );
+}
+
 /// GPS fix quality buckets shown in the status strip.
 enum GpsQuality {
-  strong('GPS strong', AppColors.text),
-  fair('GPS fair', AppColors.warning),
-  weak('GPS weak', AppColors.danger),
-  none('No GPS', AppColors.textMuted);
+  strong('GPS strong', AppColors.text, 3),
+  fair('GPS fair', AppColors.warning, 2),
+  weak('GPS weak', AppColors.danger, 1),
+  none('No GPS', AppColors.textMuted, 0);
 
-  const GpsQuality(this.label, this.color);
+  const GpsQuality(this.label, this.color, this.bars);
   final String label;
   final Color color;
+  final int bars;
 
   static GpsQuality fromAccuracy(double? metres) {
     if (metres == null) return none;

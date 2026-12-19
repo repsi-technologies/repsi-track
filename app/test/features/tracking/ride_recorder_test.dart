@@ -75,7 +75,7 @@ void main() {
     final s = c.read(rideRecorderProvider);
     expect(await storedPoints(), 11);
     expect(s.distanceM, closeTo(100, 0.5));
-    expect(s.route, hasLength(11));
+    expect(s.track, hasLength(11));
     expect(s.speedMps, greaterThan(0));
 
     now = now.add(const Duration(seconds: 8));
@@ -140,7 +140,7 @@ void main() {
     expect(await rec(second).restore(), isTrue);
     final s = second.read(rideRecorderProvider);
     expect(s.rideId, id);
-    expect(s.recovered, isTrue);
+    expect(s.recoveredAt, isNotNull);
     expect(s.phase, RecorderPhase.recording);
     expect(s.distanceM, closeTo(before, 0.01));
     expect(gps.listening, isTrue);

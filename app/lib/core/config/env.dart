@@ -34,6 +34,12 @@ abstract final class Env {
   /// self-update (Play policy), so they leave this unset.
   static const String distribution = String.fromEnvironment('DISTRIBUTION');
 
+  /// Google's public web client ID. Supabase accepts Google tokens issued for
+  /// it, so the Android account sheet asks for one (ADR-020). Not a secret:
+  /// it is in every Google sign-in address.
+  static const String googleServerClientId =
+      '767151061908-n16tspcp52ahbv1bstm2k1apqdts8nv1.apps.googleusercontent.com';
+
   /// CARTO basemaps key (ADR-009). A public client key like the publishable
   /// one: it ships in every build, so restrict it to our app and domains in
   /// the CARTO dashboard. Without it the map uses OpenStreetMap's

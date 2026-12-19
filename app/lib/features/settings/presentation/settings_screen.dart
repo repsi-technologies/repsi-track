@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/prefs/ride_prefs.dart';
 import '../../../core/routing/router.dart';
 import '../../tracking/application/location_access_providers.dart';
 import '../../../core/theme/app_theme.dart';
@@ -16,6 +17,7 @@ class SettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final prefs = ref.watch(ridePrefsProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
@@ -34,6 +36,22 @@ class SettingsScreen extends ConsumerWidget {
                 icon: Icons.health_and_safety_outlined,
                 title: 'Emergency contacts',
                 onTap: () => context.push(Routes.safety),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.section),
+          SettingsGroup(
+            title: 'Riding',
+            children: [
+              SwitchListTile(
+                value: prefs.autoPause,
+                onChanged: (v) => ref
+                    .read(ridePrefsProvider.notifier)
+                    .set(prefs.copyWith(autoPause: v)),
+                title: const Text('Auto-pause'),
+                subtitle: const Text(
+                  'The ride clock stops when you stand still and runs on when you move.',
+                ),
               ),
             ],
           ),
@@ -135,10 +153,6 @@ class SettingsScreen extends ConsumerWidget {
               ComingLaterTile(
                 icon: Icons.straighten_rounded,
                 title: 'Miles instead of kilometres',
-              ),
-              ComingLaterTile(
-                icon: Icons.pause_circle_outline_rounded,
-                title: 'Auto-pause',
               ),
               ComingLaterTile(
                 icon: Icons.record_voice_over_outlined,

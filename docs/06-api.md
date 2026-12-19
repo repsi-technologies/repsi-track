@@ -61,29 +61,33 @@ Still planned (Edge Function or RPC, decided at Stage 8): `transfer_leader`, `re
 
 Invite URL: `https://track.repsi.app/g/{invite_code}` → app link / store fallback. Join is rate-limited (10/min) to stop code guessing; codes are 8 chars Crockford base32 (~10^12).
 
-## shares — `POST /functions/v1/shares`
+## save_share, stop_share — `POST /rest/v1/rpc/…`
 
-| action | body | result |
+Called with the rider's JWT (ADR-019). The phone makes the token (32 random bytes, base64url, 43 characters) and the share id, so a link can be sent at once, even offline; the server only ever gets `sha256(token)`.
+
+| function | body | result |
 |---|---|---|
-| `create` | `{ ride_id, expires_in: "1h"\|"4h"\|"24h"\|"ride_end", show_name, show_speed, show_route }` | `{ share_id, url, expires_at }` — `url` contains the raw token, shown once |
-| `revoke` | `{ share_id }` | `204`; broadcasts `revoked` on `share:{id}` |
+| `save_share` | `{ p_id, p_token_hash, p_ride_id \| null, p_minutes (1–10080), p_ends_with_ride, p_show_name, p_show_speed, p_show_route }` | `204`. Creates the link, or updates what it shows and the ride it follows; safe to repeat. `ride_not_uploaded`: upload the ride and call again |
+| `stop_share` | `{ p_id }` | `204`. The link shows nothing from the next look on; safe to repeat |
 
-Token: 32 random bytes, base64url (43 chars). Stored as `sha256(token)`.
+Link: `https://track.repsi.app/live/#{token}`. The token sits after `#`, which browsers never send to a web server, so it reaches no access log.
 
-## share-view — `GET /functions/v1/share-view?token=…` (**public**)
+## share-view — `POST /functions/v1/share-view` (**public**, no sign-in)
 
-- Look up by `sha256(token)`; reject if missing, revoked, expired → `404 { "error": { "code": "unavailable" } }` (same response for all cases).
-- Log access (hashed IP), rate limit 60/min per IP and 600/min per share.
-- Response:
+Body `{ "token": "…", "since": "<cursor of the last answer>" | null }` as `text/plain` (no extra CORS request). The page asks every few seconds while it is visible. It calls `public.share_view()` with the service role; nothing else can.
+
+- Unknown, stopped and expired links all answer `404 { "error": { "code": "unavailable" } }`.
+- 60 looks a minute per viewer and 600 per link, then `429`. The first look of a visit is logged with a keyed hash of the address.
+- Privacy zone (`profiles.privacy_zone_m`, 300 m by default): no point within it of the start is ever sent (`hidden: true` while the rider is there). When the ride ends, points near its end are dropped too and everything is sent again (`full: true`).
+- Answer:
 ```json
-{ "rider": { "name": "Asha", "avatar_url": "…signed, 10 min…" },
-  "position": { "lat": 0, "lng": 0, "t": "…Z", "spd": 6.1 },
-  "route": "encoded polyline (privacy-trimmed)",
-  "ride": { "status": "active", "distance_m": 12400, "started_at": "…Z" },
-  "realtime": { "channel": "share:{id}", "jwt": "…short-lived (15 min), channel-scoped…" },
-  "expires_at": "…Z" }
+{ "state": "waiting | live | paused | finished", "now": "…Z", "cursor": "…Z", "expires_at": "…Z | null",
+  "name": "Asha", "ride": "opaque id", "started_at": "…Z", "ended_at": null,
+  "last_at": "…Z", "seen_at": "…Z", "hidden": false, "trail": true, "full": true,
+  "points": [[12.9711, 77.5946, 1797648900000, 5]],
+  "distance_m": 12400, "moving_s": 2400, "speed_mps": 6.1, "avg_mps": 5.2 }
 ```
-Fields absent when the owner disabled them. Page re-calls `share-view` to refresh JWT.
+`points` are `[lat, lng, time in ms, accuracy in m]` since the cursor. `name`, the numbers and the trail are left out when the rider turned them off; without the trail only the latest position is sent. `seen_at` is the last time the phone was in touch. A link that ends with its ride says `finished`, without a place, for ten minutes and then stops existing.
 
 ## sos — `POST /functions/v1/sos`
 
@@ -105,4 +109,4 @@ Invoked by `pg_cron` every 15 s with a secret header; not callable by users. Run
 |---|---|---|
 | `group:{group_id}` (private) | current members | `pos` {user_id, lat, lng, spd, hdg, acc, t}, `member` {user_id, status}, `group` {status, leader_id} |
 | `user:{user_id}` (private) | that user | `suggestion` {suggestion_id, count, distance_bucket, direction, names[]}, `group_event` |
-| `share:{share_id}` | holder of share JWT | `pos`, `ride` {status}, `revoked` |
+| `share:{share_id}` | not used: live links poll `share-view` (ADR-019) | – |

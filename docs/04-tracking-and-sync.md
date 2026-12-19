@@ -44,11 +44,11 @@ Notification permission (Android 13+): without it the "Ride in progress" notific
 
 ## Adaptive cadence
 
-> **Deferred to Stage 10 (battery tuning).** With geolocator, changing interval or distance filter means cancelling and re-listening to the stream, which stops and restarts the Android foreground service — and Android 12+ forbids starting it while the app is in the background (screen off). A profile switch mid-ride would silently end tracking. Stage 4 therefore keeps one subscription per riding period at the `moving` profile (2 s, 5 m distance filter). Adaptive cadence returns only together with a service that can change its request without restarting (ADR-003 option 3).
+> **Deferred to Stage 10 (battery tuning).** With geolocator, changing interval or distance filter means cancelling and re-listening to the stream, which stops and restarts the Android foreground service — and Android 12+ forbids starting it while the app is in the background (screen off). A profile switch mid-ride would silently end tracking. Stage 4 therefore keeps one subscription per riding period at the `moving` profile (2 s, no distance filter: a phone that reports nothing while standing still can't be told from one that lost its signal). Adaptive cadence returns only together with a service that can change its request without restarting (ADR-003 option 3).
 
 | Profile | Android interval | distanceFilter | When |
 |---|---|---|---|
-| moving | 2 s | 5 m | speed > 1.5 m/s in last 10 s |
+| moving | 2 s | 0 | speed > 1.5 m/s in last 10 s |
 | slow | 5 s | 5 m | 0.5–1.5 m/s |
 | stationary | 15 s | 0 | < 0.5 m/s for 30 s |
 | paused | provider stopped, low-power 30 s probe only for auto-resume (V1.1) | | |
@@ -62,15 +62,27 @@ A sample is **rejected** if any of:
 2. Timestamp older than the last accepted point, or duplicate timestamp.
 3. Implied speed from last accepted point > 25 m/s (90 km/h) — teleport/jump.
 4. Mock location flag set and build is not dev flavor.
+5. Less than 5 m from the last accepted point (`standing`). It isn't stored, but it proves there is a signal: 10 s of such samples means the rider stands still, 10 s of silence means the signal is lost.
 
 Accepted samples are lightly smoothed for **display** (exponential smoothing α≈0.3 on speed). Raw accepted values are what we store. The first fix after a resume skips the jump check (the rider may have moved while paused) and its gap is not counted as distance.
 
 ### Metrics
 - Distance: sum of haversine between consecutive accepted points, skipping segments while paused and segments where both points have accuracy > 15 m and the segment < accuracy (jitter while stationary).
-- Moving time: time where segment speed > 0.8 m/s.
+- Moving time: time where segment speed > 0.8 m/s. Distance across a gap without fixes (over 30 s, mostly standing) counts as ridden at the ride's average speed so far, so the average can't exceed the top speed. The **auto-pause** switch (Settings → Riding, on by default) decides which clock the live screen shows: moving time, or time since the start without pauses. Recording itself never stops, so nothing is lost if it guesses wrong, and average speed always uses moving time.
 - Max speed: max of 3-point rolling median of `speed_mps` (rejects single spikes).
-- Elevation gain/loss: barometer altitude if available, else GPS altitude smoothed over 30 s window with 3 m hysteresis. (Stage 4: GPS altitude only; barometer later.)
+- Elevation gain/loss: barometer altitude if available, else GPS altitude smoothed over 30 s window with 3 m hysteresis. (Stage 4: GPS altitude only; barometer later.) A change faster than 25 m + 5 m/s is the GPS correcting itself, not a climb: counting starts again from the new height, and the elevation chart moves the earlier part to meet it.
 - Calories: MET-based. `kcal = MET(avg_speed) × weight_kg × moving_hours`; MET 4 (<16 km/h), 6 (16–19), 8 (19–22), 10 (22–25), 12 (>25). Hidden if no weight set.
+
+### Route line
+
+What maps draw is derived from the stored points and never changes them or the distance (`buildRouteLine`, features/tracking/domain/route_builder.dart):
+
+1. Break the line where recording stopped or the signal was lost. A break with movement is drawn as a faint dotted jump, so the line never claims a road that wasn't recorded.
+2. Drop lone spikes and the scribble of standing still.
+3. Smooth with a Kalman filter and a backward pass. Each point counts by its own accuracy: good fixes keep corners sharp, poor ones don't make the line wander.
+4. Remove points that change nothing visible.
+
+The public live page runs the same steps in JavaScript (`app/web/live/route.js`); `app/test/fixtures/route_line.json` keeps the two in step.
 
 ## Local storage (Drift)
 
@@ -83,6 +95,8 @@ outbox(id PK, kind: ride_upsert|ride_finish|share_create|..., payload json, atte
 ```
 
 Write discipline: one transaction per accepted point (or 1-second micro-batch), WAL mode on. Never delete `local_points` until `acked`; delete acked points of rides finished and synced > 7 days ago.
+
+`local_shares` (schema v3) holds the rider's live link: its secret, what it shows, which ride it follows, and whether the server knows its latest state. The secret stays on the phone.
 
 `local_rides.pauses_json` (schema v2) stores pauses as `[[startMs, endMs|null], …]` so elapsed time and paused gaps survive a killed app. `summary_json` uses the `public.rides` column names. Discarding a ride sets `status = discarded` and keeps its points; the sync worker (Stage 5) reports the discard and only then may they be purged.
 
@@ -119,6 +133,10 @@ sequenceDiagram
 - `lastSyncAt` lives in memory for the app session (Connection screen, live ride status).
 
 ## Live publisher
+
+**Live links (Stage 6, ADR-019)** need no separate publisher. While a link is on and a ride is recording, `ShareController` asks the sync worker to upload every 4 s instead of every 30 s; the points that people see are the ride's own points. Offline, they queue like any others, and the viewer's line fills in after reconnecting. When nothing new was recorded for 20 s (a red light), the worker still sends the ride row, so viewers can tell "standing still" from "no signal". Measured on an emulator: a point shows on the live page within about 10 s.
+
+Planned for group maps and discovery (Stages 7–8):
 
 - Active when: rider is in a group, has an active share link, or discovery is on — and online.
 - Every 5 s (moving) / 30 s (stationary): POST newest accepted point to `live-update`. No queue: if offline, drop; on reconnect send newest only.

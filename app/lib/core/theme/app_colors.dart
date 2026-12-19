@@ -19,7 +19,7 @@ abstract final class AppColors {
 
   // Text
   static const Color text = Color(0xFFFFFFFF);
-  static const Color textSecondary = Color(0xFFB0B0B0);
+  static const Color textSecondary = Color(0xFFA3A3A3);
   static const Color textMuted = Color(0xFF8F8F8F);
   static const Color textDisabled = Color(0xFF666666);
 

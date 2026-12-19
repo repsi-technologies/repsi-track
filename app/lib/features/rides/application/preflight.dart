@@ -6,8 +6,10 @@ import 'package:geolocator/geolocator.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/di/providers.dart';
+import '../../../core/models/geo_point.dart';
 import '../../tracking/application/location_access_providers.dart';
 import '../../tracking/domain/location_access.dart';
+import '../domain/ride_models.dart';
 
 enum CheckState { ok, warn, fail }
 
@@ -30,10 +32,14 @@ class PreflightResult {
   const PreflightResult(
     this.checks, {
     this.accuracyM,
+    this.position,
     this.locationAccess = LocationAccess.granted,
   });
   final List<PreflightCheck> checks;
   final double? accuracyM;
+
+  /// Where the rider is, to show the surroundings before the ride.
+  final GeoPoint? position;
   final LocationAccess locationAccess;
   bool get canStart =>
       !checks.any((c) => c.blocking && c.state == CheckState.fail);
@@ -47,6 +53,7 @@ final preflightProvider = FutureProvider.autoDispose<PreflightResult>((
   final checks = <PreflightCheck>[];
   final loc = ref.read(locationAccessServiceProvider);
   double? accuracy;
+  GeoPoint? position;
 
   final access = await loc.check();
   final permOk = access == LocationAccess.granted;
@@ -95,6 +102,7 @@ final preflightProvider = FutureProvider.autoDispose<PreflightResult>((
         ),
       );
       accuracy = p.accuracy;
+      position = GeoPoint(p.latitude, p.longitude);
       final good = p.accuracy <= 30;
       checks.add(
         PreflightCheck(
@@ -172,8 +180,10 @@ final preflightProvider = FutureProvider.autoDispose<PreflightResult>((
     checks.add(
       PreflightCheck(
         'Battery',
-        '$level%${level < 15 ? '. Consider charging' : ''}',
-        level < 15 ? CheckState.warn : CheckState.ok,
+        '$level%${level <= LiveRideSnapshot.lowBatteryPct ? '. Low for a longer ride, charge first if you can' : ''}',
+        level <= LiveRideSnapshot.lowBatteryPct
+            ? CheckState.warn
+            : CheckState.ok,
       ),
     );
   } catch (_) {
@@ -196,26 +206,21 @@ final preflightProvider = FutureProvider.autoDispose<PreflightResult>((
     // Local database unavailable — nothing to resume.
   }
 
-  return PreflightResult(checks, accuracyM: accuracy, locationAccess: access);
+  return PreflightResult(
+    checks,
+    accuracyM: accuracy,
+    position: position,
+    locationAccess: access,
+  );
 });
 
 /// Toggles chosen on the start screen for the next ride.
 class RideOptions {
-  const RideOptions({
-    this.discovery = false,
-    this.shareLink = false,
-    this.keepScreenOn = true,
-  });
+  const RideOptions({this.discovery = false, this.keepScreenOn = true});
   final bool discovery;
-  final bool shareLink;
   final bool keepScreenOn;
-  RideOptions copyWith({
-    bool? discovery,
-    bool? shareLink,
-    bool? keepScreenOn,
-  }) => RideOptions(
+  RideOptions copyWith({bool? discovery, bool? keepScreenOn}) => RideOptions(
     discovery: discovery ?? this.discovery,
-    shareLink: shareLink ?? this.shareLink,
     keepScreenOn: keepScreenOn ?? this.keepScreenOn,
   );
 }

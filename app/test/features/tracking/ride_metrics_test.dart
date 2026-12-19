@@ -59,6 +59,22 @@ void main() {
     expect(m.movingTime, const Duration(seconds: 4));
   });
 
+  test('a long gap without fixes cannot push the average over the top', () {
+    final m = RideMetrics();
+    // 5 m/s for 40 s, ten minutes without a fix (coffee, then 300 m on), and
+    // 5 m/s again.
+    for (var i = 0; i <= 20; i++) {
+      m.add(at(i * 2, north: i * 10.0, speed: 5));
+    }
+    for (var i = 0; i <= 20; i++) {
+      m.add(at(640 + i * 2, north: 500 + i * 10.0, speed: 5));
+    }
+    expect(m.distanceM, closeTo(700, 3));
+    expect(m.avgSpeedMps, closeTo(5, 0.1));
+    expect(m.avgSpeedMps, lessThanOrEqualTo(m.maxSpeedMps + 0.1));
+    expect(m.movingTime.inSeconds, closeTo(140, 2));
+  });
+
   test('max speed ignores a single spike (3-point median)', () {
     final m = RideMetrics();
     final speeds = [5.0, 6.0, 30.0, 6.5, 6.0];
@@ -82,6 +98,37 @@ void main() {
     }
     expect(m.elevationGainM, inInclusiveRange(20, 30));
     expect(m.elevationLossM, 0);
+  });
+
+  test('a jump no bike can make is a GPS correction, not a climb', () {
+    final m = RideMetrics();
+    // Phones often report 0 m until the satellites agree.
+    for (var i = 0; i < 5; i++) {
+      m.add(at(i * 2, north: i * 10.0, alt: 0));
+    }
+    for (var i = 5; i < 60; i++) {
+      m.add(at(i * 2, north: i * 10.0, alt: 930));
+    }
+    expect(m.elevationGainM, 0);
+    // And back, as when leaving a tunnel.
+    for (var i = 60; i < 90; i++) {
+      m.add(at(i * 2, north: i * 10.0, alt: 870));
+    }
+    expect(m.elevationLossM, 0);
+    // A steep descent at 70 km/h still counts: 2 m down every second.
+    for (var i = 90; i < 120; i++) {
+      m.add(at(i * 2, north: i * 10.0, alt: 870 - (i - 89) * 4));
+    }
+    expect(m.elevationLossM, greaterThan(50));
+  });
+
+  test('the elevation chart has no cliff where the GPS corrected itself', () {
+    final heights = [
+      for (final (i, h) in [0.0, 0.0, 900.0, 910.0, 905.0].indexed)
+        (t0.add(Duration(seconds: i * 2)), h),
+    ];
+    expect(levelAltitudes(heights), [900, 900, 900, 910, 905]);
+    expect(levelAltitudes(const []), isEmpty);
   });
 
   test('calories need a weight and use MET by speed', () {

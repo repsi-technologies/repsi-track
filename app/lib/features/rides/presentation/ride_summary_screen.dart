@@ -80,11 +80,12 @@ class _Summary extends StatelessWidget {
                 onTap: () =>
                     context.canPop() ? context.pop() : context.go(Routes.home),
               ),
-              MapButton(
-                icon: Icons.ios_share_rounded,
-                tooltip: 'Share',
-                onTap: () => _share(context),
-              ),
+              if (ride.hasDistance)
+                MapButton(
+                  icon: Icons.ios_share_rounded,
+                  tooltip: 'Share',
+                  onTap: () => _share(context),
+                ),
             ],
           ),
           flexibleSpace: FlexibleSpaceBar(
@@ -101,10 +102,10 @@ class _Summary extends StatelessWidget {
                     ),
                   )
                 : RepsiMap(
-                    center: ride.route.first,
+                    center: ride.route.start!,
                     route: ride.route,
-                    start: ride.route.first,
-                    finish: ride.route.last,
+                    start: ride.route.start,
+                    finish: ride.route.end,
                     fitRoute: true,
                     interactive: false,
                   ),
@@ -126,66 +127,21 @@ class _Summary extends StatelessWidget {
                   style: t.bodyMedium,
                 ),
               const SizedBox(height: AppSpacing.xxxl),
-              MetricTile(
-                label: 'Distance',
-                value: Fmt.km(ride.distanceM),
-                unit: 'km',
-                size: MetricSize.large,
-              ),
-              const SizedBox(height: AppSpacing.xxl),
-              _numbers([
-                ('Moving time', Fmt.durationShort(ride.movingTime), null),
-                ('Average speed', Fmt.kmh(ride.avgSpeedMps), 'km/h'),
-              ]),
-              _numbers([
-                ('Fastest', Fmt.kmh(ride.maxSpeedMps), 'km/h'),
-                ('Pace', Fmt.pace(ride.pace), '/km'),
-              ]),
-              _numbers([
-                ('Climbed', '${ride.elevationGainM.round()}', 'm'),
-                ('Descended', '${ride.elevationLossM.round()}', 'm'),
-              ]),
-              if (ride.caloriesKcal != null)
-                _numbers([('Calories', '${ride.caloriesKcal}', 'kcal')]),
-              if (ride.elevationProfile.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.xl),
-                const SectionHeader(title: 'Elevation'),
-                const SizedBox(height: AppSpacing.sm),
-                ElevationChart(values: ride.elevationProfile, height: 120),
-                const SizedBox(height: AppSpacing.md),
-                MetricRow(
-                  children: [
-                    MetricTile(
-                      label: 'Lowest',
-                      value:
-                          '${ride.elevationProfile.reduce(math.min).round()}',
-                      unit: 'm',
-                      size: MetricSize.small,
-                    ),
-                    MetricTile(
-                      label: 'Highest',
-                      value:
-                          '${ride.elevationProfile.reduce(math.max).round()}',
-                      unit: 'm',
-                      size: MetricSize.small,
-                    ),
-                  ],
+              if (!ride.hasDistance) ...[
+                const EmptyState(
+                  compact: true,
+                  title: 'No distance recorded',
+                  message:
+                      'This ride stayed in one place, so there is no speed or '
+                      'climb to show.',
                 ),
-              ],
-              WatchHeartRateCard(
-                from: ride.startedAt,
-                to: ride.startedAt.add(ride.elapsedTime),
-              ),
-              const SizedBox(height: AppSpacing.section),
-              PrimaryButton(
-                label: 'Share ride',
-                onPressed: () => _share(context),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              SecondaryButton(
-                label: 'Done',
-                onPressed: () => context.go(Routes.home),
-              ),
+                const SizedBox(height: AppSpacing.xxl),
+                SecondaryButton(
+                  label: 'Done',
+                  onPressed: () => context.go(Routes.home),
+                ),
+              ] else
+                ..._ridden(context),
               const SizedBox(height: AppSpacing.xl),
             ],
           ),
@@ -193,6 +149,69 @@ class _Summary extends StatelessWidget {
       ],
     );
   }
+
+  /// Everything measured on a ride that went somewhere.
+  List<Widget> _ridden(BuildContext context) => [
+    MetricTile(
+      label: 'Distance',
+      value: Fmt.km(ride.distanceM),
+      unit: 'km',
+      size: MetricSize.large,
+    ),
+    const SizedBox(height: AppSpacing.xxl),
+    _numbers([
+      ('Moving time', Fmt.durationShort(ride.movingTime), null),
+      ('Average speed', Fmt.kmh(ride.avgSpeedMps), 'km/h'),
+    ]),
+    _numbers([
+      ('Fastest', Fmt.kmh(ride.maxSpeedMps), 'km/h'),
+      ('Pace', Fmt.pace(ride.pace), '/km'),
+    ]),
+    _numbers([
+      ('Climbed', '${ride.elevationGainM.round()}', 'm'),
+      ('Descended', '${ride.elevationLossM.round()}', 'm'),
+    ]),
+    if (ride.caloriesKcal != null)
+      _numbers([('Calories', '${ride.caloriesKcal}', 'kcal')])
+    else
+      InfoRow(
+        icon: Icons.local_fire_department_outlined,
+        text: 'Add your weight to your profile to see calories.',
+        actionLabel: 'Profile',
+        onAction: () => context.go(Routes.profile),
+      ),
+    if (ride.elevationProfile.isNotEmpty) ...[
+      const SizedBox(height: AppSpacing.xl),
+      const SectionHeader(title: 'Elevation'),
+      const SizedBox(height: AppSpacing.sm),
+      ElevationChart(values: ride.elevationProfile, height: 120),
+      const SizedBox(height: AppSpacing.md),
+      MetricRow(
+        children: [
+          MetricTile(
+            label: 'Lowest',
+            value: '${ride.elevationProfile.reduce(math.min).round()}',
+            unit: 'm',
+            size: MetricSize.small,
+          ),
+          MetricTile(
+            label: 'Highest',
+            value: '${ride.elevationProfile.reduce(math.max).round()}',
+            unit: 'm',
+            size: MetricSize.small,
+          ),
+        ],
+      ),
+    ],
+    WatchHeartRateCard(
+      from: ride.startedAt,
+      to: ride.startedAt.add(ride.elapsedTime),
+    ),
+    const SizedBox(height: AppSpacing.section),
+    PrimaryButton(label: 'Share ride', onPressed: () => _share(context)),
+    const SizedBox(height: AppSpacing.md),
+    SecondaryButton(label: 'Done', onPressed: () => context.go(Routes.home)),
+  ];
 
   /// One line of up to two numbers under a rule.
   Widget _numbers(List<(String, String, String?)> items) => Padding(

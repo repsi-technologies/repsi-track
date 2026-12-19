@@ -1,8 +1,10 @@
 import 'dart:convert';
 
 import '../../../core/db/app_database.dart';
-import '../../../core/models/geo_point.dart';
+import '../../tracking/data/local_ride_store.dart';
+import '../../tracking/domain/ride_metrics.dart';
 import '../../tracking/domain/ride_summary.dart';
+import '../../tracking/domain/route_builder.dart';
 import '../../tracking/domain/track_point.dart';
 import '../domain/ride_models.dart';
 
@@ -26,11 +28,17 @@ RideRecord rideRecordFromLocal(LocalRide row, List<TrackPoint> points) {
     elevationGainM: s?.elevationGainM ?? 0,
     elevationLossM: s?.elevationLossM ?? 0,
     caloriesKcal: s?.caloriesKcal,
-    route: _thin([for (final p in points) GeoPoint(p.lat, p.lng)], 400),
-    elevationProfile: _thin([
-      for (final p in points)
-        if (p.altitudeM != null) p.altitudeM!,
-    ], 60),
+    route: buildRouteLine(
+      points,
+      pauses: LocalRideStore.decodePauses(row.pausesJson),
+    ),
+    elevationProfile: _thin(
+      levelAltitudes([
+        for (final p in points)
+          if (p.altitudeM != null) (p.timeUtc, p.altitudeM!),
+      ]),
+      60,
+    ),
   );
 }
 

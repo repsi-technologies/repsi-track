@@ -14,6 +14,9 @@ class RideMetrics {
   /// Both points this inaccurate and the step smaller than the error → jitter.
   static const jitterAccuracyM = 15.0;
 
+  /// Seconds without a fix that make a gap rather than a slow stretch.
+  static const _gapS = 30;
+
   static const _elevationWindow = Duration(seconds: 30);
   static const _elevationStepM = 3.0;
 
@@ -54,7 +57,14 @@ class RideMetrics {
       if (!jitter && dt > 0) {
         _distanceM += d;
         segmentSpeed = d / dt;
-        if (segmentSpeed > movingSpeedMps) _movingS += dt;
+        if (segmentSpeed > movingSpeedMps) {
+          _movingS += dt;
+        } else if (dt > _gapS && _distanceM > d && _movingS > 0) {
+          // No fixes for a while (signal lost, phone restarted), mostly spent
+          // standing. The distance counts, so its riding time must too, or the
+          // average ends up above the top speed.
+          _movingS += math.min(dt, d / ((_distanceM - d) / _movingS));
+        }
       }
     }
     if (newSegment) _speeds.clear();
@@ -73,8 +83,13 @@ class RideMetrics {
     if (p.altitudeM != null) _addAltitude(p.timeUtc, p.altitudeM!);
   }
 
-  /// GPS altitude averaged over 30 s, counted only in 3 m steps.
+  /// GPS altitude averaged over 30 s, counted only in 3 m steps. A jump is
+  /// the GPS correcting itself: counting starts again from the new height.
   void _addAltitude(DateTime t, double alt) {
+    if (_alts.isNotEmpty && isAltitudeJump(_alts.last, (t, alt))) {
+      _alts.clear();
+      _refAlt = null;
+    }
     _alts.addLast((t, alt));
     while (_alts.isNotEmpty &&
         t.difference(_alts.first.$1) > _elevationWindow) {
@@ -92,6 +107,28 @@ class RideMetrics {
       _refAlt = smoothed;
     }
   }
+}
+
+/// Whether the height changed faster than a bike can climb or drop. Phones often
+/// report 0 m until enough satellites agree, then the real height at once.
+bool isAltitudeJump((DateTime, double) from, (DateTime, double) to) {
+  final seconds = to.$1.difference(from.$1).inMilliseconds / 1000;
+  // 5 m/s is a 20% descent at 90 km/h; 25 m is ordinary GPS height noise.
+  return (to.$2 - from.$2).abs() > 25 + 5 * math.max(0, seconds);
+}
+
+/// The heights of a ride for a chart, without jumps: what came before a jump
+/// moves to meet the corrected height, so hills keep their shape.
+List<double> levelAltitudes(List<(DateTime, double)> heights) {
+  final out = List<double>.filled(heights.length, 0);
+  var shift = 0.0;
+  for (var i = heights.length - 1; i >= 0; i--) {
+    if (i + 1 < heights.length && isAltitudeJump(heights[i], heights[i + 1])) {
+      shift += heights[i + 1].$2 - heights[i].$2;
+    }
+    out[i] = heights[i].$2 + shift;
+  }
+  return out;
 }
 
 /// MET-based estimate; null without a rider weight (docs/04 → Calories).

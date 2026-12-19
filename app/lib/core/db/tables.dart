@@ -1,5 +1,7 @@
 import 'package:drift/drift.dart';
 
+import '../../features/sharing/domain/live_share.dart' show ShareLength;
+
 /// Local ride sessions. Source of truth while a ride is active; the server
 /// copy is updated by the sync worker (docs/04-tracking-and-sync.md).
 @DataClassName('LocalRide')
@@ -66,6 +68,33 @@ class Outbox extends Table {
   IntColumn get attempts => integer().withDefault(const Constant(0))();
   DateTimeColumn get nextAttemptAt => dateTime()();
   DateTimeColumn get createdAt => dateTime()();
+}
+
+/// Live links made on this phone (ADR-019). A row goes when the link is over,
+/// or when the server has confirmed that it was stopped.
+@DataClassName('LocalShare')
+class LocalShares extends Table {
+  TextColumn get id => text()(); // UUIDv7, also the id on the server
+  TextColumn get userId => text()();
+
+  /// The secret part of the link; the server only gets its hash.
+  TextColumn get token => text()();
+  TextColumn get rideId => text().nullable()();
+  TextColumn get length => textEnum<ShareLength>()();
+  BoolColumn get showName => boolean()();
+  BoolColumn get showNumbers => boolean()();
+  BoolColumn get showRoute => boolean()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get expiresAt => dateTime()();
+
+  /// The server knows the link as it is now.
+  BoolColumn get synced => boolean().withDefault(const Constant(false))();
+
+  /// Stopped by the rider; the server may not know yet.
+  BoolColumn get stopped => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {id};
 }
 
 enum RideStatus { recording, paused, finished, discarded }

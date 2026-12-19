@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
 import '../../../core/di/providers.dart';
+import '../../../core/models/route_line.dart';
 import '../../../core/preview/sample_data.dart';
 import '../../../core/db/app_database.dart';
 import '../../tracking/application/tracking_providers.dart';
@@ -27,8 +28,11 @@ final remoteRideHistoryProvider = FutureProvider<List<RideRecord>>((ref) async {
   if (client == null || ref.watch(currentUserIdProvider) == null) {
     return const [];
   }
-  // Refetch after uploads so a just-synced ride's server copy is known.
-  ref.watch(syncControllerProvider.select((s) => s.lastSyncAt));
+  // Refetch after uploads so a just-synced ride's server copy is known. Not
+  // during a ride: uploads are frequent then and change no finished ride.
+  if (!ref.watch(rideRecorderProvider.select((r) => r.active))) {
+    ref.watch(syncControllerProvider.select((s) => s.lastSyncAt));
+  }
   try {
     return await RideHistoryRepository(client).fetch();
   } catch (e) {
@@ -78,6 +82,10 @@ final weeklyStatsProvider = Provider<WeeklyStats?>((ref) {
   return weeklyStatsFor(rides, ref.watch(clockProvider)().toLocal());
 });
 
+final rideBestsProvider = Provider<RideBests>(
+  (ref) => bestsOf(ref.watch(rideHistoryProvider).value ?? const []),
+);
+
 /// Kilometres per month for the last 6 months, oldest first.
 final monthlyKmProvider = Provider<List<double>>((ref) {
   final rides = ref.watch(rideHistoryProvider).value ?? const <RideRecord>[];
@@ -102,7 +110,7 @@ WeeklyStats weeklyStatsFor(List<RideRecord> rides, DateTime nowLocal) {
   for (final r in rides) {
     final t = r.startedAt.toLocal();
     final day = DateTime(t.year, t.month, t.day).difference(monday).inDays;
-    if (day < 0 || day > 6) continue;
+    if (day < 0 || day > 6 || !r.hasDistance) continue;
     km[day] += r.distanceM / 1000;
     count++;
     moving += r.movingTime;
@@ -129,7 +137,7 @@ final previewLiveRideProvider = Provider<LiveRideSnapshot?>((ref) {
     maxSpeedMps: 10.2,
     elevationGainM: 64,
     caloriesKcal: 312,
-    route: SampleData.liveRoute,
+    route: RouteLine.through(SampleData.liveRoute),
     gpsAccuracyM: 6,
     online: true,
     batteryPct: 78,
@@ -141,7 +149,7 @@ final previewLiveRideProvider = Provider<LiveRideSnapshot?>((ref) {
 
 List<RideRecord> _sampleRides() {
   final now = DateTime.now().toUtc();
-  final route = SampleData.loopRoute;
+  final route = RouteLine.through(SampleData.loopRoute);
   RideRecord ride(
     String id,
     String title,

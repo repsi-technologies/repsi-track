@@ -1,20 +1,37 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_mapigrade/flutter_mapigrade.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:logging/logging.dart';
 
 import '../config/env.dart';
 import '../models/geo_point.dart';
+import '../models/route_line.dart';
 import '../theme/app_theme.dart';
 import 'avatar.dart';
 import 'buttons.dart';
+
+final _log = Logger('map');
 
 /// Tiles can be switched off (tests, data saver). The map then shows a dark
 /// grid so layouts stay identical.
 final mapTilesEnabledProvider = Provider<bool>((ref) => true);
 
-/// Where map pictures come from (ADR-009).
+/// REPSI's own dark map, drawn on the device from OpenFreeMap's OpenStreetMap
+/// data (ADR-009). Sharp at every zoom, and only main roads and cities when
+/// zoomed out. The public live page uses the same style file.
+abstract final class RepsiMapStyle {
+  static const asset = 'asset://assets/map/repsi_dark.json';
+  static const attribution =
+      '© OpenFreeMap © OpenMapTiles © OpenStreetMap contributors';
+}
+
+/// Map pictures for devices that can't draw [RepsiMapStyle]: Android 9 and
+/// older, Windows, Linux and phone browsers (ADR-009).
 class MapTileSource {
   const MapTileSource({
     required this.urlTemplate,
@@ -85,7 +102,7 @@ class RepsiMap extends ConsumerStatefulWidget {
     super.key,
     required this.center,
     this.zoom = 15,
-    this.route = const [],
+    this.route = RouteLine.empty,
     this.me,
     this.riders = const [],
     this.start,
@@ -101,7 +118,7 @@ class RepsiMap extends ConsumerStatefulWidget {
 
   final GeoPoint center;
   final double zoom;
-  final List<GeoPoint> route;
+  final RouteLine route;
   final GeoPoint? me;
   final List<MapRider> riders;
   final GeoPoint? start;
@@ -126,7 +143,49 @@ class _RepsiMapState extends ConsumerState<RepsiMap> {
   bool _ready = false;
   bool _following = true;
 
+  /// Draws the map from data; false switches to ready-made pictures.
+  bool _vector = MapigradeLayer.isSupported;
+  final _metrics = MapigradeMetrics();
+  Timer? _firstPicture;
+
+  static final _style = StyleSource.url(RepsiMapStyle.asset);
+  static final _jumpColor = AppColors.flame.withValues(alpha: 0.6);
+
   static LatLng _ll(GeoPoint p) => LatLng(p.lat, p.lng);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Counts only while the map can be seen: a covered map draws nothing.
+    if (!_vector || _drawn || !TickerMode.valuesOf(context).enabled) {
+      _firstPicture?.cancel();
+      _firstPicture = null;
+    } else {
+      _firstPicture ??= Timer(_patience, _checkPicture);
+    }
+  }
+
+  /// The engine also draws the route, so a device whose graphics driver
+  /// defeats it would show neither map nor route, without any error.
+  static const _patience = Duration(seconds: 10);
+
+  bool get _drawn => _metrics.snapshot().displayedFrames > 0;
+
+  void _checkPicture() {
+    _firstPicture = null;
+    if (!mounted || !_vector || _drawn) return;
+    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      _firstPicture = Timer(_patience, _checkPicture);
+      return;
+    }
+    _usePictures('nothing drawn in ${_patience.inSeconds} s');
+  }
+
+  void _usePictures(String why) {
+    if (!_vector || !mounted) return;
+    _log.warning('switching to map pictures: $why');
+    setState(() => _vector = false);
+  }
 
   @override
   void didUpdateWidget(RepsiMap old) {
@@ -161,8 +220,17 @@ class _RepsiMapState extends ConsumerState<RepsiMap> {
     maxNativeZoom: 19,
   );
 
+  void _onVectorError(MapigradeException e) {
+    _log.warning('map: ${e.message}');
+    if (e is MapigradeCreateException ||
+        (e is MapigradeRenderException && !_drawn)) {
+      _usePictures(e.message);
+    }
+  }
+
   @override
   void dispose() {
+    _firstPicture?.cancel();
     _map.dispose();
     super.dispose();
   }
@@ -182,7 +250,17 @@ class _RepsiMapState extends ConsumerState<RepsiMap> {
       :fitRoute,
       :onRiderTap,
     ) = widget;
-    final routeLl = route.map(_ll).toList();
+    final parts = [
+      for (final part in route.parts)
+        if (part.length > 1) part.map(_ll).toList(),
+    ];
+    final jumps = [
+      for (final (a, b) in route.jumps) [_ll(a), _ll(b)],
+    ];
+    final vector = tiles && _vector;
+    final markers = MarkerLayer(
+      markers: _markers(me, riders, start, finish, onRiderTap),
+    );
     final map = Semantics(
       label: 'Map',
       child: FlutterMap(
@@ -193,10 +271,15 @@ class _RepsiMapState extends ConsumerState<RepsiMap> {
           initialCenter: _ll(center),
           initialZoom: zoom,
           backgroundColor: AppColors.ink,
-          initialCameraFit: fitRoute && routeLl.length > 1
+          backgroundGridOptions: null,
+          minZoom: 3,
+          maxZoom: 19,
+          initialCameraFit: fitRoute && parts.isNotEmpty
               ? CameraFit.coordinates(
-                  coordinates: routeLl,
+                  coordinates: [for (final p in parts) ...p],
                   padding: const EdgeInsets.all(48),
+                  // A ride around the block still shows its streets.
+                  maxZoom: 17,
                 )
               : null,
           interactionOptions: InteractionOptions(
@@ -206,76 +289,74 @@ class _RepsiMapState extends ConsumerState<RepsiMap> {
           ),
         ),
         children: [
-          if (tiles)
-            _source.darken
-                ? ColorFiltered(
-                    colorFilter: MapTileSource.night,
-                    child: _tileLayer(),
-                  )
-                : _tileLayer()
-          else
-            const _GridBackdrop(),
-          if (routeLl.length > 1)
+          if (vector)
+            MapigradeLayer(
+              style: _style,
+              defaultUserAgent: MapTileSource.userAgent,
+              onError: _onVectorError,
+              metrics: _metrics,
+              children: [
+                // Under the street names, so they stay readable.
+                MapigradePolylineLayer(
+                  polylines: [
+                    for (final j in jumps)
+                      MapigradePolyline(
+                        points: j,
+                        strokeWidth: 3,
+                        color: _jumpColor,
+                        dashes: const [0, 2.4],
+                      ),
+                    for (final p in parts)
+                      MapigradePolyline(
+                        points: p,
+                        strokeWidth: 5.5,
+                        color: AppColors.flame,
+                        borderStrokeWidth: 2,
+                        borderColor: AppColors.ink,
+                      ),
+                  ],
+                ),
+                markers,
+              ],
+            )
+          else ...[
+            if (!tiles)
+              const _GridBackdrop()
+            else if (_source.darken)
+              ColorFiltered(
+                colorFilter: MapTileSource.night,
+                child: _tileLayer(),
+              )
+            else
+              _tileLayer(),
             PolylineLayer(
               polylines: [
-                Polyline(
-                  points: routeLl,
-                  strokeWidth: 5.5,
-                  color: AppColors.flame,
-                  // Separates the route from busy streets.
-                  borderStrokeWidth: 2,
-                  borderColor: AppColors.ink,
-                ),
+                for (final j in jumps)
+                  Polyline(
+                    points: j,
+                    strokeWidth: 3,
+                    color: _jumpColor,
+                    pattern: const StrokePattern.dotted(spacingFactor: 2.4),
+                  ),
+                for (final p in parts)
+                  Polyline(
+                    points: p,
+                    strokeWidth: 5.5,
+                    color: AppColors.flame,
+                    // Separates the route from busy streets.
+                    borderStrokeWidth: 2,
+                    borderColor: AppColors.ink,
+                  ),
               ],
             ),
-          MarkerLayer(
-            markers: [
-              if (start != null)
-                Marker(
-                  point: _ll(start),
-                  width: 22,
-                  height: 22,
-                  child: const _EndpointDot(color: AppColors.text),
-                ),
-              if (finish != null)
-                Marker(
-                  point: _ll(finish),
-                  width: 26,
-                  height: 26,
-                  child: const _FinishFlag(),
-                ),
-              for (final r in riders)
-                Marker(
-                  point: _ll(r.position),
-                  width: 48,
-                  height: 48,
-                  child: GestureDetector(
-                    onTap: onRiderTap == null ? null : () => onRiderTap(r),
-                    child: RiderAvatar(
-                      name: r.name,
-                      size: 40,
-                      ringColor: r.online
-                          ? (r.isLeader ? AppColors.flame : AppColors.text)
-                          : AppColors.textMuted,
-                    ),
-                  ),
-                ),
-              if (me != null)
-                Marker(
-                  key: RepsiMap.meKey,
-                  point: _ll(me),
-                  width: 44,
-                  height: 44,
-                  child: const _MeMarker(),
-                ),
-            ],
-          ),
+            markers,
+          ],
           if (tiles)
             SimpleAttributionLayer(
               backgroundColor: const Color(0xB3000000),
               foregroundColor: AppColors.textSecondary,
               builder: (_) => Text(
-                _source.attribution,
+                vector ? RepsiMapStyle.attribution : _source.attribution,
                 style: const TextStyle(fontSize: 10),
               ),
             ),
@@ -303,6 +384,53 @@ class _RepsiMapState extends ConsumerState<RepsiMap> {
     );
   }
 }
+
+List<Marker> _markers(
+  GeoPoint? me,
+  List<MapRider> riders,
+  GeoPoint? start,
+  GeoPoint? finish,
+  void Function(MapRider rider)? onRiderTap,
+) => [
+  if (start != null)
+    Marker(
+      point: _RepsiMapState._ll(start),
+      width: 22,
+      height: 22,
+      child: const _EndpointDot(color: AppColors.text),
+    ),
+  if (finish != null)
+    Marker(
+      point: _RepsiMapState._ll(finish),
+      width: 26,
+      height: 26,
+      child: const _FinishFlag(),
+    ),
+  for (final r in riders)
+    Marker(
+      point: _RepsiMapState._ll(r.position),
+      width: 48,
+      height: 48,
+      child: GestureDetector(
+        onTap: onRiderTap == null ? null : () => onRiderTap(r),
+        child: RiderAvatar(
+          name: r.name,
+          size: 40,
+          ringColor: r.online
+              ? (r.isLeader ? AppColors.flame : AppColors.text)
+              : AppColors.textMuted,
+        ),
+      ),
+    ),
+  if (me != null)
+    Marker(
+      key: RepsiMap.meKey,
+      point: _RepsiMapState._ll(me),
+      width: 44,
+      height: 44,
+      child: const _MeMarker(),
+    ),
+];
 
 class _MeMarker extends StatelessWidget {
   const _MeMarker();

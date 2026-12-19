@@ -33,7 +33,6 @@ import '../../features/settings/presentation/privacy_settings_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
 import '../../features/sharing/presentation/live_sharing_screen.dart';
 import '../../features/shell/app_shell.dart';
-import '../config/env.dart';
 
 abstract final class Routes {
   static const splash = '/splash';
@@ -104,10 +103,10 @@ final routerProvider = Provider<GoRouter>((ref) {
     onException: goToSplashOnUnknownRoute,
     redirect: (context, state) {
       final loc = state.matchedLocation;
-      if (!Env.isBackendConfigured) {
+      if (auth == null) {
         return loc == Routes.setupNeeded ? null : Routes.setupNeeded;
       }
-      final signedIn = auth?.currentSession != null;
+      final signedIn = auth.currentSession != null;
       if (!signedIn && !Routes.public.contains(loc)) return Routes.login;
       if (signedIn && (loc == Routes.login || loc == Routes.signup)) {
         return Routes.splash;

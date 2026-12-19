@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/models/route_line.dart';
 import '../../../core/preview/sample_data.dart';
 import '../../../core/routing/router.dart';
 import '../../../core/theme/app_theme.dart';
@@ -54,7 +55,9 @@ class LiveGroupScreen extends ConsumerWidget {
             child: RepsiMap(
               center: me ?? SampleData.cubbonPark,
               zoom: 15,
-              route: SampleData.liveRoute,
+              route: preview.isEmpty
+                  ? RouteLine.empty
+                  : RouteLine.through(SampleData.liveRoute),
               me: me,
               riders: [
                 for (final m in positioned)

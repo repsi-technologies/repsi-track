@@ -12,6 +12,7 @@ class SyncWorker {
     required this.now,
     this.batchSize = 500,
     this.maxRequests = 200,
+    this.liveSummary,
   });
 
   final SyncQueue queue;
@@ -21,6 +22,9 @@ class SyncWorker {
 
   /// Safety stop per pass; the next trigger continues.
   final int maxRequests;
+
+  /// Summary so far of the ride being recorded; null for any other ride.
+  final Map<String, Object?>? Function(String rideId)? liveSummary;
 
   static const inflightTimeout = Duration(minutes: 2);
 
@@ -45,7 +49,7 @@ class SyncWorker {
       final batch = await queue.takeBatch(ride.id, now(), limit: batchSize);
       final SyncAck ack;
       try {
-        ack = await api.upload(SyncQueue.ridePayload(ride), [
+        ack = await api.upload(_payload(ride), [
           for (final p in batch) SyncQueue.pointPayload(p),
         ]);
       } catch (_) {
@@ -73,4 +77,16 @@ class SyncWorker {
     }
     return SyncRun(requests: requests, points: points);
   }
+
+  /// Sends the ride without points, so people following it can tell a rider
+  /// who stands still from one whose phone has lost its signal.
+  Future<SyncRun> touch(String rideId) async {
+    final ride = await queue.ride(rideId);
+    if (ride == null) return const SyncRun();
+    await api.upload(_payload(ride), const []);
+    return const SyncRun(requests: 1);
+  }
+
+  Map<String, Object?> _payload(LocalRide r) =>
+      SyncQueue.ridePayload(r, live: liveSummary?.call(r.id));
 }

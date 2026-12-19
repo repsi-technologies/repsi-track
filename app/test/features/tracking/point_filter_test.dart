@@ -46,6 +46,16 @@ void main() {
     );
   });
 
+  test(
+    'standing still adds no points; the first one after a resume counts',
+    () {
+      final t = t0.add(const Duration(seconds: 2));
+      expect(filter.check(fixAt(t, northM: 3), last), RejectReason.standing);
+      expect(filter.check(fixAt(t, northM: 6), last), isNull);
+      expect(filter.check(fixAt(t, northM: 1), last, checkJump: false), isNull);
+    },
+  );
+
   test('mock locations only in dev builds', () {
     expect(filter.check(fixAt(t0, mocked: true), null), RejectReason.mocked);
     expect(
