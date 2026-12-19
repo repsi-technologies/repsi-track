@@ -15,7 +15,8 @@ Design docs: [`docs/`](docs). Contributor/agent rules: [`CLAUDE.md`](CLAUDE.md).
 Every APK must be signed with the same key. Otherwise Android refuses to update the installed app, and Google sign-in doesn't recognise it. The key is **not** in this repository.
 
 - The owner keeps `repsi-track-release.jks` and `key.properties` in `~/repsi-keys`, with a backup somewhere else. If the key is lost, every rider has to uninstall the app once.
-- Two repository secrets (GitHub → Settings → Secrets and variables → Actions) let the release job sign: `ANDROID_KEYSTORE_BASE64` (the `.jks` file as base64) and `ANDROID_KEYSTORE_PASSWORD` (`storePassword` in `key.properties`). Without them the Android build stops and says so.
+- Two repository secrets (GitHub → Settings → Secrets and variables → Actions) let the release job sign: `ANDROID_KEYSTORE_BASE64` (the `.jks` file as base64) and `ANDROID_KEYSTORE_PASSWORD` (`storePassword` in `key.properties`). Without them the Android build stops and says which one is wrong.
+- Once they are right, retry only the APK of a release, from that release's code: `git tag retry-v0.1.7`, then `git push origin retry-v0.1.7`. The tag can be deleted afterwards.
 - Google sign-in needs an **Android** OAuth client in the same Google Cloud project as the web client: package `app.repsi.repsi_track`, SHA-1 `DD:FE:5D:1A:43:1B:DF:BF:DA:BD:E0:BA:1F:28:B7:D4:3E:51:AC:74`.
 
 ## Prerequisites

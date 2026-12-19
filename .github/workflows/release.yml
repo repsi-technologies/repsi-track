@@ -1,9 +1,11 @@
 name: release
 
-# Two ways to release:
+# Two ways to release, and one to retry:
 #   1. Push a tag:            git tag v0.1.2 && git push origin v0.1.2
 #                             (or: tools/release/release.ps1 0.1.2)
 #   2. GitHub → Actions → release → Run workflow → version 0.1.2
+#   Android failed?           git tag retry-v0.1.2 && git push origin retry-v0.1.2
+#                             builds only the APK, from the code of v0.1.2
 #
 # The release is created first; every platform uploads its file the moment its
 # own build finishes, so a slow/queued runner never blocks the others.
@@ -12,7 +14,7 @@ name: release
 # pubspec bump needed.
 on:
   push:
-    tags: ['v*']
+    tags: ['v*', 'retry-v*']
   workflow_dispatch:
     inputs:
       version:
@@ -54,7 +56,7 @@ jobs:
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             V="${{ inputs.version }}"; V="${V#v}"
           else
-            V="${GITHUB_REF_NAME#v}"
+            V="${GITHUB_REF_NAME#retry-}"; V="${V#v}"
           fi
           echo "tag=v$V" >> "$GITHUB_OUTPUT"
           echo "version=$V" >> "$GITHUB_OUTPUT"
@@ -83,26 +85,31 @@ jobs:
           cache-dependency-path: |
             app/android/**/*.gradle*
             app/android/**/gradle-wrapper.properties
-      - uses: subosito/flutter-action@v2
-        with: { channel: stable, flutter-version: '${{ env.FLUTTER_VERSION }}', cache: true }
-      - run: bash ../tools/release/write_env.sh
       # One permanent key for every release (ADR-020). With another key Android
       # refuses the update and Google doesn't show its account sheet, so a
-      # missing key stops the build instead of shipping a throwaway one.
+      # missing or wrong key stops the build at once instead of shipping a
+      # throwaway one.
       - name: Permanent signing key
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          if [ -z "$KEYSTORE" ] || [ -z "$PASSWORD" ]; then
-            echo "::error::Save ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD as repository secrets (README, Releasing)."
-            exit 1
-          fi
-          umask 077
-          printf '%s' "$KEYSTORE" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/release.jks"
+          bad() { echo "::error::$1 (README, Releasing)"; exit 1; }
           PASSWORD="$(printf '%s' "$PASSWORD" | tr -d '[:space:]')"
+          [ -n "$KEYSTORE" ] || MISSING="ANDROID_KEYSTORE_BASE64"
+          [ -n "$PASSWORD" ] || MISSING="${MISSING:+$MISSING and }ANDROID_KEYSTORE_PASSWORD"
+          [ -z "$MISSING" ] || bad "Not saved as a repository secret: $MISSING"
+          umask 077
+          printf '%s' "$KEYSTORE" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/release.jks" 2>/dev/null \
+            || bad "ANDROID_KEYSTORE_BASE64 is not the whole text of ANDROID_KEYSTORE_BASE64.txt"
+          export PASSWORD
+          keytool -list -keystore "$RUNNER_TEMP/release.jks" -alias repsi-track -storepass:env PASSWORD > /dev/null 2>&1 \
+            || bad "ANDROID_KEYSTORE_PASSWORD does not open the key in ANDROID_KEYSTORE_BASE64"
           printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=repsi-track\nkeyPassword=%s\n' \
             "$RUNNER_TEMP/release.jks" "$PASSWORD" "$PASSWORD" > android/key.properties
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: '${{ env.FLUTTER_VERSION }}', cache: true }
+      - run: bash ../tools/release/write_env.sh
       # Phones only (arm + arm64): faster build, smaller APK.
       - run: >
           flutter build apk --release --dart-define-from-file=env/prod.json
@@ -121,6 +128,7 @@ jobs:
 
   windows:
     needs: create
+    if: ${{ !startsWith(github.ref_name, 'retry-') }}
     runs-on: windows-latest
     timeout-minutes: 30
     defaults: { run: { working-directory: app, shell: bash } }
@@ -146,6 +154,7 @@ jobs:
 
   linux:
     needs: create
+    if: ${{ !startsWith(github.ref_name, 'retry-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults: { run: { working-directory: app } }
@@ -165,6 +174,7 @@ jobs:
 
   web:
     needs: create
+    if: ${{ !startsWith(github.ref_name, 'retry-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults: { run: { working-directory: app } }
