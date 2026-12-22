@@ -19,12 +19,14 @@ void main() {
   late FakeLocationAccess access;
   late FakeNotificationAccess notifications;
   late DateTime now;
+  late bool onScreenOnly;
 
   ProviderContainer boot() {
     final c = ProviderContainer(
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
         locationProviderProvider.overrideWithValue(gps),
+        recordsOnlyOnScreenProvider.overrideWithValue(onScreenOnly),
         clockProvider.overrideWithValue(() => now),
         riderWeightProvider.overrideWithValue(70),
         currentUserIdProvider.overrideWithValue('u1'),
@@ -59,6 +61,7 @@ void main() {
   setUp(() {
     db = AppDatabase(NativeDatabase.memory());
     gps = FakeGps();
+    onScreenOnly = false;
     access = FakeLocationAccess();
     notifications = FakeNotificationAccess();
     now = DateTime.utc(2026, 12, 18, 6);
@@ -101,6 +104,31 @@ void main() {
     await rec(c).drained;
     expect(await storedPoints(), 0);
     expect(c.read(rideRecorderProvider).lastAccuracyM, 60);
+  });
+
+  test('on the website a ride carries on after the phone was locked', () async {
+    onScreenOnly = true;
+    final c = boot();
+    await rec(c).start();
+    await ride(c, fixes: 3); // 20 m, then the screen locks
+    now = now.add(const Duration(minutes: 1));
+    await rec(c).onForeground();
+    expect(gps.starts, 2);
+    expect(c.read(rideRecorderProvider).phase, RecorderPhase.recording);
+    await ride(c, fixes: 2, fromM: 320); // 300 m on
+    expect(c.read(rideRecorderProvider).distanceM, closeTo(330, 1));
+    expect(await storedPoints(), 5);
+
+    await rec(c).pause();
+    await rec(c).onForeground();
+    expect(gps.listening, isFalse, reason: 'a paused ride stays paused');
+  });
+
+  test('in the apps coming back on screen leaves the GPS alone', () async {
+    final c = boot();
+    await rec(c).start();
+    await rec(c).onForeground();
+    expect(gps.starts, 1);
   });
 
   test('pause stops GPS; the gap while paused is not distance', () async {

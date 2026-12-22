@@ -65,7 +65,7 @@ FCM (required for push) + Crashlytics. Firebase Analytics deferred (not needed f
 - **Signing:** from v0.1.7 the Android APK is signed with the permanent key (ADR-020); Windows is unsigned (SmartScreen warning). Before a store release: Play App Signing with this key, Apple Developer account + TestFlight, Windows code-signing certificate.
 - **Web:** Vercel project `repsi-track` (Git-connected, root `app/`, Flutter cloned in the install step), production at `repsi-track.vercel.app`; `track.repsi.app` attached and waiting on a DNS CNAME in Cloudflare.
 - **Auth email:** code-only (6 digits, no links), branded "REPSI TRACK" templates in `supabase/templates/`. Supabase blocks custom templates and sender name on the free tier unless custom SMTP is configured; SMTP is Resend (`no-reply@repsi.app`, domain verified in Cloudflare), entered by the owner in the dashboard — never in this repo. Setup checklist: `supabase/README.md`.
-- **Desktop/web scope:** ride recording is phone-only; desktop and web builds cover account, groups and settings.
+- **Desktop/web scope:** ride recording was phone-only; the website records too since ADR-024.
 
 ## ADR-013 Location permission, in-app updates, imagery — Accepted (2026-12-17)
 - **Location permission via geolocator**, not permission_handler: geolocator supports Android, iOS, macOS, Windows and web; permission_handler has no web/desktop location support (crashed the web pre-ride check). permission_handler stays for phone-only notification and battery-optimisation prompts. Every pre-ride check is guarded on its own.
@@ -172,3 +172,11 @@ The steps and form answers are in docs/09.
 - **Adults only (18+)**, because the app shows live positions to other people, and Indian law asks for a parent's verifiable consent below 18.
 - **Versions:** Play builds start at 1.0.0 with a build number made from the version (10000 and up), always above the GitHub run numbers.
 - **No internet is said, not spun:** a failed load is tried twice more (`retryLoad`) and then shows *Try again*. Before, two layers of retries showed a spinner for minutes.
+
+## ADR-024 Recording rides on the website — Accepted (2026-12-22)
+iPhone riders have no app to install (iOS isn't released, ADR-012), and the first of them want to test now. So `track.repsi.app` records rides, with the same recorder, database and upload as the apps.
+- **Only while the page is on screen.** Browsers stop GPS when the phone locks or another app or tab is in front; there is no background location for websites, on iPhone or Android. The start screen says so, *Keep screen on* stays on, and coming back starts the location request again. The stretch in between is a straight line. Recording with the screen off needs the native app.
+- **Our own small location reader** (`BrowserLocationProvider`, package `web`, already used by the plugins) instead of geolocator's web part. Version 4.2.0 of that passes its time limit in the wrong unit, so the check before a ride could wait for ever, and takes any error for a refusal. Safari also goes on answering "prompt" after Allow, so the app remembers the answer itself. A lost signal doesn't end the recording; a refused permission does.
+- **Storage:** Drift on SQLite as WebAssembly. `app/web/sqlite3.wasm` and `app/web/drift_worker.js` come from the releases `sqlite3-3.5.2` and `drift-2.36.0`. **When `drift` or `sqlite3` changes in `pubspec.lock`, replace both files with the ones of that version.**
+- **Limits:** the browser may clear its storage (Safari after 7 days without a visit; at once in a private tab), so a ride is only safe once it is uploaded. The page must be loaded while online. Use one tab: two tabs would both record. iPhones report no battery level to websites. Web points count as `phone`.
+- **Revisit** when there is an iPhone app (TestFlight).

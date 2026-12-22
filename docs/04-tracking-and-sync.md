@@ -36,6 +36,11 @@ State is persisted in Drift (`local_rides.status`) on every transition, so a kil
 - `CLLocationManager`: `allowsBackgroundLocationUpdates = true`, `showsBackgroundLocationIndicator = true`, `pausesLocationUpdatesAutomatically = false`, `activityType = .fitness`, `desiredAccuracy = kCLLocationAccuracyBest`.
 - If the app is terminated by the user, iOS stops updates; on relaunch, recovery offers to resume.
 
+### Website (ADR-024)
+- `BrowserLocationProvider` uses the browser's location API. It records only while the page is on screen: a browser stops GPS when the phone locks or another app is in front, and a website can't change that. The start screen says so.
+- Back on screen, the recorder asks for location again (`RideRecorder.onForeground`), without a new segment. Reloading the page recovers the ride like an app restart.
+- Drift runs on SQLite in WebAssembly and stores in the browser.
+
 Default implementation: `geolocator` with `AndroidSettings(foregroundNotificationConfig: …)` and `AppleSettings(allowBackgroundLocationUpdates: true, activityType: fitness, showBackgroundLocationIndicator: true)`. See ADR-003 for the fallback if device tests show gaps.
 
 Implemented in Stage 4: `GeolocatorLocationProvider` (features/tracking/data), `RideRecorder` (features/tracking/application), `LocalRideStore` (Drift). The location service starts with the stream (Start / Resume button) and stops when the stream is cancelled (Pause / Finish / Discard) — always from the foreground. If the stream fails mid-ride (permission revoked, location switched off), the ride auto-pauses so the gap isn't counted, and the live screen shows the reason with a Resume button (field test 6). Resume first re-checks location: a removed permission is requested again, and when Android no longer shows the prompt, Settings opens; recording only restarts once access is back (verified on a Galaxy S25, Android 17, 2026-12-18).

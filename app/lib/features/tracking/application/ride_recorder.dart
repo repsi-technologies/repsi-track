@@ -307,7 +307,15 @@ class RideRecorder extends Notifier<RecorderState> {
 
   /// The app is on screen again, where Android lets the location service
   /// start. Picks an attempt up again if the service had ended.
+  ///
+  /// On the website every ride starts listening again: Safari may leave the old
+  /// request silent after the phone was locked. The stretch in between is
+  /// joined with a straight line, like any other lost signal.
   Future<void> onForeground() async {
+    if (ref.read(recordsOnlyOnScreenProvider)) {
+      if (state.phase == RecorderPhase.recording) _listen(sameStretch: true);
+      return;
+    }
     bool broken() =>
         state.isAttempt &&
         state.phase == RecorderPhase.recording &&
@@ -456,11 +464,13 @@ class RideRecorder extends Notifier<RecorderState> {
     return true;
   }
 
-  void _listen() {
+  void _listen({bool sameStretch = false}) {
     _sub?.cancel();
     _ended = _failed = false;
     // An attempt has no pauses: a gap in it was ridden, or stood through.
-    _newSegment = !state.isAttempt || _metrics.last == null;
+    if (!sameStretch) {
+      _newSegment = !state.isAttempt || _metrics.last == null;
+    }
     _sub = _gps
         .start(TrackingProfile.moving)
         .listen(
@@ -587,7 +597,7 @@ class RideStartException implements Exception {
       'Allow location access to start a ride.',
     ProviderReadiness.permissionDeniedForever =>
       'Location is blocked for REPSI TRACK. Allow it in Settings to ride.',
-    _ => 'Rides can\'t be recorded on this device. Use the phone app.',
+    _ => 'Location isn\'t available on this device.',
   };
 
   @override

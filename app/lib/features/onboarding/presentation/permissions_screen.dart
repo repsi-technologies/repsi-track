@@ -11,6 +11,7 @@ import '../../../core/widgets/cards.dart';
 import '../../rides/application/background_access.dart';
 import '../../tracking/application/location_access_providers.dart';
 import '../../tracking/domain/location_access.dart';
+import '../../tracking/presentation/browser_location_help.dart';
 
 /// Explains each permission *before* the OS prompt (Play Store "prominent
 /// disclosure"). Requests are real; results are shown per row.
@@ -141,13 +142,8 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
           ? await loc.openSettings()
           : await openAppSettings();
       if (!opened && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Location is blocked for this site. Click the icon left of the address bar, open Site settings, and set Location to Allow.',
-            ),
-          ),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(browserLocationHelp())));
       }
       return;
     }
@@ -243,7 +239,9 @@ class _PermissionRow extends StatelessWidget {
         title: Text(item.optional ? '${item.title} (optional)' : item.title),
         subtitle: Text(
           unsupported
-              ? 'Not available on this device. Recording rides needs the phone app.'
+              ? 'Not available on this device.'
+              : kIsWeb
+              ? 'REPSI TRACK uses your location to record your route, speed and distance during a ride you start, while this page is on screen. It stops when you finish the ride.'
               : item.why,
         ),
         trailing: granted

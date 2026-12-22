@@ -61,6 +61,10 @@ class FakeGps implements LocationProvider {
 
 /// The OS location prompt. [onRequest] plays the rider's answer.
 class FakeLocationAccess implements LocationAccessService {
+  @override
+  Future<LocationSample> currentPosition(Duration timeLimit) =>
+      Future.error('no fix');
+
   int requests = 0;
   int settingsOpened = 0;
   void Function()? onRequest;

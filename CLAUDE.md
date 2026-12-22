@@ -17,6 +17,7 @@ supabase/
   migrations/       SQL migrations (only way to change the schema)
   functions/        Edge Functions (Deno/TypeScript)
   seed.sql          dev-only seed data
+app/web/sqlite3.wasm, drift_worker.js   local database in the browser; must match pubspec.lock (ADR-024)
 app/web/live/       public live page (static, no app install), published with the web app at /live/
 tools/gpx-replay/   multi-rider simulator for discovery testing
 docs/

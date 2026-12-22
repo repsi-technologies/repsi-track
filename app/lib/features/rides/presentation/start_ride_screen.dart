@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:flutter/foundation.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/routing/router.dart';
@@ -16,6 +15,7 @@ import '../../tracking/application/location_access_providers.dart';
 import '../../tracking/application/ride_recorder.dart';
 import '../../tracking/application/tracking_providers.dart';
 import '../../tracking/domain/location_access.dart';
+import '../../tracking/presentation/browser_location_help.dart';
 import '../application/background_access.dart';
 import '../application/preflight.dart';
 
@@ -29,7 +29,7 @@ class StartRideScreen extends ConsumerWidget {
     final opts = ref.watch(rideOptionsProvider);
     final preview = ref.watch(previewDataProvider);
 
-    final canRecord = ref.watch(recordingSupportedProvider);
+    final onScreenOnly = ref.watch(recordsOnlyOnScreenProvider);
     final sharing = ref.watch(shareControllerProvider);
     final here = pre.value?.position;
 
@@ -38,20 +38,6 @@ class StartRideScreen extends ConsumerWidget {
 
     Future<void> start() async {
       final messenger = ScaffoldMessenger.of(context);
-      if (!canRecord) {
-        if (preview) {
-          context.pushReplacement(Routes.liveRide);
-          return;
-        }
-        messenger.showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Rides are recorded in the REPSI TRACK phone app. Install it from the Releases page.',
-            ),
-          ),
-        );
-        return;
-      }
       try {
         await ref
             .read(rideRecorderProvider.notifier)
@@ -112,6 +98,14 @@ class StartRideScreen extends ConsumerWidget {
                         ),
                       ),
                     ],
+                    if (onScreenOnly) ...[
+                      const SizedBox(height: AppSpacing.xl),
+                      const InfoRow(
+                        icon: Icons.stay_current_portrait_rounded,
+                        color: AppColors.warning,
+                        text: 'Keep this page open and the screen on while you ride. The browser stops GPS when the phone locks or you open another app.',
+                      ),
+                    ],
                     const SizedBox(height: AppSpacing.xxl),
                     pre.when(
                       loading: () => const InfoRow(
@@ -145,9 +139,7 @@ class StartRideScreen extends ConsumerWidget {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(
-                                  kIsWeb
-                                      ? 'Location is blocked for this site. Click the icon left of the address bar, open Site settings, and set Location to Allow, then refresh.'
-                                      : 'Allow location for REPSI TRACK in your system settings.',
+                                  onScreenOnly ? browserLocationHelp() : 'Allow location for REPSI TRACK in your system settings.',
                                 ),
                               ),
                             );
@@ -186,8 +178,10 @@ class StartRideScreen extends ConsumerWidget {
                           .read(rideOptionsProvider.notifier)
                           .set(opts.copyWith(keepScreenOn: v)),
                       title: const Text('Keep screen on'),
-                      subtitle: const Text(
-                        'While the ride is recording and on screen. Uses more battery.',
+                      subtitle: Text(
+                        onScreenOnly
+                            ? 'Leave this on: without it the phone locks and recording stops.'
+                            : 'While the ride is recording and on screen. Uses more battery.',
                       ),
                     ),
                     const Divider(),
@@ -214,7 +208,8 @@ class StartRideScreen extends ConsumerWidget {
                             opts.copyWith(
                               attempt: () => v ? '' : null,
                               // Days of riding: save the battery.
-                              keepScreenOn: v ? false : null,
+                              // A browser would stop recording, though.
+                              keepScreenOn: v && !onScreenOnly ? false : null,
                             ),
                           ),
                       title: const Text('Record attempt'),

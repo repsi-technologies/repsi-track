@@ -92,6 +92,23 @@ class EvidenceStore {
 
   static String _date(DateTime t) => t.toIso8601String().substring(0, 10);
 
+  static Iterable<String> pieces(RideEvidence r, EvidenceFormat format) =>
+      switch (format) {
+        EvidenceFormat.gpx => gpxFile(r),
+        EvidenceFormat.kml => kmlFile(r),
+        EvidenceFormat.logBook => logBookFile(r),
+      };
+
+  static String fileName(RideEvidence r, EvidenceFormat format) {
+    final name = r.title
+        .replaceAll(RegExp(r'[^\p{L}\p{M}\p{N}]+', unicode: true), '-')
+        .replaceAll(RegExp(r'^-+|-+$'), '');
+    final short = name.length > 60 ? name.substring(0, 60) : name;
+    final stamp = r.endedAt.toUtc().toIso8601String().substring(0, 16);
+    return '${short.isEmpty ? 'ride' : short}'
+        '-${stamp.replaceAll(RegExp('[-:]'), '')}Z.${format.extension}';
+  }
+
   /// Writes the file piece by piece into [dir], with pauses so the app stays
   /// responsive and recording goes on during a large export.
   Future<File> write(
@@ -99,24 +116,11 @@ class EvidenceStore {
     EvidenceFormat format,
     Directory dir,
   ) async {
-    final name = r.title
-        .replaceAll(RegExp(r'[^\p{L}\p{M}\p{N}]+', unicode: true), '-')
-        .replaceAll(RegExp(r'^-+|-+$'), '');
-    final short = name.length > 60 ? name.substring(0, 60) : name;
-    final stamp = r.endedAt.toUtc().toIso8601String().substring(0, 16);
-    final file = File(
-      '${dir.path}/${short.isEmpty ? 'ride' : short}'
-      '-${stamp.replaceAll(RegExp('[-:]'), '')}Z.${format.extension}',
-    );
+    final file = File('${dir.path}/${fileName(r, format)}');
     final out = file.openWrite();
     try {
-      final pieces = switch (format) {
-        EvidenceFormat.gpx => gpxFile(r),
-        EvidenceFormat.kml => kmlFile(r),
-        EvidenceFormat.logBook => logBookFile(r),
-      };
       final buffer = StringBuffer();
-      for (final piece in pieces) {
+      for (final piece in pieces(r, format)) {
         buffer.write(piece);
         if (buffer.length > 64 * 1024) {
           out.write(buffer);

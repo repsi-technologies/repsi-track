@@ -2,10 +2,12 @@ import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../domain/location_access.dart';
+import '../domain/location_sample.dart';
+import 'geolocator_location_provider.dart';
 
 /// Location permission and service checks through geolocator, which works on
-/// Android, iOS, macOS, Windows and the web. (permission_handler has no web or
-/// desktop location support — it crashed the web pre-ride check.)
+/// Android, iOS, macOS and Windows. (permission_handler has no desktop location
+/// support.) The website has its own: `BrowserLocationAccess`.
 class LocationAccessService {
   const LocationAccessService();
 
@@ -13,6 +15,17 @@ class LocationAccessService {
 
   /// Shows the OS / browser prompt when allowed to.
   Future<LocationAccess> request() => _guard(Geolocator.requestPermission);
+
+  /// One fix, for the checks before a ride. Throws when none comes in time.
+  Future<LocationSample> currentPosition(Duration timeLimit) async =>
+      GeolocatorLocationProvider.sampleFrom(
+        await Geolocator.getCurrentPosition(
+          locationSettings: LocationSettings(
+            accuracy: LocationAccuracy.best,
+            timeLimit: timeLimit,
+          ),
+        ),
+      );
 
   /// `null` when the platform can't tell (treated as "unknown", not "off").
   Future<bool?> servicesEnabled() async {

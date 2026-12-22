@@ -53,7 +53,7 @@ class LiveSharingScreen extends ConsumerWidget {
           const SizedBox(height: AppSpacing.md),
           if (!sharing.canShare)
             Text(
-              'Live sharing starts in the REPSI TRACK phone app, where your ride is recorded. The people you send it to only need a browser.',
+              'Sign in to share your ride live. The people you send it to only need a browser.',
               style: t.bodyMedium,
             )
           else ...[

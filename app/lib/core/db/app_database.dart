@@ -1,13 +1,18 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
+import 'package:logging/logging.dart';
 
 import '../../features/evidence/domain/log_entry.dart' show LogKind;
 import '../../features/sharing/domain/live_share.dart' show ShareLength;
+import 'keep_storage_stub.dart'
+    if (dart.library.js_interop) 'keep_storage_web.dart';
 import 'tables.dart';
 
 export 'tables.dart';
 
 part 'app_database.g.dart';
+
+final _log = Logger('db');
 
 @DriftDatabase(
   tables: [LocalRides, LocalPoints, LocalShares, Outbox, LocalLogEntries],
@@ -15,7 +20,20 @@ part 'app_database.g.dart';
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openDefault());
 
-  static QueryExecutor _openDefault() => driftDatabase(name: 'repsi_track');
+  /// On the website SQLite runs as WebAssembly and stores in the browser. Both
+  /// files are in `web/` and must match the drift and sqlite3 versions in
+  /// pubspec.lock (ADR-024).
+  static QueryExecutor _openDefault() => driftDatabase(
+    name: 'repsi_track',
+    web: DriftWebOptions(
+      sqlite3Wasm: Uri.parse('sqlite3.wasm'),
+      driftWorker: Uri.parse('drift_worker.js'),
+      onResult: (r) {
+        _log.info('browser storage: ${r.chosenImplementation.name}');
+        keepStorage();
+      },
+    ),
+  );
 
   @override
   int get schemaVersion => 4;

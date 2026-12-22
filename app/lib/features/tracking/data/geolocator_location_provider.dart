@@ -95,7 +95,6 @@ class GeolocatorLocationProvider implements LocationProvider {
     );
   }
 
-  @visibleForTesting
   static LocationSample sampleFrom(Position p) => LocationSample(
     lat: p.latitude,
     lng: p.longitude,

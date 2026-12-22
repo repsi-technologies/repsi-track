@@ -2,7 +2,6 @@ import 'package:battery_plus/battery_plus.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:geolocator/geolocator.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/di/providers.dart';
@@ -72,8 +71,7 @@ final preflightProvider = FutureProvider.autoDispose<PreflightResult>((
           kIsWeb
               ? 'Blocked. Allow location for this site in your browser'
               : 'Blocked. Allow location in Settings',
-        LocationAccess.unsupported =>
-          'Not available on this device. Use the phone app to ride',
+        LocationAccess.unsupported => 'Not available on this device',
       },
       permOk ? CheckState.ok : CheckState.fail,
       blocking: true,
@@ -90,7 +88,7 @@ final preflightProvider = FutureProvider.autoDispose<PreflightResult>((
         services
             ? 'On'
             : kIsWeb
-            ? 'Location is off on this computer'
+            ? 'Location is off on this device'
             : 'Turn on location in quick settings',
         services ? CheckState.ok : CheckState.fail,
         blocking: true,
@@ -100,19 +98,14 @@ final preflightProvider = FutureProvider.autoDispose<PreflightResult>((
 
   if (permOk && services != false) {
     try {
-      final p = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.best,
-          timeLimit: Duration(seconds: 12),
-        ),
-      );
-      accuracy = p.accuracy;
-      position = GeoPoint(p.latitude, p.longitude);
-      final good = p.accuracy <= 30;
+      final p = await loc.currentPosition(const Duration(seconds: 12));
+      accuracy = p.accuracyM;
+      position = GeoPoint(p.lat, p.lng);
+      final good = p.accuracyM <= 25;
       checks.add(
         PreflightCheck(
           'GPS signal',
-          'Within ${p.accuracy.round()} m${good ? '' : (kIsWeb ? '. Browsers only estimate location; the phone app uses GPS' : '. Move to open sky for a better fix')}',
+          'Within ${p.accuracyM.round()} m${good ? '' : (kIsWeb ? '. Too rough to record. Go outside, and allow Precise Location for your browser' : '. Move to open sky for a better fix')}',
           good ? CheckState.ok : CheckState.warn,
         ),
       );
@@ -207,9 +200,7 @@ final preflightProvider = FutureProvider.autoDispose<PreflightResult>((
   }
 
   try {
-    final active = kIsWeb
-        ? const <LocalRide>[]
-        : await ref.read(appDatabaseProvider).unfinishedRides();
+    final active = await ref.read(appDatabaseProvider).unfinishedRides();
     checks.add(
       PreflightCheck(
         'Active ride',

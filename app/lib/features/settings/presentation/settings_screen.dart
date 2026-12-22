@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/prefs/ride_prefs.dart';
 import '../../../core/routing/router.dart';
 import '../../tracking/application/location_access_providers.dart';
+import '../../tracking/presentation/browser_location_help.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/cards.dart';
 import '../../auth/application/auth_providers.dart';
@@ -71,11 +72,7 @@ class SettingsScreen extends ConsumerWidget {
                       .openSettings();
                   if (!opened && context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Click the icon left of the address bar, then Site settings, to change location access.',
-                        ),
-                      ),
+                      SnackBar(content: Text(browserLocationHelp())),
                     );
                   }
                 },

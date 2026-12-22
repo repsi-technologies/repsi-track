@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:geolocator/geolocator.dart';
 
 import '../../tracking/application/location_access_providers.dart';
 import '../../tracking/application/tracking_providers.dart';
@@ -29,15 +28,10 @@ final gpsReadinessProvider = FutureProvider.autoDispose<GpsReadiness?>((
     return const GpsReadiness(GpsState.off);
   }
   try {
-    final p = await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.best,
-        timeLimit: Duration(seconds: 12),
-      ),
-    );
+    final p = await loc.currentPosition(const Duration(seconds: 12));
     return GpsReadiness(
-      p.accuracy <= 25 ? GpsState.ready : GpsState.weak,
-      accuracyM: p.accuracy,
+      p.accuracyM <= 25 ? GpsState.ready : GpsState.weak,
+      accuracyM: p.accuracyM,
     );
   } catch (_) {
     return const GpsReadiness(GpsState.weak);

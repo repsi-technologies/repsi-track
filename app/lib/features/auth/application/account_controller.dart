@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
@@ -18,12 +17,10 @@ class AccountController {
     final auth = _ref.read(authRepositoryProvider)!;
     final uid = auth.currentUserId!;
     await auth.deleteAccount();
-    if (!kIsWeb) {
-      try {
-        await _ref.read(appDatabaseProvider).deleteAllOf(uid);
-      } catch (e) {
-        _log.warning('Account deleted, but not the copy on this phone: $e');
-      }
+    try {
+      await _ref.read(appDatabaseProvider).deleteAllOf(uid);
+    } catch (e) {
+      _log.warning('Account deleted, but not the copy on this phone: $e');
     }
     await auth.forgetSession();
   }

@@ -100,9 +100,9 @@ void main() {
     await t.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('in the browser: says where sharing starts', (t) async {
+  testWidgets('no sharing without an account: says so', (t) async {
     await open(t, canRecord: false);
-    expect(find.textContaining('phone app'), findsOneWidget);
+    expect(find.textContaining('Sign in to share'), findsOneWidget);
     expect(find.text('Send link'), findsNothing);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 1));

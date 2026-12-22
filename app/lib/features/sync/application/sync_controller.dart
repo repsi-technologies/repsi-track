@@ -30,7 +30,7 @@ enum SyncPhase {
   retrying,
   signedOut,
 
-  /// No backend configured, or a platform that doesn't record (web).
+  /// No backend configured.
   unavailable,
 }
 

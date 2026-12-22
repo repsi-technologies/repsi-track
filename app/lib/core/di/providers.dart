@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -49,12 +48,8 @@ final clockProvider = Provider<DateTime Function()>(
 final previewDataProvider = Provider<bool>((ref) => Env.isDev);
 
 /// Points recorded locally but not yet acknowledged by the server.
-/// Web is a UI-preview target only (rides are recorded on Android/iOS), so
-/// the local database isn't opened there.
 final pendingPointCountProvider = StreamProvider<int>(
-  (ref) => kIsWeb
-      ? Stream.value(0)
-      : ref
-            .watch(appDatabaseProvider)
-            .watchPendingPointCount(ref.watch(currentUserIdProvider)),
+  (ref) => ref
+      .watch(appDatabaseProvider)
+      .watchPendingPointCount(ref.watch(currentUserIdProvider)),
 );
