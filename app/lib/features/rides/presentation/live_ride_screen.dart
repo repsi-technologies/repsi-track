@@ -165,7 +165,7 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
 
   Future<void> _nameRide(String id, String name) async {
     try {
-      await ref.read(rideNamerProvider).rename(id, name);
+      await ref.read(rideEditorProvider).rename(id, name);
     } catch (e) {
       _log.warning('naming ride $id failed: $e');
     }

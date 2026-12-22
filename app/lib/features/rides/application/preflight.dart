@@ -228,8 +228,12 @@ class RideOptions {
     this.discovery = false,
     this.keepScreenOn = true,
     this.attempt,
+    this.bikeId,
   });
   final bool discovery;
+
+  /// The bike picked for this ride; null = the default bike. `''` = none.
+  final String? bikeId;
   final bool keepScreenOn;
 
   /// Name of a record attempt; null for an ordinary ride.
@@ -239,8 +243,10 @@ class RideOptions {
     bool? discovery,
     bool? keepScreenOn,
     String? Function()? attempt,
+    String? Function()? bikeId,
   }) => RideOptions(
     attempt: attempt == null ? this.attempt : attempt(),
+    bikeId: bikeId == null ? this.bikeId : bikeId(),
     discovery: discovery ?? this.discovery,
     keepScreenOn: keepScreenOn ?? this.keepScreenOn,
   );

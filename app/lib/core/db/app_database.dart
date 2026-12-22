@@ -15,7 +15,14 @@ part 'app_database.g.dart';
 final _log = Logger('db');
 
 @DriftDatabase(
-  tables: [LocalRides, LocalPoints, LocalShares, Outbox, LocalLogEntries],
+  tables: [
+    LocalRides,
+    LocalPoints,
+    LocalShares,
+    Outbox,
+    LocalLogEntries,
+    LocalBikes,
+  ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openDefault());
@@ -36,7 +43,7 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -52,6 +59,10 @@ class AppDatabase extends _$AppDatabase {
         await m.createIndex(localLogRideIdx);
       }
       if (from < 5) await m.addColumn(localRides, localRides.title);
+      if (from < 6) {
+        await m.addColumn(localRides, localRides.bikeId);
+        await m.createTable(localBikes);
+      }
     },
     beforeOpen: (details) async {
       // WAL keeps point writes cheap while the sync worker reads.
@@ -81,6 +92,7 @@ class AppDatabase extends _$AppDatabase {
     )..where((e) => e.rideId.isInQuery(rides))).go();
     await (delete(localRides)..where((r) => ownedBy(r, userId))).go();
     await (delete(localShares)..where((s) => s.userId.equals(userId))).go();
+    await (delete(localBikes)..where((b) => b.userId.equals(userId))).go();
   });
 
   /// Rides belonging to [userId], or not yet claimed by anyone.

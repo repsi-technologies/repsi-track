@@ -10,6 +10,7 @@ declare
   r2 uuid := gen_random_uuid();
   p1 uuid := gen_random_uuid(); p2 uuid := gen_random_uuid(); p3 uuid := gen_random_uuid();
   bad uuid := gen_random_uuid(); fut uuid := gen_random_uuid();
+  bk uuid := gen_random_uuid();
   t0 timestamptz := date_trunc('second', now()) - interval '10 minutes';
   ride jsonb; pts jsonb; res jsonb; n int; st text;
 begin
@@ -128,6 +129,18 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
   assert (select title from public.rides where id = r2) = 'Renamed on the server', 'T6 someone else can''t rename';
 
+  -- ---------------- the ride's bike (ADR-026)
+  insert into public.bikes (id, user_id, type) values (bk, a, 'road');
+  perform public.sync_ride(jsonb_build_object('id', r2, 'status', 'finished', 'started_at', t0,
+    'bike_id', gen_random_uuid()), '[]'::jsonb);
+  assert (select bike_id from public.rides where id = r2) is null, 'K1 a bike the server doesn''t know is skipped';
+  perform public.sync_ride(jsonb_build_object('id', r2, 'status', 'finished', 'started_at', t0,
+    'bike_id', bk), '[]'::jsonb);
+  assert (select bike_id from public.rides where id = r2) = bk, 'K2 own bike stored';
+  assert (select bike_id from public.my_ride_history() h where h.id = r2) = bk, 'K3 history returns the bike';
+  perform public.sync_ride(jsonb_build_object('id', r2, 'status', 'finished', 'started_at', t0), '[]'::jsonb);
+  assert (select bike_id from public.rides where id = r2) = bk, 'K4 an upload without bike_id keeps it';
+
   -- ---------------- input limits
   begin
     perform public.sync_ride(jsonb_build_object('id', gen_random_uuid(), 'status', 'finished', 'started_at', t0),
@@ -139,5 +152,5 @@ begin
   -- cleanup (rides and points cascade from the users)
   execute 'reset role';
   delete from auth.users where id in (a, b);
-  raise notice 'ALL 33 SYNC + HISTORY + NAME TESTS PASSED';
+  raise notice 'ALL 37 SYNC + HISTORY + NAME + BIKE TESTS PASSED';
 end $$;

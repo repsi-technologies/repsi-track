@@ -8,6 +8,8 @@ declare
   c uuid := gen_random_uuid();  -- Chen (stranger)
   ride_a uuid := gen_random_uuid();
   gid uuid; code text; n int; ok boolean;
+  bike_a uuid := gen_random_uuid(); bike_a2 uuid := gen_random_uuid();
+  bike_b uuid := gen_random_uuid(); ride_b uuid := gen_random_uuid();
 
   procedure_as text;
 begin
@@ -97,6 +99,53 @@ begin
   select count(*) into n from public.live_positions;
   assert n = 0, 'T18 ex-member position hidden';
 
+  -- ---------------- bikes: owner only (ADR-026)
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  insert into public.bikes (id, user_id, type, brand, model, is_default)
+  values (bike_a, a, 'road', 'Giant', 'TCR', true);
+  update public.rides set bike_id = bike_a where id = ride_a;
+  assert (select bike_id from public.rides where id = ride_a) = bike_a, 'B1 Asha puts her ride on her bike';
+  begin
+    insert into public.bikes (id, user_id, type, is_default) values (bike_a2, a, 'mtb', true);
+    raise exception 'B2 FAILED: two default bikes';
+  exception when unique_violation then null;
+  end;
+  insert into public.bikes (id, user_id, type) values (bike_a2, a, 'mtb');
+
+  perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+  select count(*) into n from public.bikes;
+  assert n = 0, 'B3 Ben sees none of Asha''s bikes, got ' || n;
+  update public.bikes set nickname = 'mine now' where id = bike_a;
+  delete from public.bikes where id = bike_a2;
+  begin
+    insert into public.bikes (id, user_id, type) values (gen_random_uuid(), a, 'road');
+    raise exception 'B4 FAILED: Ben added a bike for Asha';
+  exception when insufficient_privilege then null;
+  end;
+  insert into public.bikes (id, user_id, type, is_default) values (bike_b, b, 'gravel', true);
+  insert into public.rides (id, status, started_at) values (ride_b, 'finished', now());
+  begin
+    update public.rides set bike_id = bike_a where id = ride_b;
+    raise exception 'B5 FAILED: Ben put his ride on Asha''s bike';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into storage.objects (bucket_id, name) values ('bike-photos', a::text || '/x.jpg');
+    raise exception 'B6 FAILED: Ben wrote into Asha''s photo folder';
+  exception when insufficient_privilege then null;
+  end;
+  execute 'reset role';
+  assert (select nickname from public.bikes where id = bike_a) = '', 'B7 Ben''s update changed nothing';
+  assert exists (select 1 from public.bikes where id = bike_a2), 'B8 Ben''s delete removed nothing';
+  delete from public.bikes where id = bike_a;
+  assert (select bike_id from public.rides where id = ride_a) is null, 'B9 a removed bike leaves its rides';
+  execute 'set local role anon';
+  begin
+    perform 1 from public.bikes limit 1;
+    raise exception 'B10 FAILED: anon could select bikes';
+  exception when insufficient_privilege then null;
+  end;
+
   -- ---------------- anon has nothing
   execute 'set local role anon';
   begin
@@ -114,5 +163,5 @@ begin
   execute 'reset role';
   delete from public.cycling_groups where id = gid;
   delete from auth.users where id in (a, b, c);
-  raise notice 'ALL 20 RLS TESTS PASSED';
+  raise notice 'ALL 30 RLS TESTS PASSED (20 + 10 bikes)';
 end $$;

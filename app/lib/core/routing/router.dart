@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../widgets/readable_width.dart';
+import '../../features/bikes/presentation/bike_edit_screen.dart';
+import '../../features/bikes/presentation/garage_screen.dart';
 import '../../features/auth/application/auth_providers.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/signup_screen.dart';
@@ -70,6 +72,9 @@ abstract final class Routes {
   static const privacy = '/settings/privacy';
   static const blocked = '/settings/blocked';
   static const about = '/about';
+  static const garage = '/garage';
+  static const bikeNew = '/garage/new';
+  static String bikeEdit(String id) => '/garage/bike/$id';
 
   static const public = {splash, login, signup, verify, setupNeeded};
 
@@ -258,6 +263,20 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.about,
         builder: (_, _) => const ReadableWidth(child: AboutScreen()),
+      ),
+      GoRoute(
+        path: Routes.garage,
+        builder: (_, _) => const ReadableWidth(child: GarageScreen()),
+      ),
+      GoRoute(
+        path: Routes.bikeNew,
+        builder: (_, _) => const ReadableWidth(child: BikeEditScreen()),
+      ),
+      GoRoute(
+        path: '/garage/bike/:id',
+        builder: (_, s) => ReadableWidth(
+          child: BikeEditScreen(bikeId: s.pathParameters['id']!),
+        ),
       ),
     ],
   );

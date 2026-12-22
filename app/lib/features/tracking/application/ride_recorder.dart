@@ -226,7 +226,11 @@ class RideRecorder extends Notifier<RecorderState> {
   ///
   /// [attempt] names a record attempt: no pauses, and recording carries on by
   /// itself when the location comes back (ADR-022).
-  Future<String> start({bool discovery = false, String? attempt}) async {
+  Future<String> start({
+    bool discovery = false,
+    String? attempt,
+    String? bikeId,
+  }) async {
     if (state.active) throw StateError('A ride is already in progress');
     final readiness = await _gps.checkReadiness();
     if (readiness != ProviderReadiness.ready) {
@@ -241,6 +245,7 @@ class RideRecorder extends Notifier<RecorderState> {
       userId: ref.read(currentUserIdProvider),
       discovery: discovery,
       attempt: attempt,
+      bikeId: bikeId,
     );
     _metrics = RideMetrics();
     _track.clear();

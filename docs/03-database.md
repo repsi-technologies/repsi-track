@@ -15,6 +15,8 @@ erDiagram
   profiles ||--o{ emergency_contacts : has
   profiles ||--o{ devices : has
   profiles ||--o{ rides : records
+  profiles ||--o{ bikes : owns
+  bikes ||--o{ rides : "ridden on"
   rides ||--o{ ride_points : contains
   profiles ||--o| live_positions : "current"
   rides ||--o{ location_shares : "shared via"
@@ -86,11 +88,25 @@ create table rides (
   route geography(LineString,4326),            -- simplified track, built on finish
   discovery_enabled boolean not null default false,
   title text check (title is null or char_length(title) between 1 and 80),  -- the rider's name for it (ADR-025); null = unnamed
+  bike_id uuid references bikes on delete set null,  -- ADR-026; only one of the rider's own bikes (trigger)
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 create index rides_user_started_idx on rides (user_id, started_at desc);
 create unique index one_active_ride_per_user on rides (user_id) where status in ('recording','paused');
+
+-- the rider's bikes (ADR-026); ids made on the phone
+create table bikes (
+  id uuid primary key,
+  user_id uuid not null references profiles on delete cascade,
+  type text not null check (type in ('road','gravel','mtb','hybrid','tt','ebike','fixie','folding','kids','other')),
+  brand text not null default '', model text not null default '', nickname text not null default '',  -- ≤ 40 chars each
+  photo_path text,                             -- {user_id}/{bike_id}.jpg in the private bucket bike-photos
+  is_default boolean not null default false,   -- unique per user where true
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+-- at most 50 per rider (trigger)
 
 create table ride_points (
   id uuid primary key,                         -- client UUIDv7 → idempotent upload
@@ -238,7 +254,9 @@ Helper: `is_group_member(g uuid)` — `security definer`, stable, checks `group_
 | profiles | self; group co-members (display_name, avatar only via view `public_profiles`) | self |
 | emergency_contacts | self | self |
 | devices | self | self |
-| rides | self | self |
+| rides | self | self; `bike_id` must be one of the rider's bikes |
+| bikes | self | self (`bikes_all_self`) |
+| storage `bike-photos` | own folder `{uid}/…` | own folder |
 | ride_points | self | via `sync_ride()` only (security definer, checks `auth.uid()`; ADR-014) |
 | live_positions | self; co-members of an active group, for 2 hours after the last contact. Inside the hidden start zone the row holds no place at all | via `sync_ride()` only (`private.publish_live`) |
 | cycling_groups | members | create: authenticated; update: leader |

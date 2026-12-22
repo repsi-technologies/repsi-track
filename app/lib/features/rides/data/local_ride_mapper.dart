@@ -20,6 +20,7 @@ RideRecord rideRecordFromLocal(LocalRide row, List<TrackPoint> points) {
     id: row.id,
     title: row.title ?? row.attempt ?? RideRecord.untitled,
     name: row.title,
+    bikeId: row.bikeId,
     startedAt: started,
     distanceM: s?.distanceM ?? 0,
     movingTime: s?.movingTime ?? Duration.zero,

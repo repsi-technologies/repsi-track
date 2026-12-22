@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:repsi_track/features/bikes/presentation/bike_edit_screen.dart';
+import 'package:repsi_track/features/bikes/presentation/garage_screen.dart';
 import 'package:repsi_track/core/db/app_database.dart';
 import 'package:repsi_track/core/di/providers.dart';
 import 'package:repsi_track/core/theme/app_theme.dart';
@@ -97,6 +99,9 @@ void main() {
     'settings': () => const SettingsScreen(),
     'privacy settings': () => const PrivacySettingsScreen(),
     'about': () => const AboutScreen(),
+    'garage': () => const GarageScreen(),
+    'add bike': () => const BikeEditScreen(),
+    'edit bike': () => const BikeEditScreen(bikeId: 'b1'),
   };
 
   for (final size in sizes.entries) {

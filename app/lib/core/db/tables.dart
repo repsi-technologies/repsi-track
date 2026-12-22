@@ -29,6 +29,10 @@ class LocalRides extends Table {
   /// The name the rider gave the ride; null until they name it. The app
   /// never makes one up (no "Morning ride").
   TextColumn get title => text().nullable()();
+
+  /// The bike ridden (`local_bikes.id`); null when the rider has no bikes
+  /// or didn't pick one.
+  TextColumn get bikeId => text().nullable()();
   BoolColumn get discoveryEnabled =>
       boolean().withDefault(const Constant(false))();
   TextColumn get syncState =>
@@ -125,6 +129,41 @@ class LocalLogEntries extends Table {
   TextColumn get note => text().withDefault(const Constant(''))();
   TextColumn get witnessName => text().withDefault(const Constant(''))();
   TextColumn get witnessContact => text().withDefault(const Constant(''))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// The rider's bikes (ADR-026). This phone's copy is what the app shows;
+/// changes go to the server's `bikes` table when online.
+@DataClassName('LocalBike')
+class LocalBikes extends Table {
+  TextColumn get id => text()(); // UUIDv7, made on the phone
+  TextColumn get userId => text()();
+
+  /// `BikeType.name`: road, gravel, mtb, hybrid, tt, ebike, fixie,
+  /// folding, kids, other.
+  TextColumn get type => text()();
+  TextColumn get brand => text().withDefault(const Constant(''))();
+  TextColumn get model => text().withDefault(const Constant(''))();
+  TextColumn get nickname => text().withDefault(const Constant(''))();
+
+  /// The rider's own photo, small JPEG. Null: the built-in drawing.
+  BlobColumn get photo => blob().nullable()();
+
+  /// Where the photo is in Storage (`bike-photos/{user}/{bike}.jpg`); null
+  /// while not uploaded.
+  TextColumn get photoPath => text().nullable()();
+  BoolColumn get isDefault => boolean().withDefault(const Constant(false))();
+
+  /// Removed by the rider; kept until the server knows, then deleted.
+  BoolColumn get deleted => boolean().withDefault(const Constant(false))();
+
+  /// Changed here and not yet on the server.
+  BoolColumn get dirty => boolean().withDefault(const Constant(true))();
+  BoolColumn get photoDirty => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
 
   @override
   Set<Column> get primaryKey => {id};

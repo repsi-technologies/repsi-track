@@ -27,6 +27,12 @@ class RideHistoryRepository {
       .eq('id', rideId)
       .timeout(const Duration(seconds: 20));
 
+  Future<void> setBike(String rideId, String? bikeId) => _client
+      .from('rides')
+      .update({'bike_id': bikeId})
+      .eq('id', rideId)
+      .timeout(const Duration(seconds: 20));
+
   static RideRecord rideRecordFromRow(Map<String, dynamic> r) {
     final started = DateTime.parse(r['started_at'] as String).toUtc();
     double d(String k) => (r[k] as num?)?.toDouble() ?? 0;
@@ -34,6 +40,7 @@ class RideHistoryRepository {
       id: r['id'] as String,
       title: r['title'] as String? ?? RideRecord.untitled,
       name: r['title'] as String?,
+      bikeId: r['bike_id'] as String?,
       startedAt: started,
       distanceM: d('distance_m'),
       movingTime: Duration(seconds: (r['moving_time_s'] as num?)?.toInt() ?? 0),

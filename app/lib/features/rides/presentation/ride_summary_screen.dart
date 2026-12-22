@@ -14,6 +14,9 @@ import '../../../core/widgets/map_view.dart';
 import '../../../core/widgets/metrics.dart';
 import '../../../core/widgets/route_sketch.dart';
 import '../../../core/widgets/states.dart';
+import '../../bikes/application/bikes_providers.dart';
+import '../../bikes/presentation/bike_art.dart';
+import '../../bikes/presentation/garage_screen.dart';
 import '../../watch/presentation/watch_heart_rate_card.dart';
 import '../application/rides_providers.dart';
 import '../domain/ride_models.dart';
@@ -146,6 +149,7 @@ class _Summary extends ConsumerWidget {
                   'With ${ride.groupName}, ${ride.groupSize} riders',
                   style: t.bodyMedium,
                 ),
+              _RideBike(ride: ride),
               const SizedBox(height: AppSpacing.xxxl),
               if (!ride.hasDistance) ...[
                 const EmptyState(
@@ -258,4 +262,59 @@ class _Summary extends ConsumerWidget {
       ],
     ),
   );
+}
+
+/// The bike the ride was on, and a way to change it. Hidden for riders
+/// without bikes.
+class _RideBike extends ConsumerWidget {
+  const _RideBike({required this.ride});
+  final RideRecord ride;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bikes = ref.watch(bikesProvider).value ?? const [];
+    if (bikes.isEmpty) return const SizedBox.shrink();
+    final bike = ref.watch(bikeByIdProvider(ride.bikeId));
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.md),
+      child: InkWell(
+        onTap: () async {
+          final id = await showBikePicker(
+            context,
+            bikes: bikes,
+            selected: bike?.id,
+          );
+          if (id == null) return;
+          try {
+            await ref
+                .read(rideEditorProvider)
+                .setBike(ride.id, id.isEmpty ? null : id);
+          } catch (_) {
+            if (!context.mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Couldn\'t change the bike. Try again online.'),
+              ),
+            );
+          }
+        },
+        child: Row(
+          children: [
+            if (bike != null)
+              BikePicture(bike: bike, width: 56)
+            else
+              const Icon(Icons.pedal_bike_rounded, color: AppColors.textMuted),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Text(
+                bike?.name ?? 'Which bike? Tap to add it',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ),
+            const Icon(Icons.expand_more_rounded, color: AppColors.textMuted),
+          ],
+        ),
+      ),
+    );
+  }
 }

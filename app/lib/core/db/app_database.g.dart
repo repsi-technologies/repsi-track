@@ -101,6 +101,15 @@ class $LocalRidesTable extends LocalRides
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _bikeIdMeta = const VerificationMeta('bikeId');
+  @override
+  late final GeneratedColumn<String> bikeId = GeneratedColumn<String>(
+    'bike_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _discoveryEnabledMeta = const VerificationMeta(
     'discoveryEnabled',
   );
@@ -148,6 +157,7 @@ class $LocalRidesTable extends LocalRides
     pausesJson,
     attempt,
     title,
+    bikeId,
     discoveryEnabled,
     syncState,
     updatedAt,
@@ -216,6 +226,12 @@ class $LocalRidesTable extends LocalRides
         title.isAcceptableOrUnknown(data['title']!, _titleMeta),
       );
     }
+    if (data.containsKey('bike_id')) {
+      context.handle(
+        _bikeIdMeta,
+        bikeId.isAcceptableOrUnknown(data['bike_id']!, _bikeIdMeta),
+      );
+    }
     if (data.containsKey('discovery_enabled')) {
       context.handle(
         _discoveryEnabledMeta,
@@ -280,6 +296,10 @@ class $LocalRidesTable extends LocalRides
         DriftSqlType.string,
         data['${effectivePrefix}title'],
       ),
+      bikeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}bike_id'],
+      ),
       discoveryEnabled: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}discovery_enabled'],
@@ -331,6 +351,10 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
   /// The name the rider gave the ride; null until they name it. The app
   /// never makes one up (no "Morning ride").
   final String? title;
+
+  /// The bike ridden (`local_bikes.id`); null when the rider has no bikes
+  /// or didn't pick one.
+  final String? bikeId;
   final bool discoveryEnabled;
   final SyncState syncState;
   final DateTime updatedAt;
@@ -344,6 +368,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
     required this.pausesJson,
     this.attempt,
     this.title,
+    this.bikeId,
     required this.discoveryEnabled,
     required this.syncState,
     required this.updatedAt,
@@ -373,6 +398,9 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
     }
     if (!nullToAbsent || title != null) {
       map['title'] = Variable<String>(title);
+    }
+    if (!nullToAbsent || bikeId != null) {
+      map['bike_id'] = Variable<String>(bikeId);
     }
     map['discovery_enabled'] = Variable<bool>(discoveryEnabled);
     {
@@ -405,6 +433,9 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
       title: title == null && nullToAbsent
           ? const Value.absent()
           : Value(title),
+      bikeId: bikeId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(bikeId),
       discoveryEnabled: Value(discoveryEnabled),
       syncState: Value(syncState),
       updatedAt: Value(updatedAt),
@@ -428,6 +459,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
       pausesJson: serializer.fromJson<String>(json['pausesJson']),
       attempt: serializer.fromJson<String?>(json['attempt']),
       title: serializer.fromJson<String?>(json['title']),
+      bikeId: serializer.fromJson<String?>(json['bikeId']),
       discoveryEnabled: serializer.fromJson<bool>(json['discoveryEnabled']),
       syncState: $LocalRidesTable.$convertersyncState.fromJson(
         serializer.fromJson<String>(json['syncState']),
@@ -450,6 +482,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
       'pausesJson': serializer.toJson<String>(pausesJson),
       'attempt': serializer.toJson<String?>(attempt),
       'title': serializer.toJson<String?>(title),
+      'bikeId': serializer.toJson<String?>(bikeId),
       'discoveryEnabled': serializer.toJson<bool>(discoveryEnabled),
       'syncState': serializer.toJson<String>(
         $LocalRidesTable.$convertersyncState.toJson(syncState),
@@ -468,6 +501,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
     String? pausesJson,
     Value<String?> attempt = const Value.absent(),
     Value<String?> title = const Value.absent(),
+    Value<String?> bikeId = const Value.absent(),
     bool? discoveryEnabled,
     SyncState? syncState,
     DateTime? updatedAt,
@@ -481,6 +515,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
     pausesJson: pausesJson ?? this.pausesJson,
     attempt: attempt.present ? attempt.value : this.attempt,
     title: title.present ? title.value : this.title,
+    bikeId: bikeId.present ? bikeId.value : this.bikeId,
     discoveryEnabled: discoveryEnabled ?? this.discoveryEnabled,
     syncState: syncState ?? this.syncState,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -500,6 +535,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
           : this.pausesJson,
       attempt: data.attempt.present ? data.attempt.value : this.attempt,
       title: data.title.present ? data.title.value : this.title,
+      bikeId: data.bikeId.present ? data.bikeId.value : this.bikeId,
       discoveryEnabled: data.discoveryEnabled.present
           ? data.discoveryEnabled.value
           : this.discoveryEnabled,
@@ -520,6 +556,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
           ..write('pausesJson: $pausesJson, ')
           ..write('attempt: $attempt, ')
           ..write('title: $title, ')
+          ..write('bikeId: $bikeId, ')
           ..write('discoveryEnabled: $discoveryEnabled, ')
           ..write('syncState: $syncState, ')
           ..write('updatedAt: $updatedAt')
@@ -538,6 +575,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
     pausesJson,
     attempt,
     title,
+    bikeId,
     discoveryEnabled,
     syncState,
     updatedAt,
@@ -555,6 +593,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
           other.pausesJson == this.pausesJson &&
           other.attempt == this.attempt &&
           other.title == this.title &&
+          other.bikeId == this.bikeId &&
           other.discoveryEnabled == this.discoveryEnabled &&
           other.syncState == this.syncState &&
           other.updatedAt == this.updatedAt);
@@ -570,6 +609,7 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
   final Value<String> pausesJson;
   final Value<String?> attempt;
   final Value<String?> title;
+  final Value<String?> bikeId;
   final Value<bool> discoveryEnabled;
   final Value<SyncState> syncState;
   final Value<DateTime> updatedAt;
@@ -584,6 +624,7 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
     this.pausesJson = const Value.absent(),
     this.attempt = const Value.absent(),
     this.title = const Value.absent(),
+    this.bikeId = const Value.absent(),
     this.discoveryEnabled = const Value.absent(),
     this.syncState = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -599,6 +640,7 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
     this.pausesJson = const Value.absent(),
     this.attempt = const Value.absent(),
     this.title = const Value.absent(),
+    this.bikeId = const Value.absent(),
     this.discoveryEnabled = const Value.absent(),
     this.syncState = const Value.absent(),
     required DateTime updatedAt,
@@ -617,6 +659,7 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
     Expression<String>? pausesJson,
     Expression<String>? attempt,
     Expression<String>? title,
+    Expression<String>? bikeId,
     Expression<bool>? discoveryEnabled,
     Expression<String>? syncState,
     Expression<DateTime>? updatedAt,
@@ -632,6 +675,7 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
       if (pausesJson != null) 'pauses_json': pausesJson,
       if (attempt != null) 'attempt': attempt,
       if (title != null) 'title': title,
+      if (bikeId != null) 'bike_id': bikeId,
       if (discoveryEnabled != null) 'discovery_enabled': discoveryEnabled,
       if (syncState != null) 'sync_state': syncState,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -649,6 +693,7 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
     Value<String>? pausesJson,
     Value<String?>? attempt,
     Value<String?>? title,
+    Value<String?>? bikeId,
     Value<bool>? discoveryEnabled,
     Value<SyncState>? syncState,
     Value<DateTime>? updatedAt,
@@ -664,6 +709,7 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
       pausesJson: pausesJson ?? this.pausesJson,
       attempt: attempt ?? this.attempt,
       title: title ?? this.title,
+      bikeId: bikeId ?? this.bikeId,
       discoveryEnabled: discoveryEnabled ?? this.discoveryEnabled,
       syncState: syncState ?? this.syncState,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -703,6 +749,9 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
     if (title.present) {
       map['title'] = Variable<String>(title.value);
     }
+    if (bikeId.present) {
+      map['bike_id'] = Variable<String>(bikeId.value);
+    }
     if (discoveryEnabled.present) {
       map['discovery_enabled'] = Variable<bool>(discoveryEnabled.value);
     }
@@ -732,6 +781,7 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
           ..write('pausesJson: $pausesJson, ')
           ..write('attempt: $attempt, ')
           ..write('title: $title, ')
+          ..write('bikeId: $bikeId, ')
           ..write('discoveryEnabled: $discoveryEnabled, ')
           ..write('syncState: $syncState, ')
           ..write('updatedAt: $updatedAt, ')
@@ -3396,6 +3446,808 @@ class LocalLogEntriesCompanion extends UpdateCompanion<LocalLogEntry> {
   }
 }
 
+class $LocalBikesTable extends LocalBikes
+    with TableInfo<$LocalBikesTable, LocalBike> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalBikesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
+  @override
+  late final GeneratedColumn<String> type = GeneratedColumn<String>(
+    'type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _brandMeta = const VerificationMeta('brand');
+  @override
+  late final GeneratedColumn<String> brand = GeneratedColumn<String>(
+    'brand',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _modelMeta = const VerificationMeta('model');
+  @override
+  late final GeneratedColumn<String> model = GeneratedColumn<String>(
+    'model',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _nicknameMeta = const VerificationMeta(
+    'nickname',
+  );
+  @override
+  late final GeneratedColumn<String> nickname = GeneratedColumn<String>(
+    'nickname',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _photoMeta = const VerificationMeta('photo');
+  @override
+  late final GeneratedColumn<Uint8List> photo = GeneratedColumn<Uint8List>(
+    'photo',
+    aliasedName,
+    true,
+    type: DriftSqlType.blob,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _photoPathMeta = const VerificationMeta(
+    'photoPath',
+  );
+  @override
+  late final GeneratedColumn<String> photoPath = GeneratedColumn<String>(
+    'photo_path',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _isDefaultMeta = const VerificationMeta(
+    'isDefault',
+  );
+  @override
+  late final GeneratedColumn<bool> isDefault = GeneratedColumn<bool>(
+    'is_default',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_default" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _deletedMeta = const VerificationMeta(
+    'deleted',
+  );
+  @override
+  late final GeneratedColumn<bool> deleted = GeneratedColumn<bool>(
+    'deleted',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("deleted" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _dirtyMeta = const VerificationMeta('dirty');
+  @override
+  late final GeneratedColumn<bool> dirty = GeneratedColumn<bool>(
+    'dirty',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("dirty" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _photoDirtyMeta = const VerificationMeta(
+    'photoDirty',
+  );
+  @override
+  late final GeneratedColumn<bool> photoDirty = GeneratedColumn<bool>(
+    'photo_dirty',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("photo_dirty" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    userId,
+    type,
+    brand,
+    model,
+    nickname,
+    photo,
+    photoPath,
+    isDefault,
+    deleted,
+    dirty,
+    photoDirty,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_bikes';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalBike> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('user_id')) {
+      context.handle(
+        _userIdMeta,
+        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_userIdMeta);
+    }
+    if (data.containsKey('type')) {
+      context.handle(
+        _typeMeta,
+        type.isAcceptableOrUnknown(data['type']!, _typeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_typeMeta);
+    }
+    if (data.containsKey('brand')) {
+      context.handle(
+        _brandMeta,
+        brand.isAcceptableOrUnknown(data['brand']!, _brandMeta),
+      );
+    }
+    if (data.containsKey('model')) {
+      context.handle(
+        _modelMeta,
+        model.isAcceptableOrUnknown(data['model']!, _modelMeta),
+      );
+    }
+    if (data.containsKey('nickname')) {
+      context.handle(
+        _nicknameMeta,
+        nickname.isAcceptableOrUnknown(data['nickname']!, _nicknameMeta),
+      );
+    }
+    if (data.containsKey('photo')) {
+      context.handle(
+        _photoMeta,
+        photo.isAcceptableOrUnknown(data['photo']!, _photoMeta),
+      );
+    }
+    if (data.containsKey('photo_path')) {
+      context.handle(
+        _photoPathMeta,
+        photoPath.isAcceptableOrUnknown(data['photo_path']!, _photoPathMeta),
+      );
+    }
+    if (data.containsKey('is_default')) {
+      context.handle(
+        _isDefaultMeta,
+        isDefault.isAcceptableOrUnknown(data['is_default']!, _isDefaultMeta),
+      );
+    }
+    if (data.containsKey('deleted')) {
+      context.handle(
+        _deletedMeta,
+        deleted.isAcceptableOrUnknown(data['deleted']!, _deletedMeta),
+      );
+    }
+    if (data.containsKey('dirty')) {
+      context.handle(
+        _dirtyMeta,
+        dirty.isAcceptableOrUnknown(data['dirty']!, _dirtyMeta),
+      );
+    }
+    if (data.containsKey('photo_dirty')) {
+      context.handle(
+        _photoDirtyMeta,
+        photoDirty.isAcceptableOrUnknown(data['photo_dirty']!, _photoDirtyMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LocalBike map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalBike(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_id'],
+      )!,
+      type: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}type'],
+      )!,
+      brand: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}brand'],
+      )!,
+      model: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}model'],
+      )!,
+      nickname: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}nickname'],
+      )!,
+      photo: attachedDatabase.typeMapping.read(
+        DriftSqlType.blob,
+        data['${effectivePrefix}photo'],
+      ),
+      photoPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}photo_path'],
+      ),
+      isDefault: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_default'],
+      )!,
+      deleted: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}deleted'],
+      )!,
+      dirty: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}dirty'],
+      )!,
+      photoDirty: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}photo_dirty'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $LocalBikesTable createAlias(String alias) {
+    return $LocalBikesTable(attachedDatabase, alias);
+  }
+}
+
+class LocalBike extends DataClass implements Insertable<LocalBike> {
+  final String id;
+  final String userId;
+
+  /// `BikeType.name`: road, gravel, mtb, hybrid, tt, ebike, fixie,
+  /// folding, kids, other.
+  final String type;
+  final String brand;
+  final String model;
+  final String nickname;
+
+  /// The rider's own photo, small JPEG. Null: the built-in drawing.
+  final Uint8List? photo;
+
+  /// Where the photo is in Storage (`bike-photos/{user}/{bike}.jpg`); null
+  /// while not uploaded.
+  final String? photoPath;
+  final bool isDefault;
+
+  /// Removed by the rider; kept until the server knows, then deleted.
+  final bool deleted;
+
+  /// Changed here and not yet on the server.
+  final bool dirty;
+  final bool photoDirty;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const LocalBike({
+    required this.id,
+    required this.userId,
+    required this.type,
+    required this.brand,
+    required this.model,
+    required this.nickname,
+    this.photo,
+    this.photoPath,
+    required this.isDefault,
+    required this.deleted,
+    required this.dirty,
+    required this.photoDirty,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['user_id'] = Variable<String>(userId);
+    map['type'] = Variable<String>(type);
+    map['brand'] = Variable<String>(brand);
+    map['model'] = Variable<String>(model);
+    map['nickname'] = Variable<String>(nickname);
+    if (!nullToAbsent || photo != null) {
+      map['photo'] = Variable<Uint8List>(photo);
+    }
+    if (!nullToAbsent || photoPath != null) {
+      map['photo_path'] = Variable<String>(photoPath);
+    }
+    map['is_default'] = Variable<bool>(isDefault);
+    map['deleted'] = Variable<bool>(deleted);
+    map['dirty'] = Variable<bool>(dirty);
+    map['photo_dirty'] = Variable<bool>(photoDirty);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  LocalBikesCompanion toCompanion(bool nullToAbsent) {
+    return LocalBikesCompanion(
+      id: Value(id),
+      userId: Value(userId),
+      type: Value(type),
+      brand: Value(brand),
+      model: Value(model),
+      nickname: Value(nickname),
+      photo: photo == null && nullToAbsent
+          ? const Value.absent()
+          : Value(photo),
+      photoPath: photoPath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(photoPath),
+      isDefault: Value(isDefault),
+      deleted: Value(deleted),
+      dirty: Value(dirty),
+      photoDirty: Value(photoDirty),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory LocalBike.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalBike(
+      id: serializer.fromJson<String>(json['id']),
+      userId: serializer.fromJson<String>(json['userId']),
+      type: serializer.fromJson<String>(json['type']),
+      brand: serializer.fromJson<String>(json['brand']),
+      model: serializer.fromJson<String>(json['model']),
+      nickname: serializer.fromJson<String>(json['nickname']),
+      photo: serializer.fromJson<Uint8List?>(json['photo']),
+      photoPath: serializer.fromJson<String?>(json['photoPath']),
+      isDefault: serializer.fromJson<bool>(json['isDefault']),
+      deleted: serializer.fromJson<bool>(json['deleted']),
+      dirty: serializer.fromJson<bool>(json['dirty']),
+      photoDirty: serializer.fromJson<bool>(json['photoDirty']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'userId': serializer.toJson<String>(userId),
+      'type': serializer.toJson<String>(type),
+      'brand': serializer.toJson<String>(brand),
+      'model': serializer.toJson<String>(model),
+      'nickname': serializer.toJson<String>(nickname),
+      'photo': serializer.toJson<Uint8List?>(photo),
+      'photoPath': serializer.toJson<String?>(photoPath),
+      'isDefault': serializer.toJson<bool>(isDefault),
+      'deleted': serializer.toJson<bool>(deleted),
+      'dirty': serializer.toJson<bool>(dirty),
+      'photoDirty': serializer.toJson<bool>(photoDirty),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  LocalBike copyWith({
+    String? id,
+    String? userId,
+    String? type,
+    String? brand,
+    String? model,
+    String? nickname,
+    Value<Uint8List?> photo = const Value.absent(),
+    Value<String?> photoPath = const Value.absent(),
+    bool? isDefault,
+    bool? deleted,
+    bool? dirty,
+    bool? photoDirty,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) => LocalBike(
+    id: id ?? this.id,
+    userId: userId ?? this.userId,
+    type: type ?? this.type,
+    brand: brand ?? this.brand,
+    model: model ?? this.model,
+    nickname: nickname ?? this.nickname,
+    photo: photo.present ? photo.value : this.photo,
+    photoPath: photoPath.present ? photoPath.value : this.photoPath,
+    isDefault: isDefault ?? this.isDefault,
+    deleted: deleted ?? this.deleted,
+    dirty: dirty ?? this.dirty,
+    photoDirty: photoDirty ?? this.photoDirty,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  LocalBike copyWithCompanion(LocalBikesCompanion data) {
+    return LocalBike(
+      id: data.id.present ? data.id.value : this.id,
+      userId: data.userId.present ? data.userId.value : this.userId,
+      type: data.type.present ? data.type.value : this.type,
+      brand: data.brand.present ? data.brand.value : this.brand,
+      model: data.model.present ? data.model.value : this.model,
+      nickname: data.nickname.present ? data.nickname.value : this.nickname,
+      photo: data.photo.present ? data.photo.value : this.photo,
+      photoPath: data.photoPath.present ? data.photoPath.value : this.photoPath,
+      isDefault: data.isDefault.present ? data.isDefault.value : this.isDefault,
+      deleted: data.deleted.present ? data.deleted.value : this.deleted,
+      dirty: data.dirty.present ? data.dirty.value : this.dirty,
+      photoDirty: data.photoDirty.present
+          ? data.photoDirty.value
+          : this.photoDirty,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalBike(')
+          ..write('id: $id, ')
+          ..write('userId: $userId, ')
+          ..write('type: $type, ')
+          ..write('brand: $brand, ')
+          ..write('model: $model, ')
+          ..write('nickname: $nickname, ')
+          ..write('photo: $photo, ')
+          ..write('photoPath: $photoPath, ')
+          ..write('isDefault: $isDefault, ')
+          ..write('deleted: $deleted, ')
+          ..write('dirty: $dirty, ')
+          ..write('photoDirty: $photoDirty, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    userId,
+    type,
+    brand,
+    model,
+    nickname,
+    $driftBlobEquality.hash(photo),
+    photoPath,
+    isDefault,
+    deleted,
+    dirty,
+    photoDirty,
+    createdAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalBike &&
+          other.id == this.id &&
+          other.userId == this.userId &&
+          other.type == this.type &&
+          other.brand == this.brand &&
+          other.model == this.model &&
+          other.nickname == this.nickname &&
+          $driftBlobEquality.equals(other.photo, this.photo) &&
+          other.photoPath == this.photoPath &&
+          other.isDefault == this.isDefault &&
+          other.deleted == this.deleted &&
+          other.dirty == this.dirty &&
+          other.photoDirty == this.photoDirty &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class LocalBikesCompanion extends UpdateCompanion<LocalBike> {
+  final Value<String> id;
+  final Value<String> userId;
+  final Value<String> type;
+  final Value<String> brand;
+  final Value<String> model;
+  final Value<String> nickname;
+  final Value<Uint8List?> photo;
+  final Value<String?> photoPath;
+  final Value<bool> isDefault;
+  final Value<bool> deleted;
+  final Value<bool> dirty;
+  final Value<bool> photoDirty;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const LocalBikesCompanion({
+    this.id = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.type = const Value.absent(),
+    this.brand = const Value.absent(),
+    this.model = const Value.absent(),
+    this.nickname = const Value.absent(),
+    this.photo = const Value.absent(),
+    this.photoPath = const Value.absent(),
+    this.isDefault = const Value.absent(),
+    this.deleted = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.photoDirty = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalBikesCompanion.insert({
+    required String id,
+    required String userId,
+    required String type,
+    this.brand = const Value.absent(),
+    this.model = const Value.absent(),
+    this.nickname = const Value.absent(),
+    this.photo = const Value.absent(),
+    this.photoPath = const Value.absent(),
+    this.isDefault = const Value.absent(),
+    this.deleted = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.photoDirty = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       userId = Value(userId),
+       type = Value(type),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<LocalBike> custom({
+    Expression<String>? id,
+    Expression<String>? userId,
+    Expression<String>? type,
+    Expression<String>? brand,
+    Expression<String>? model,
+    Expression<String>? nickname,
+    Expression<Uint8List>? photo,
+    Expression<String>? photoPath,
+    Expression<bool>? isDefault,
+    Expression<bool>? deleted,
+    Expression<bool>? dirty,
+    Expression<bool>? photoDirty,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (userId != null) 'user_id': userId,
+      if (type != null) 'type': type,
+      if (brand != null) 'brand': brand,
+      if (model != null) 'model': model,
+      if (nickname != null) 'nickname': nickname,
+      if (photo != null) 'photo': photo,
+      if (photoPath != null) 'photo_path': photoPath,
+      if (isDefault != null) 'is_default': isDefault,
+      if (deleted != null) 'deleted': deleted,
+      if (dirty != null) 'dirty': dirty,
+      if (photoDirty != null) 'photo_dirty': photoDirty,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalBikesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? userId,
+    Value<String>? type,
+    Value<String>? brand,
+    Value<String>? model,
+    Value<String>? nickname,
+    Value<Uint8List?>? photo,
+    Value<String?>? photoPath,
+    Value<bool>? isDefault,
+    Value<bool>? deleted,
+    Value<bool>? dirty,
+    Value<bool>? photoDirty,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return LocalBikesCompanion(
+      id: id ?? this.id,
+      userId: userId ?? this.userId,
+      type: type ?? this.type,
+      brand: brand ?? this.brand,
+      model: model ?? this.model,
+      nickname: nickname ?? this.nickname,
+      photo: photo ?? this.photo,
+      photoPath: photoPath ?? this.photoPath,
+      isDefault: isDefault ?? this.isDefault,
+      deleted: deleted ?? this.deleted,
+      dirty: dirty ?? this.dirty,
+      photoDirty: photoDirty ?? this.photoDirty,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
+    }
+    if (brand.present) {
+      map['brand'] = Variable<String>(brand.value);
+    }
+    if (model.present) {
+      map['model'] = Variable<String>(model.value);
+    }
+    if (nickname.present) {
+      map['nickname'] = Variable<String>(nickname.value);
+    }
+    if (photo.present) {
+      map['photo'] = Variable<Uint8List>(photo.value);
+    }
+    if (photoPath.present) {
+      map['photo_path'] = Variable<String>(photoPath.value);
+    }
+    if (isDefault.present) {
+      map['is_default'] = Variable<bool>(isDefault.value);
+    }
+    if (deleted.present) {
+      map['deleted'] = Variable<bool>(deleted.value);
+    }
+    if (dirty.present) {
+      map['dirty'] = Variable<bool>(dirty.value);
+    }
+    if (photoDirty.present) {
+      map['photo_dirty'] = Variable<bool>(photoDirty.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalBikesCompanion(')
+          ..write('id: $id, ')
+          ..write('userId: $userId, ')
+          ..write('type: $type, ')
+          ..write('brand: $brand, ')
+          ..write('model: $model, ')
+          ..write('nickname: $nickname, ')
+          ..write('photo: $photo, ')
+          ..write('photoPath: $photoPath, ')
+          ..write('isDefault: $isDefault, ')
+          ..write('deleted: $deleted, ')
+          ..write('dirty: $dirty, ')
+          ..write('photoDirty: $photoDirty, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -3406,6 +4258,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $LocalLogEntriesTable localLogEntries = $LocalLogEntriesTable(
     this,
   );
+  late final $LocalBikesTable localBikes = $LocalBikesTable(this);
   late final Index localPointsUploadIdx = Index(
     'local_points_upload_idx',
     'CREATE INDEX local_points_upload_idx ON local_points (upload_state, recorded_at)',
@@ -3428,6 +4281,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     localShares,
     outbox,
     localLogEntries,
+    localBikes,
     localPointsUploadIdx,
     localPointsRideIdx,
     localLogRideIdx,
@@ -3444,6 +4298,7 @@ typedef $$LocalRidesTableCreateCompanionBuilder = LocalRidesCompanion Function({
   Value<String> pausesJson,
   Value<String?> attempt,
   Value<String?> title,
+  Value<String?> bikeId,
   Value<bool> discoveryEnabled,
   Value<SyncState> syncState,
   required DateTime updatedAt,
@@ -3459,6 +4314,7 @@ typedef $$LocalRidesTableUpdateCompanionBuilder = LocalRidesCompanion Function({
   Value<String> pausesJson,
   Value<String?> attempt,
   Value<String?> title,
+  Value<String?> bikeId,
   Value<bool> discoveryEnabled,
   Value<SyncState> syncState,
   Value<DateTime> updatedAt,
@@ -3560,6 +4416,11 @@ class $$LocalRidesTableFilterComposer
 
   ColumnFilters<String> get title => $composableBuilder(
     column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bikeId => $composableBuilder(
+    column: $table.bikeId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3684,6 +4545,11 @@ class $$LocalRidesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get bikeId => $composableBuilder(
+    column: $table.bikeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get discoveryEnabled => $composableBuilder(
     column: $table.discoveryEnabled,
     builder: (column) => ColumnOrderings(column),
@@ -3739,6 +4605,9 @@ class $$LocalRidesTableAnnotationComposer
 
   GeneratedColumn<String> get title =>
       $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get bikeId =>
+      $composableBuilder(column: $table.bikeId, builder: (column) => column);
 
   GeneratedColumn<bool> get discoveryEnabled => $composableBuilder(
     column: $table.discoveryEnabled,
@@ -3842,6 +4711,7 @@ class $$LocalRidesTableTableManager
                 Value<String> pausesJson = const Value.absent(),
                 Value<String?> attempt = const Value.absent(),
                 Value<String?> title = const Value.absent(),
+                Value<String?> bikeId = const Value.absent(),
                 Value<bool> discoveryEnabled = const Value.absent(),
                 Value<SyncState> syncState = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -3856,6 +4726,7 @@ class $$LocalRidesTableTableManager
                 pausesJson: pausesJson,
                 attempt: attempt,
                 title: title,
+                bikeId: bikeId,
                 discoveryEnabled: discoveryEnabled,
                 syncState: syncState,
                 updatedAt: updatedAt,
@@ -3872,6 +4743,7 @@ class $$LocalRidesTableTableManager
                 Value<String> pausesJson = const Value.absent(),
                 Value<String?> attempt = const Value.absent(),
                 Value<String?> title = const Value.absent(),
+                Value<String?> bikeId = const Value.absent(),
                 Value<bool> discoveryEnabled = const Value.absent(),
                 Value<SyncState> syncState = const Value.absent(),
                 required DateTime updatedAt,
@@ -3886,6 +4758,7 @@ class $$LocalRidesTableTableManager
                 pausesJson: pausesJson,
                 attempt: attempt,
                 title: title,
+                bikeId: bikeId,
                 discoveryEnabled: discoveryEnabled,
                 syncState: syncState,
                 updatedAt: updatedAt,
@@ -5493,6 +6366,383 @@ typedef $$LocalLogEntriesTableProcessedTableManager =
       LocalLogEntry,
       PrefetchHooks Function({bool rideId})
     >;
+typedef $$LocalBikesTableCreateCompanionBuilder = LocalBikesCompanion Function({
+  required String id,
+  required String userId,
+  required String type,
+  Value<String> brand,
+  Value<String> model,
+  Value<String> nickname,
+  Value<Uint8List?> photo,
+  Value<String?> photoPath,
+  Value<bool> isDefault,
+  Value<bool> deleted,
+  Value<bool> dirty,
+  Value<bool> photoDirty,
+  required DateTime createdAt,
+  required DateTime updatedAt,
+  Value<int> rowid,
+});
+typedef $$LocalBikesTableUpdateCompanionBuilder = LocalBikesCompanion Function({
+  Value<String> id,
+  Value<String> userId,
+  Value<String> type,
+  Value<String> brand,
+  Value<String> model,
+  Value<String> nickname,
+  Value<Uint8List?> photo,
+  Value<String?> photoPath,
+  Value<bool> isDefault,
+  Value<bool> deleted,
+  Value<bool> dirty,
+  Value<bool> photoDirty,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<int> rowid,
+});
+
+class $$LocalBikesTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalBikesTable> {
+  $$LocalBikesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get brand => $composableBuilder(
+    column: $table.brand,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get model => $composableBuilder(
+    column: $table.model,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get nickname => $composableBuilder(
+    column: $table.nickname,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<Uint8List> get photo => $composableBuilder(
+    column: $table.photo,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get photoPath => $composableBuilder(
+    column: $table.photoPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isDefault => $composableBuilder(
+    column: $table.isDefault,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get deleted => $composableBuilder(
+    column: $table.deleted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get dirty => $composableBuilder(
+    column: $table.dirty,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get photoDirty => $composableBuilder(
+    column: $table.photoDirty,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalBikesTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalBikesTable> {
+  $$LocalBikesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get brand => $composableBuilder(
+    column: $table.brand,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get model => $composableBuilder(
+    column: $table.model,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get nickname => $composableBuilder(
+    column: $table.nickname,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<Uint8List> get photo => $composableBuilder(
+    column: $table.photo,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get photoPath => $composableBuilder(
+    column: $table.photoPath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isDefault => $composableBuilder(
+    column: $table.isDefault,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get deleted => $composableBuilder(
+    column: $table.deleted,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get dirty => $composableBuilder(
+    column: $table.dirty,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get photoDirty => $composableBuilder(
+    column: $table.photoDirty,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalBikesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalBikesTable> {
+  $$LocalBikesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<String> get brand =>
+      $composableBuilder(column: $table.brand, builder: (column) => column);
+
+  GeneratedColumn<String> get model =>
+      $composableBuilder(column: $table.model, builder: (column) => column);
+
+  GeneratedColumn<String> get nickname =>
+      $composableBuilder(column: $table.nickname, builder: (column) => column);
+
+  GeneratedColumn<Uint8List> get photo =>
+      $composableBuilder(column: $table.photo, builder: (column) => column);
+
+  GeneratedColumn<String> get photoPath =>
+      $composableBuilder(column: $table.photoPath, builder: (column) => column);
+
+  GeneratedColumn<bool> get isDefault =>
+      $composableBuilder(column: $table.isDefault, builder: (column) => column);
+
+  GeneratedColumn<bool> get deleted =>
+      $composableBuilder(column: $table.deleted, builder: (column) => column);
+
+  GeneratedColumn<bool> get dirty =>
+      $composableBuilder(column: $table.dirty, builder: (column) => column);
+
+  GeneratedColumn<bool> get photoDirty => $composableBuilder(
+    column: $table.photoDirty,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$LocalBikesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalBikesTable,
+          LocalBike,
+          $$LocalBikesTableFilterComposer,
+          $$LocalBikesTableOrderingComposer,
+          $$LocalBikesTableAnnotationComposer,
+          $$LocalBikesTableCreateCompanionBuilder,
+          $$LocalBikesTableUpdateCompanionBuilder,
+          (
+            LocalBike,
+            BaseReferences<_$AppDatabase, $LocalBikesTable, LocalBike>,
+          ),
+          LocalBike,
+          PrefetchHooks Function()
+        > {
+  $$LocalBikesTableTableManager(_$AppDatabase db, $LocalBikesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalBikesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalBikesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalBikesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> userId = const Value.absent(),
+                Value<String> type = const Value.absent(),
+                Value<String> brand = const Value.absent(),
+                Value<String> model = const Value.absent(),
+                Value<String> nickname = const Value.absent(),
+                Value<Uint8List?> photo = const Value.absent(),
+                Value<String?> photoPath = const Value.absent(),
+                Value<bool> isDefault = const Value.absent(),
+                Value<bool> deleted = const Value.absent(),
+                Value<bool> dirty = const Value.absent(),
+                Value<bool> photoDirty = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalBikesCompanion(
+                id: id,
+                userId: userId,
+                type: type,
+                brand: brand,
+                model: model,
+                nickname: nickname,
+                photo: photo,
+                photoPath: photoPath,
+                isDefault: isDefault,
+                deleted: deleted,
+                dirty: dirty,
+                photoDirty: photoDirty,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String userId,
+                required String type,
+                Value<String> brand = const Value.absent(),
+                Value<String> model = const Value.absent(),
+                Value<String> nickname = const Value.absent(),
+                Value<Uint8List?> photo = const Value.absent(),
+                Value<String?> photoPath = const Value.absent(),
+                Value<bool> isDefault = const Value.absent(),
+                Value<bool> deleted = const Value.absent(),
+                Value<bool> dirty = const Value.absent(),
+                Value<bool> photoDirty = const Value.absent(),
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => LocalBikesCompanion.insert(
+                id: id,
+                userId: userId,
+                type: type,
+                brand: brand,
+                model: model,
+                nickname: nickname,
+                photo: photo,
+                photoPath: photoPath,
+                isDefault: isDefault,
+                deleted: deleted,
+                dirty: dirty,
+                photoDirty: photoDirty,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalBikesTable, LocalBike>(table),
+                  BaseReferences<_$AppDatabase, $LocalBikesTable, LocalBike>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalBikesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalBikesTable,
+      LocalBike,
+      $$LocalBikesTableFilterComposer,
+      $$LocalBikesTableOrderingComposer,
+      $$LocalBikesTableAnnotationComposer,
+      $$LocalBikesTableCreateCompanionBuilder,
+      $$LocalBikesTableUpdateCompanionBuilder,
+      (LocalBike, BaseReferences<_$AppDatabase, $LocalBikesTable, LocalBike>),
+      LocalBike,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -5507,4 +6757,6 @@ class $AppDatabaseManager {
       $$OutboxTableTableManager(_db, _db.outbox);
   $$LocalLogEntriesTableTableManager get localLogEntries =>
       $$LocalLogEntriesTableTableManager(_db, _db.localLogEntries);
+  $$LocalBikesTableTableManager get localBikes =>
+      $$LocalBikesTableTableManager(_db, _db.localBikes);
 }

@@ -243,12 +243,12 @@ List<RideRecord> _sampleRides() {
   ];
 }
 
-/// Names rides: on this phone first (uploaded with the ride, works offline),
+/// Names rides and sets their bike: on this phone first (uploaded with the ride, works offline),
 /// or straight on the server for a ride only the server has.
-final rideNamerProvider = Provider<RideNamer>(RideNamer.new);
+final rideEditorProvider = Provider<RideEditor>(RideEditor.new);
 
-class RideNamer {
-  RideNamer(this._ref);
+class RideEditor {
+  RideEditor(this._ref);
   final Ref _ref;
 
   /// [raw] as typed; blank removes the name. Throws when a server-only ride
@@ -264,6 +264,20 @@ class RideNamer {
     final client = _ref.read(supabaseClientProvider);
     if (client == null) throw StateError('Not signed in');
     await RideHistoryRepository(client).rename(rideId, name);
+    _ref.invalidate(remoteRideHistoryProvider);
+  }
+
+  /// Which bike a ride was on; null for none.
+  Future<void> setBike(String rideId, String? bikeId) async {
+    final store = _ref.read(localRideStoreProvider);
+    if (await store.has(rideId)) {
+      await store.setBike(rideId, bikeId, _ref.read(clockProvider)());
+      unawaited(_ref.read(syncControllerProvider.notifier).syncNow());
+      return;
+    }
+    final client = _ref.read(supabaseClientProvider);
+    if (client == null) throw StateError('Not signed in');
+    await RideHistoryRepository(client).setBike(rideId, bikeId);
     _ref.invalidate(remoteRideHistoryProvider);
   }
 }

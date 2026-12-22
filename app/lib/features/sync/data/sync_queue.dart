@@ -144,6 +144,7 @@ class SyncQueue {
     'ended_at': r.endedAt == null ? null : _iso(r.endedAt!),
     'discovery_enabled': r.discoveryEnabled,
     'title': r.title,
+    'bike_id': r.bikeId,
     'summary': r.summaryJson == null
         ? live ?? const <String, Object?>{}
         : jsonDecode(r.summaryJson!) as Map<String, Object?>,

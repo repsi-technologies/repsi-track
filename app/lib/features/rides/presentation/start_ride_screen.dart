@@ -8,6 +8,9 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/buttons.dart';
 import '../../../core/widgets/cards.dart';
 import '../../../core/widgets/map_view.dart';
+import '../../bikes/application/bikes_providers.dart';
+import '../../bikes/presentation/bike_art.dart';
+import '../../bikes/presentation/garage_screen.dart';
 import '../../profile/application/profile_providers.dart';
 import '../../sharing/application/share_controller.dart';
 import '../../sharing/presentation/share_link.dart';
@@ -33,6 +36,13 @@ class StartRideScreen extends ConsumerWidget {
     final sharing = ref.watch(shareControllerProvider);
     final here = pre.value?.position;
 
+    final bikes = ref.watch(bikesProvider).value ?? const [];
+    final bike = switch (opts.bikeId) {
+      '' => null,
+      null => ref.watch(defaultBikeProvider),
+      final id => ref.watch(bikeByIdProvider(id)),
+    };
+
     final autoJoin =
         ref.watch(myProfileProvider).value?.autoJoinNearby ?? false;
 
@@ -43,6 +53,9 @@ class StartRideScreen extends ConsumerWidget {
             .read(rideRecorderProvider.notifier)
             .start(
               discovery: autoJoin && opts.discovery,
+              bikeId: preview && !bikes.any((b) => b.id == bike?.id)
+                  ? null
+                  : bike?.id,
               attempt: switch (opts.attempt?.trim()) {
                 '' => 'Record attempt',
                 final name => name,
@@ -173,6 +186,40 @@ class StartRideScreen extends ConsumerWidget {
                             ? 'Your link goes live when you start'
                             : 'Send a link now; it goes live when you start',
                         onTap: () => shareLiveNow(context, ref),
+                      ),
+                      const Divider(),
+                    ],
+                    if (bikes.isNotEmpty) ...[
+                      ListTile(
+                        key: const Key('ride-bike'),
+                        leading: bike == null
+                            ? const Icon(Icons.pedal_bike_rounded)
+                            : BikePicture(bike: bike, width: 56),
+                        title: Text(bike?.name ?? 'No bike'),
+                        subtitle: Text(
+                          bike == null ? 'Tap to pick one' : 'Tap to change',
+                        ),
+                        trailing: const Icon(Icons.expand_more_rounded),
+                        onTap: () async {
+                          final id = await showBikePicker(
+                            context,
+                            bikes: bikes,
+                            selected: bike?.id,
+                          );
+                          if (id == null) return;
+                          final o = ref.read(rideOptionsProvider);
+                          ref
+                              .read(rideOptionsProvider.notifier)
+                              .set(o.copyWith(bikeId: () => id));
+                        },
+                      ),
+                      const Divider(),
+                    ] else if (!preview) ...[
+                      SettingsTile(
+                        icon: Icons.pedal_bike_rounded,
+                        title: 'Add your bike',
+                        subtitle: 'Count the kilometres on each bike',
+                        onTap: () => context.push(Routes.bikeNew),
                       ),
                       const Divider(),
                     ],

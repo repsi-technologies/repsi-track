@@ -27,11 +27,15 @@ Response `{ "acked": ["uuid", …], "rejected": ["uuid", …] }` — `acked` inc
 Since 2026-12-19 the answer also holds `followed`: `null` (no other member in the rider's groups), `false` (others, but nobody rides or looks) or `true` (upload every 4 s); docs/04 → Live updates. Missing for a discarded ride and from older servers; treat as `null`.
 Side effect: the ride's newest point goes to `live_positions` and to the rider's group channels (ADR-021). A failure there never fails the upload.
 Rate limit: 30 calls/min/user (`rate_limited`, 53400).
-Ride details (since 2026-12-22, ADR-025): `title` (the rider's name for the ride, trimmed, at most 80 characters; blank or `null` removes it) is applied by `private.apply_ride_details`. A key that is missing leaves the stored value alone, so older apps never wipe a name. Migration `20261222090000_ride_titles.sql`.
+Ride details (since 2026-12-22, ADR-025): `title` (the rider's name for the ride, trimmed, at most 80 characters; blank or `null` removes it) is applied by `private.apply_ride_details`. A key that is missing leaves the stored value alone, so older apps never wipe a name. Migration `20261222090000_ride_titles.sql`. `bike_id` (ADR-026, `20261222100000_bike_garage.sql`): one of the caller's bikes, or `null` for none; a bike the server doesn't have yet is skipped, and the phone sends the ride again once the bike is up.
 
 ## my_ride_history — `POST /rest/v1/rpc/my_ride_history`
 
-SQL function, security invoker (rides RLS applies). `{ "p_limit": 100 }` (1–500) → the caller's finished rides, newest first: `id, title, started_at, ended_at, distance_m, moving_time_s, elapsed_time_s, avg_speed_mps, max_speed_mps, elevation_gain_m, elevation_loss_m, calories_kcal, route_geojson` (LineString simplified to ~3 m, 6 decimals). The app merges these with rides on the phone (the phone's copy wins). A ride only the server has is renamed with `update rides set title = … where id = …` (RLS `rides_all_self`).
+SQL function, security invoker (rides RLS applies). `{ "p_limit": 100 }` (1–500) → the caller's finished rides, newest first: `id, title, bike_id, started_at, ended_at, distance_m, moving_time_s, elapsed_time_s, avg_speed_mps, max_speed_mps, elevation_gain_m, elevation_loss_m, calories_kcal, route_geojson` (LineString simplified to ~3 m, 6 decimals). The app merges these with rides on the phone (the phone's copy wins). A ride only the server has is renamed with `update rides set title = … where id = …` (RLS `rides_all_self`).
+
+## Bikes — table `bikes` and bucket `bike-photos`
+
+No function: the app reads and writes `bikes` through PostgREST with the rider's JWT; RLS (`bikes_all_self`) limits every operation to the rider's own rows. Upserts use the phone's UUIDv7. One default per rider (unique index): the app clears the old default before setting a new one. Photos: `storage.from('bike-photos').uploadBinary('{uid}/{bike}.jpg', …)`, private, 2 MB, JPEG/PNG/WebP, own folder only. `ride.bike_id` can also be set with a plain update of the rider's ride.
 
 ## group_live — `POST /rest/v1/rpc/group_live`
 

@@ -106,7 +106,7 @@ Future<void> renameRide(
   final name = await showRideNameSheet(context, current: ride.name);
   if (name == null || !context.mounted) return;
   try {
-    await ref.read(rideNamerProvider).rename(ride.id, name);
+    await ref.read(rideEditorProvider).rename(ride.id, name);
   } catch (_) {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(

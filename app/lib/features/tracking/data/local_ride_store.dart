@@ -20,6 +20,7 @@ class LocalRideStore {
     String? userId,
     bool discovery = false,
     String? attempt,
+    String? bikeId,
   }) => _db
       .into(_db.localRides)
       .insert(
@@ -31,6 +32,7 @@ class LocalRideStore {
           updatedAt: startedAt,
           discoveryEnabled: Value(discovery),
           attempt: Value(attempt),
+          bikeId: Value(bikeId),
         ),
       );
 
@@ -98,6 +100,16 @@ class LocalRideStore {
       (_db.update(_db.localRides)..where((r) => r.id.equals(rideId))).write(
         LocalRidesCompanion(
           title: Value(title),
+          syncState: const Value(SyncState.pending),
+          updatedAt: Value(now),
+        ),
+      );
+
+  /// Which bike the ride was on; null for none. Uploaded again.
+  Future<void> setBike(String rideId, String? bikeId, DateTime now) =>
+      (_db.update(_db.localRides)..where((r) => r.id.equals(rideId))).write(
+        LocalRidesCompanion(
+          bikeId: Value(bikeId),
           syncState: const Value(SyncState.pending),
           updatedAt: Value(now),
         ),

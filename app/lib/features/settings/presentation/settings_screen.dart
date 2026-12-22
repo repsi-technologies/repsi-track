@@ -25,6 +25,17 @@ class SettingsScreen extends ConsumerWidget {
         padding: const EdgeInsets.all(AppSpacing.page),
         children: [
           SettingsGroup(
+            title: 'Riding',
+            children: [
+              SettingsTile(
+                icon: Icons.pedal_bike_rounded,
+                title: 'Your bikes',
+                subtitle: 'Add bikes, pick the default, km on each',
+                onTap: () => context.push(Routes.garage),
+              ),
+            ],
+          ),
+          SettingsGroup(
             title: 'Privacy and safety',
             children: [
               SettingsTile(

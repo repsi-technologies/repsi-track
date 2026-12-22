@@ -21,6 +21,7 @@ class RideRecord {
     this.elevationProfile = const [],
     this.attempt,
     this.name,
+    this.bikeId,
     this.onThisPhone = false,
   });
 
@@ -48,6 +49,9 @@ class RideRecord {
   final String? name;
 
   static const untitled = 'Untitled ride';
+
+  /// The bike it was ridden on (`bikes.id`), if the rider picked one.
+  final String? bikeId;
 
   /// Longest name a rider can give a ride (the server checks it too).
   static const maxNameLength = 80;
