@@ -141,6 +141,12 @@ begin
   perform public.sync_ride(jsonb_build_object('id', r2, 'status', 'finished', 'started_at', t0), '[]'::jsonb);
   assert (select bike_id from public.rides where id = r2) = bk, 'K4 an upload without bike_id keeps it';
 
+  -- ---------------- a ride imported from a FIT file (ADR-028)
+  res := public.sync_ride(jsonb_build_object('id', r2, 'status', 'finished', 'started_at', t0),
+    jsonb_build_array(jsonb_build_object('id', gen_random_uuid(), 't', t0 + interval '1 s',
+      'lat', 11.0168, 'lng', 76.9558, 'acc', 0, 'src', 'file')));
+  assert jsonb_array_length(res->'acked') = 1, 'F1 a point from a FIT file is stored: ' || res;
+
   -- ---------------- input limits
   begin
     perform public.sync_ride(jsonb_build_object('id', gen_random_uuid(), 'status', 'finished', 'started_at', t0),
@@ -152,5 +158,5 @@ begin
   -- cleanup (rides and points cascade from the users)
   execute 'reset role';
   delete from auth.users where id in (a, b);
-  raise notice 'ALL 37 SYNC + HISTORY + NAME + BIKE TESTS PASSED';
+  raise notice 'ALL 38 SYNC + HISTORY + NAME + BIKE + FILE TESTS PASSED';
 end $$;

@@ -32,6 +32,7 @@ import 'package:repsi_track/features/rides/presentation/live_ride_screen.dart';
 import 'package:repsi_track/features/rides/presentation/ride_analytics_screen.dart';
 import 'package:repsi_track/features/rides/presentation/ride_history_screen.dart';
 import 'package:repsi_track/features/rides/presentation/ride_summary_screen.dart';
+import 'package:repsi_track/features/garmin/presentation/garmin_screen.dart';
 import 'package:repsi_track/features/safety/presentation/safety_centre_screen.dart';
 import 'package:repsi_track/features/settings/presentation/about_screen.dart';
 import 'package:repsi_track/features/settings/presentation/privacy_settings_screen.dart';
@@ -109,6 +110,7 @@ void main() {
     'journey': () => const JourneyScreen(journeyId: 'j1'),
     'plan a journey': () => const JourneyPlanScreen(),
     'popular routes': () => const PopularRoutesScreen(),
+    'garmin': () => const GarminScreen(),
   };
 
   for (final size in sizes.entries) {

@@ -489,9 +489,10 @@
     // Signed-in riders only; asks OpenStreetMap's router and place search
     // for them, with a cache and a quota (ADR-027).
     "route-plan": { "verify_jwt": true },
-    // Garmin's servers call it, not a rider; it checks Garmin's signature and
-    // stays off until GARMIN_ENABLED is set (ADR-028).
-    "garmin-webhook": { "verify_jwt": false }
+    // Called by the app (it checks the rider's JWT itself), by Garmin's OAuth
+    // redirect and by Garmin's webhook, which send none. Off until
+    // GARMIN_ENABLED=true (ADR-028).
+    "garmin": { "verify_jwt": false }
   },
 
   "edge_runtime": {

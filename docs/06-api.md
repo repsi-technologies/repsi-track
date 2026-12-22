@@ -45,6 +45,16 @@ No function: the app reads and writes `bikes` through PostgREST with the rider's
 - Errors `{ "error": { "code" } }`: `rate_limited` (429), `not_found` (404), `too_far` (> 2 500 km, 400), `disabled` (503), `bad_request`, `upstream` (502), `not_authenticated` (401).
 - Settings (function secrets): `ROUTING_URL` (default `https://routing.openstreetmap.de/routed-bike/route/v1/driving`, FOSSGIS OSRM bike profile), `GEOCODE_URL` (default Nominatim), `ROUTE_PLAN_ENABLED`. Changing them switches provider without an app release.
 
+## garmin — Edge Function (ADR-028), off until Garmin approves REPSI
+
+`verify_jwt: false`; one address for three callers.
+- App, with the rider's JWT (checked by the function): `{ "action": "status" }` → `{ "enabled", "connected", "connected_at" }` (`enabled: false` while `GARMIN_ENABLED` isn't `true`: the app shows *Coming soon*); `{ "action": "start" }` → `{ "url" }` Garmin's consent page (PKCE, state kept 15 min); `{ "action": "disconnect" }` → `{ "connected": false }`.
+- Garmin's OAuth redirect: `GET ?code&state` → a short page "Garmin is connected, go back to the app".
+- Garmin's activity-files ping: `POST { "activityFiles": [{ userId, summaryId, fileType, callbackURL, startTimeInSeconds, activityName }] }` → 200. FIT only, from `GARMIN_FILE_HOSTS`, fetched with the linked rider's token, stored as `garmin-files/{uid}/{summary}.fit` with a `garmin_inbox` row.
+- The app lists `garmin_inbox` (status `pending`), downloads the file, imports it like a picked FIT file and sets `status` to `imported` (or `skipped`).
+- Errors `{ "error": { "code" } }`: `unauthorized` (401), `disabled` (503), `bad_request` (400), `upstream`.
+- Imported points reach `sync_ride` with `src: "file"`.
+
 ## popular_cells — `POST /rest/v1/rpc/popular_cells`
 
 `{ p_south, p_west, p_north, p_east }` (box ≤ 6°) → `{ "cell_deg": 0.005, "cells": [{ "lat", "lng", "riders" }] }`; `lat/lng` is a cell's centre, `riders` ≥ 3. Errors `invalid_box`, `box_too_big` (22023), `rate_limited` (53400). The app scores the router's alternatives by the share of their length in these cells and marks the best one *Most ridden*.

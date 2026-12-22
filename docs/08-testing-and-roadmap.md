@@ -9,6 +9,7 @@
 | Widget | `flutter test` | live ride screen states (offline, GPS lost, paused), permission screens |
 | Integration (app) | `integration_test` + `GpxReplayProvider` | full ride start→offline→reconnect→finish against local Supabase |
 | DB | SQL smoke tests in `supabase/tests/*_smoke.sql` (throwaway users, clean up after themselves); pgTAP is not set up yet | RLS: user A cannot read B's rides/points/live position; non-member cannot join group channel; anon has no access; hidden start zone; limits |
+| FIT import | `flutter test test/features/garmin` | FIT reader on hand-built files (records, compressed timestamps, no-fix points, bad files), import into Drift, duplicates, not a bike ride |
 | Edge Functions | Deno tests | idempotent sync, token validation, rate limits, privacy-zone trimming |
 | Discovery | `tools/gpx-replay` scenarios (doc 05) | matching correctness, no flicker, lifecycle timeouts |
 | Field | real phones on a bike | see matrix below |

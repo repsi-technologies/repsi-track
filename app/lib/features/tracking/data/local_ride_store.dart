@@ -58,6 +58,43 @@ class LocalRideStore {
     return id;
   }
 
+  /// Many points at once, for an imported file: one transaction.
+  Future<void> insertPoints(String rideId, List<LocationSample> samples) =>
+      _db.batch((b) {
+        b.insertAll(_db.localPoints, [
+          for (final s in samples)
+            LocalPointsCompanion.insert(
+              id: newId(),
+              rideId: rideId,
+              recordedAt: s.timestampUtc,
+              lat: s.lat,
+              lng: s.lng,
+              accuracyM: s.accuracyM,
+              altitudeM: Value(s.altitudeM),
+              speedMps: Value(s.speedMps),
+              headingDeg: Value(s.headingDeg),
+              source: s.source.wireName,
+            ),
+        ]);
+      });
+
+  /// A ride of [userId] that started within [slack] of [t] (an import seen
+  /// before).
+  Future<bool> hasRideStartedNear(
+    String? userId,
+    DateTime t, {
+    Duration slack = const Duration(seconds: 5),
+  }) async {
+    final rows =
+        await (_db.select(_db.localRides)..where(
+              (r) =>
+                  _db.ownedBy(r, userId) &
+                  r.startedAt.isBetweenValues(t.subtract(slack), t.add(slack)),
+            ))
+            .get();
+    return rows.isNotEmpty;
+  }
+
   Future<void> setState(
     String rideId,
     RideStatus status,

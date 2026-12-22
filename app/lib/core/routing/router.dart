@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../widgets/readable_width.dart';
+import '../../features/garmin/presentation/garmin_screen.dart';
 import '../../features/routes/presentation/journey_plan_screen.dart';
 import '../../features/routes/presentation/journeys_screen.dart';
 import '../../features/routes/presentation/popular_routes_screen.dart';
@@ -82,6 +83,7 @@ abstract final class Routes {
   static const journeyNew = '/journeys/new';
   static String journey(String id) => '/journeys/trip/$id';
   static const popular = '/popular';
+  static const garmin = '/settings/garmin';
 
   static const public = {splash, login, signup, verify, setupNeeded};
 
@@ -288,6 +290,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.popular,
         builder: (_, _) => const PopularRoutesScreen(),
+      ),
+      GoRoute(
+        path: Routes.garmin,
+        builder: (_, _) => const ReadableWidth(child: GarminScreen()),
       ),
       GoRoute(
         path: Routes.garage,

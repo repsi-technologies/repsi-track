@@ -2,7 +2,10 @@
 enum LocationSource {
   phone('phone'),
   replay('replay'),
-  repsiHw('repsi_hw');
+  repsiHw('repsi_hw'),
+
+  /// Imported from an activity file (FIT from a Garmin, ADR-028).
+  file('file');
 
   const LocationSource(this.wireName);
   final String wireName;

@@ -33,6 +33,12 @@ class SettingsScreen extends ConsumerWidget {
                 subtitle: 'Add bikes, pick the default, km on each',
                 onTap: () => context.push(Routes.garage),
               ),
+              SettingsTile(
+                icon: Icons.watch_outlined,
+                title: 'Garmin',
+                subtitle: 'Import FIT files. Garmin Connect: coming soon',
+                onTap: () => context.push(Routes.garmin),
+              ),
             ],
           ),
           SettingsGroup(

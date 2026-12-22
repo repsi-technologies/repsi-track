@@ -146,6 +146,36 @@ begin
   exception when insufficient_privilege then null;
   end;
 
+  -- ---------------- Garmin (ADR-028): tokens unreadable, inbox own only
+  execute 'reset role';
+  insert into public.garmin_links (user_id, garmin_user_id, access_token) values (a, 'g-asha', 'secret');
+  insert into public.garmin_inbox (user_id, summary_id, file_path) values (a, 's1', a::text || '/s1.fit');
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  begin
+    perform 1 from public.garmin_links limit 1;
+    raise exception 'G1 FAILED: a rider could read Garmin tokens';
+  exception when insufficient_privilege then null;
+  end;
+  assert (select count(*) from public.garmin_inbox) = 1, 'G2 Asha sees her inbox';
+  update public.garmin_inbox set status = 'imported' where user_id = a;
+  begin
+    update public.garmin_inbox set file_path = 'x' where user_id = a;
+    raise exception 'G3 FAILED: rider changed an inbox file path';
+  exception when insufficient_privilege then null;
+  end;
+  perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+  assert (select count(*) from public.garmin_inbox) = 0, 'G4 Ben sees none of Asha''s inbox';
+  update public.garmin_inbox set status = 'skipped';
+  execute 'reset role';
+  assert (select status from public.garmin_inbox where user_id = a) = 'imported', 'G5 Ben''s update changed nothing';
+  execute 'set local role anon';
+  begin
+    perform 1 from public.garmin_inbox limit 1;
+    raise exception 'G6 FAILED: anon could select the Garmin inbox';
+  exception when insufficient_privilege then null;
+  end;
+
   -- ---------------- anon has nothing
   execute 'set local role anon';
   begin
@@ -163,5 +193,5 @@ begin
   execute 'reset role';
   delete from public.cycling_groups where id = gid;
   delete from auth.users where id in (a, b, c);
-  raise notice 'ALL 30 RLS TESTS PASSED (20 + 10 bikes)';
+  raise notice 'ALL 36 RLS TESTS PASSED (20 + 10 bikes + 6 Garmin)';
 end $$;

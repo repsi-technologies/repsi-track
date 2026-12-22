@@ -127,6 +127,19 @@ create table journeys (
 -- 20 active per rider (trigger)
 
 -- answers of the public router / place search, for the route-plan Edge Function only
+-- Garmin (ADR-028); written by the garmin Edge Function only
+create table garmin_links (user_id uuid primary key references profiles on delete cascade,
+  garmin_user_id text not null unique, access_token text not null, refresh_token text,
+  access_expires_at timestamptz, connected_at timestamptz not null default now());
+create table garmin_oauth_states (state text primary key, user_id uuid not null references profiles on delete cascade,
+  code_verifier text not null, created_at timestamptz not null default now());
+create table garmin_inbox (id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references profiles on delete cascade, summary_id text not null,
+  file_path text not null,                     -- {user_id}/{summary}.fit in the private bucket garmin-files
+  start_time timestamptz, name text,
+  status text not null default 'pending' check (status in ('pending','imported','skipped')),
+  created_at timestamptz not null default now(), unique (user_id, summary_id));
+
 create table route_cache (key text primary key, body jsonb not null, created_at timestamptz not null default now());
 
 create table ride_points (
@@ -280,6 +293,9 @@ Helper: `is_group_member(g uuid)` — `security definer`, stable, checks `group_
 | journeys | owner; current members of its group | owner; `group_id` only a group the owner is in |
 | route_cache | nobody (service role only) | nobody |
 | storage `bike-photos` | own folder `{uid}/…` | own folder |
+| garmin_links, garmin_oauth_states | nobody (service role only; tokens) | nobody |
+| garmin_inbox | self | update `status` of own rows; rows made by the `garmin` function |
+| storage `garmin-files` | own folder `{uid}/…` | nobody (the `garmin` function) |
 | ride_points | self | via `sync_ride()` only (security definer, checks `auth.uid()`; ADR-014) |
 | live_positions | self; co-members of an active group, for 2 hours after the last contact. Inside the hidden start zone the row holds no place at all | via `sync_ride()` only (`private.publish_live`) |
 | cycling_groups | members | create: authenticated; update: leader |
