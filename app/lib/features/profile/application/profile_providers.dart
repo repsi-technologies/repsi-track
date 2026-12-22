@@ -28,6 +28,7 @@ class MyProfileNotifier extends AsyncNotifier<Profile?> {
     bool clearWeight = false,
     bool? discoveryEnabled,
     bool? autoJoinNearby,
+    bool? sharePopular,
     int? privacyZoneM,
     bool markOnboarded = false,
   }) async {
@@ -41,6 +42,7 @@ class MyProfileNotifier extends AsyncNotifier<Profile?> {
       clearWeight: clearWeight,
       discoveryEnabled: discoveryEnabled,
       autoJoinNearby: autoJoinNearby,
+      sharePopular: sharePopular,
       privacyZoneM: privacyZoneM,
       markOnboarded: markOnboarded,
     );

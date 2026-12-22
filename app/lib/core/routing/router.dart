@@ -5,6 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../widgets/readable_width.dart';
+import '../../features/routes/presentation/journey_plan_screen.dart';
+import '../../features/routes/presentation/journeys_screen.dart';
+import '../../features/routes/presentation/popular_routes_screen.dart';
 import '../../features/bikes/presentation/bike_edit_screen.dart';
 import '../../features/bikes/presentation/garage_screen.dart';
 import '../../features/auth/application/auth_providers.dart';
@@ -75,6 +78,10 @@ abstract final class Routes {
   static const garage = '/garage';
   static const bikeNew = '/garage/new';
   static String bikeEdit(String id) => '/garage/bike/$id';
+  static const journeys = '/journeys';
+  static const journeyNew = '/journeys/new';
+  static String journey(String id) => '/journeys/trip/$id';
+  static const popular = '/popular';
 
   static const public = {splash, login, signup, verify, setupNeeded};
 
@@ -263,6 +270,24 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.about,
         builder: (_, _) => const ReadableWidth(child: AboutScreen()),
+      ),
+      GoRoute(
+        path: Routes.journeys,
+        builder: (_, _) => const ReadableWidth(child: JourneysScreen()),
+      ),
+      GoRoute(
+        path: Routes.journeyNew,
+        builder: (_, _) => const ReadableWidth(child: JourneyPlanScreen()),
+      ),
+      GoRoute(
+        path: '/journeys/trip/:id',
+        builder: (_, s) => ReadableWidth(
+          child: JourneyScreen(journeyId: s.pathParameters['id']!),
+        ),
+      ),
+      GoRoute(
+        path: Routes.popular,
+        builder: (_, _) => const PopularRoutesScreen(),
       ),
       GoRoute(
         path: Routes.garage,

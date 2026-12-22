@@ -95,6 +95,14 @@ class MapRider {
   final bool isLeader;
 }
 
+/// One cell of a popular-routes layer: its middle and how ridden it is,
+/// 0 (a little) to 1 (the most in view).
+class MapHeatCell {
+  const MapHeatCell(this.center, this.weight);
+  final GeoPoint center;
+  final double weight;
+}
+
 /// REPSI dark map. Wraps flutter_map so screens never depend on the map
 /// library directly (Google Maps can replace it later, ADR-009).
 class RepsiMap extends ConsumerStatefulWidget {
@@ -113,6 +121,9 @@ class RepsiMap extends ConsumerStatefulWidget {
     this.fitRiders = false,
     this.riderPadding = const EdgeInsets.all(64),
     this.onRiderTap,
+    this.otherLines = const [],
+    this.heat = const [],
+    this.heatRadiusM = 120,
   });
 
   @visibleForTesting
@@ -138,6 +149,13 @@ class RepsiMap extends ConsumerStatefulWidget {
   /// Room around them, for what covers the map.
   final EdgeInsets riderPadding;
   final void Function(MapRider rider)? onRiderTap;
+
+  /// Lines drawn in grey under [route]: other ways the rider could go.
+  final List<List<GeoPoint>> otherLines;
+
+  /// Where riders go most (ADR-027). White, never orange: nothing is live.
+  final List<MapHeatCell> heat;
+  final double heatRadiusM;
 
   @override
   ConsumerState<RepsiMap> createState() => _RepsiMapState();
@@ -301,6 +319,36 @@ class _RepsiMapState extends ConsumerState<RepsiMap> {
     final markers = MarkerLayer(
       markers: _markers(me, riders, start, finish, onRiderTap),
     );
+    final extras = <Widget>[
+      if (widget.heat.isNotEmpty)
+        CircleLayer(
+          circles: [
+            for (final c in widget.heat)
+              CircleMarker(
+                point: _ll(c.center),
+                radius: widget.heatRadiusM,
+                useRadiusInMeter: true,
+                color: AppColors.text.withValues(
+                  alpha: 0.08 + 0.5 * c.weight.clamp(0, 1),
+                ),
+              ),
+          ],
+        ),
+      if (widget.otherLines.isNotEmpty)
+        PolylineLayer(
+          polylines: [
+            for (final l in widget.otherLines)
+              if (l.length > 1)
+                Polyline(
+                  points: l.map(_ll).toList(),
+                  strokeWidth: 4,
+                  color: AppColors.textMuted,
+                  borderStrokeWidth: 1.5,
+                  borderColor: AppColors.ink,
+                ),
+          ],
+        ),
+    ];
     final map = Semantics(
       label: 'Map',
       child: FlutterMap(
@@ -338,6 +386,7 @@ class _RepsiMapState extends ConsumerState<RepsiMap> {
               onError: _onVectorError,
               metrics: _metrics,
               children: [
+                ...extras,
                 // Under the street names, so they stay readable.
                 MapigradePolylineLayer(
                   polylines: [
@@ -371,6 +420,7 @@ class _RepsiMapState extends ConsumerState<RepsiMap> {
               )
             else
               _tileLayer(),
+            ...extras,
             PolylineLayer(
               polylines: [
                 for (final j in jumps)

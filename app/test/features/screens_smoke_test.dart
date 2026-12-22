@@ -5,6 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:repsi_track/features/routes/presentation/journey_plan_screen.dart';
+import 'package:repsi_track/features/routes/presentation/journeys_screen.dart';
+import 'package:repsi_track/features/routes/presentation/popular_routes_screen.dart';
 import 'package:repsi_track/features/bikes/presentation/bike_edit_screen.dart';
 import 'package:repsi_track/features/bikes/presentation/garage_screen.dart';
 import 'package:repsi_track/core/db/app_database.dart';
@@ -102,6 +105,10 @@ void main() {
     'garage': () => const GarageScreen(),
     'add bike': () => const BikeEditScreen(),
     'edit bike': () => const BikeEditScreen(bikeId: 'b1'),
+    'journeys': () => const JourneysScreen(),
+    'journey': () => const JourneyScreen(journeyId: 'j1'),
+    'plan a journey': () => const JourneyPlanScreen(),
+    'popular routes': () => const PopularRoutesScreen(),
   };
 
   for (final size in sizes.entries) {

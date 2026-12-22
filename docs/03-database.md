@@ -47,6 +47,7 @@ create table profiles (
   discovery_enabled boolean not null default false,
   auto_join_nearby boolean not null default false,   -- ADR-015; check: needs discovery_enabled
   privacy_zone_m int not null default 300 check (privacy_zone_m between 0 and 1000),
+  share_popular boolean not null default false,       -- ADR-027: adds finished rides to the anonymous popular-routes layer
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -107,6 +108,26 @@ create table bikes (
   updated_at timestamptz not null default now()
 );
 -- at most 50 per rider (trigger)
+
+-- a trip over many rides, alone or with a group (ADR-027)
+create table journeys (
+  id uuid primary key,
+  user_id uuid not null default auth.uid() references profiles on delete cascade,
+  group_id uuid references cycling_groups on delete set null,
+  name text not null,                          -- 1–60 chars
+  from_label text not null, from_lat double precision not null, from_lng double precision not null,
+  to_label text not null, to_lat double precision not null, to_lng double precision not null,
+  route_coords jsonb not null,                 -- [[lng, lat], …] from the cycling router, 2–20 000 points
+  route geography(LineString,4326),            -- built from route_coords by trigger
+  distance_m double precision not null,
+  starts_on date not null, finish_by date not null,   -- finish_by >= starts_on
+  status text not null default 'active' check (status in ('active','ended')),
+  created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+);
+-- 20 active per rider (trigger)
+
+-- answers of the public router / place search, for the route-plan Edge Function only
+create table route_cache (key text primary key, body jsonb not null, created_at timestamptz not null default now());
 
 create table ride_points (
   id uuid primary key,                         -- client UUIDv7 → idempotent upload
@@ -256,6 +277,8 @@ Helper: `is_group_member(g uuid)` — `security definer`, stable, checks `group_
 | devices | self | self |
 | rides | self | self; `bike_id` must be one of the rider's bikes |
 | bikes | self | self (`bikes_all_self`) |
+| journeys | owner; current members of its group | owner; `group_id` only a group the owner is in |
+| route_cache | nobody (service role only) | nobody |
 | storage `bike-photos` | own folder `{uid}/…` | own folder |
 | ride_points | self | via `sync_ride()` only (security definer, checks `auth.uid()`; ADR-014) |
 | live_positions | self; co-members of an active group, for 2 hours after the last contact. Inside the hidden start zone the row holds no place at all | via `sync_ride()` only (`private.publish_live`) |
@@ -271,6 +294,8 @@ Helper: `is_group_member(g uuid)` — `security definer`, stable, checks `group_
 Server functions for rides: `sync_ride(p_ride, p_points)` (upload, rate-limited to 30 calls/min/user via `private.rate_hits`) and `my_ride_history(p_limit)` (security invoker; finished rides with a simplified GeoJSON route). Both are executable by `authenticated` only.
 
 Server functions for live links (ADR-019): `save_share(…)` and `stop_share(p_id)` run as the rider (security invoker, RLS applies). `share_view(p_token_hash, p_since, p_ip_hash, p_user_agent)` is security definer and executable by `service_role` only: the `share-view` Edge Function is its one caller. Look counters live in `private.share_hits`.
+
+Server functions for routes (ADR-027): `popular_cells(box)` (security definer; finished routes of riders with `share_popular`, each without its first and last `greatest(privacy_zone_m, 300)` metres, counted per grid cell; only cells with ≥ 3 different riders; 20 calls/min), `journey_progress(journey)` (security definer; km per rider of the journey's group, first names only; null for outsiders), `route_quota()` (10 planner calls/min, for the Edge Function). Index `rides_route_gist` on finished routes.
 
 Server functions for the group map (ADR-021): `sync_ride` calls `private.publish_live(ride)`, which updates `live_positions` and broadcasts to the rider's groups; no rider can call it. `group_live(p_group_id)` is security definer, for `authenticated`, and answers null to anyone who isn't a current member.
 

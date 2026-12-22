@@ -107,6 +107,24 @@ class PrivacySettingsScreen extends ConsumerWidget {
                     ],
                   ),
                   const SizedBox(height: AppSpacing.section),
+                  SettingsGroup(
+                    title: 'Popular routes',
+                    children: [
+                      SettingsTile(
+                        icon: Icons.local_fire_department_outlined,
+                        title: 'Add my rides to popular routes',
+                        subtitle: 'Helps others find good roads. Only counted where at least 3 riders went, never your name, never your hidden start and finish.',
+                        trailing: Switch(
+                          value: p.sharePopular,
+                          onChanged: (v) => _save(
+                            context,
+                            () => notifier.save(sharePopular: v),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.section),
                   const SectionHeader(title: 'Hidden start and finish'),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

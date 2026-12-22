@@ -29,6 +29,7 @@ class Profile {
     this.weightKg,
     this.discoveryEnabled = false,
     this.autoJoinNearby = false,
+    this.sharePopular = false,
     this.privacyZoneM = 300,
     this.onboardedAt,
   });
@@ -43,6 +44,10 @@ class Profile {
   /// Joins a nearby group on the same route without a prompt (ADR-015).
   /// Only possible while [discoveryEnabled].
   final bool autoJoinNearby;
+
+  /// Adds this rider's finished rides, without their hidden start and
+  /// finish, to the anonymous popular-routes layer (ADR-027). Off by default.
+  final bool sharePopular;
   final int privacyZoneM;
   final DateTime? onboardedAt;
 
@@ -56,6 +61,7 @@ class Profile {
     weightKg: (r['weight_kg'] as num?)?.toDouble(),
     discoveryEnabled: r['discovery_enabled'] as bool? ?? false,
     autoJoinNearby: r['auto_join_nearby'] as bool? ?? false,
+    sharePopular: r['share_popular'] as bool? ?? false,
     privacyZoneM: r['privacy_zone_m'] as int? ?? 300,
     onboardedAt: r['onboarded_at'] == null
         ? null

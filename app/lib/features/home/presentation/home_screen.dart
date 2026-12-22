@@ -173,6 +173,29 @@ class HomeScreen extends ConsumerWidget {
                 ],
                 const SizedBox(height: AppSpacing.section),
                 SettingsGroup(
+                  title: 'Go further',
+                  children: [
+                    SettingsTile(
+                      icon: Icons.add_road_rounded,
+                      title: 'Journeys',
+                      subtitle: 'Coimbatore to Chennai? Plan it, track it',
+                      onTap: () => context.push(Routes.journeys),
+                    ),
+                    SettingsTile(
+                      icon: Icons.local_fire_department_outlined,
+                      title: 'Popular routes',
+                      subtitle: 'Where riders around you ride most',
+                      onTap: () => context.push(Routes.popular),
+                    ),
+                    SettingsTile(
+                      icon: Icons.pedal_bike_rounded,
+                      title: 'Your bikes',
+                      onTap: () => context.push(Routes.garage),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.section),
+                SettingsGroup(
                   title: 'Ride together',
                   children: [
                     if (groups.isNotEmpty)

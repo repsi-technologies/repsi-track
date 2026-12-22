@@ -169,3 +169,7 @@ Requires both phones to scan constantly (battery), doesn't work across 300 m rel
 4. Rider turns off after 5 min → split prompt.
 5. Rider in tunnel (60 s gap) → offline then active, stays in group.
 6. Rider blocked by another → never matched.
+
+## Popular routes and group journeys (ADR-027)
+Not part of discovery and not switched on by it. Popular routes have their own opt-in (`profiles.share_popular`, off by default) and only ever show counts per grid cell with at least 3 different riders, never who. The hidden start and finish (at least 300 m) are cut off every route before it counts. A group journey shows its members' kilometres along the route to the group's current members only, as first names and totals, never places.
+

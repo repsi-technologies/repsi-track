@@ -485,7 +485,13 @@
   "functions": {
     // Opened by people without an account. It checks the link itself:
     // token hash, expiry and revocation (ADR-019).
-    "share-view": { "verify_jwt": false }
+    "share-view": { "verify_jwt": false },
+    // Signed-in riders only; asks OpenStreetMap's router and place search
+    // for them, with a cache and a quota (ADR-027).
+    "route-plan": { "verify_jwt": true },
+    // Garmin's servers call it, not a rider; it checks Garmin's signature and
+    // stays off until GARMIN_ENABLED is set (ADR-028).
+    "garmin-webhook": { "verify_jwt": false }
   },
 
   "edge_runtime": {

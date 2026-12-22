@@ -54,6 +54,8 @@ Three pillars define V1. Everything else is secondary.
 - FR-11 Finish computes summary (distance, moving time, elapsed time, avg/max speed, elevation gain/loss, calories estimate) locally, then syncs.
 - FR-11a After Finish the rider is asked to name the ride (empty field with a hint). Skipping still saves it, as "Untitled ride"; it can be named or renamed later from the summary (pencil) or the history (hold a ride). The app never invents a name (ADR-025).
 - FR-11b Bike garage: a rider adds bikes (type, brand, model, nickname, own photo or the built-in drawing), marks one as default, sees the km on each. The start screen picks the default and can change it; the summary shows and can change a ride's bike. Owner only (ADR-026).
+- FR-11c Journeys: the rider picks a start and destination (place search), sees up to three cycling routes with the most ridden one marked, picks an arrival date, and optionally a group. The journey shows the route, km ridden and to go, km a day needed, days left, pace, milestones (10–100 %) with a line of encouragement, and each group member's km (ADR-027).
+- FR-11d Popular routes: an anonymous map layer of where REPSI riders ride most, from riders who opt in (off by default); never the hidden start/finish, only cells with ≥ 3 different riders (ADR-027).
 
 ### Sync & network
 - FR-12 Status strip shows: GPS accuracy bucket, online/offline, wifi/cellular, pending points, last successful sync.

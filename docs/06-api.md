@@ -37,6 +37,22 @@ SQL function, security invoker (rides RLS applies). `{ "p_limit": 100 }` (1–50
 
 No function: the app reads and writes `bikes` through PostgREST with the rider's JWT; RLS (`bikes_all_self`) limits every operation to the rider's own rows. Upserts use the phone's UUIDv7. One default per rider (unique index): the app clears the old default before setting a new one. Photos: `storage.from('bike-photos').uploadBinary('{uid}/{bike}.jpg', …)`, private, 2 MB, JPEG/PNG/WebP, own folder only. `ride.bike_id` can also be set with a plain update of the rider's ride.
 
+## route-plan — Edge Function (ADR-027)
+
+`POST /functions/v1/route-plan` with the rider's JWT (`verify_jwt: true`). Checks `route_quota()` first (10/min/rider), then answers from `route_cache` (30 days) or asks the provider, at most once a second per instance, with a User-Agent naming REPSI.
+- `{ "action": "search", "q": "Coimbatore" }` → `{ "places": [{ "label", "lat", "lng" }] }` (≤ 5). Sent when the rider submits, never per keystroke.
+- `{ "action": "route", "from": {lat, lng}, "to": {lat, lng} }` → `{ "routes": [{ "distance_m", "duration_s", "coordinates": [[lng, lat], …] }] }`, up to 3 alternatives, simplified line.
+- Errors `{ "error": { "code" } }`: `rate_limited` (429), `not_found` (404), `too_far` (> 2 500 km, 400), `disabled` (503), `bad_request`, `upstream` (502), `not_authenticated` (401).
+- Settings (function secrets): `ROUTING_URL` (default `https://routing.openstreetmap.de/routed-bike/route/v1/driving`, FOSSGIS OSRM bike profile), `GEOCODE_URL` (default Nominatim), `ROUTE_PLAN_ENABLED`. Changing them switches provider without an app release.
+
+## popular_cells — `POST /rest/v1/rpc/popular_cells`
+
+`{ p_south, p_west, p_north, p_east }` (box ≤ 6°) → `{ "cell_deg": 0.005, "cells": [{ "lat", "lng", "riders" }] }`; `lat/lng` is a cell's centre, `riders` ≥ 3. Errors `invalid_box`, `box_too_big` (22023), `rate_limited` (53400). The app scores the router's alternatives by the share of their length in these cells and marks the best one *Most ridden*.
+
+## Journeys — table `journeys`, `journey_progress`
+
+Plain PostgREST on `journeys` (select with `cycling_groups(name)`; upsert with the phone's UUIDv7; end = `status: 'ended'`). `journey_progress({ p_journey_id })` → rows `{ user_id, name, ridden_m, is_me }` for the owner and the group's current members: finished rides since `starts_on` whose route lies at least half within 3 km of the journey. The app shows the rider's own progress from the phone's rides (works offline) and the group's from this function.
+
 ## group_live — `POST /rest/v1/rpc/group_live`
 
 SQL function (security definer, ADR-021). `{ "p_group_id": "uuid" }` → `null` for anyone who isn't a current member of an active group, otherwise:
