@@ -63,6 +63,35 @@ class StartRideScreen extends ConsumerWidget {
 
     final ready = (pre.value?.canStart ?? false) || preview;
 
+    // On a phone the checks fill the screen, so the button at the bottom
+    // asks for location itself: a grey START RIDE with the way out out of
+    // sight looked broken.
+    final needsLocation =
+        !preview &&
+        switch (pre.value?.locationAccess) {
+          LocationAccess.denied || LocationAccess.blocked => true,
+          _ => false,
+        };
+
+    Future<void> allowLocation() async {
+      final messenger = ScaffoldMessenger.of(context);
+      final loc = ref.read(locationAccessServiceProvider);
+      final access = await loc.request();
+      if (access == LocationAccess.blocked && !(await loc.openSettings())) {
+        messenger.showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 10),
+            content: Text(
+              onScreenOnly
+                  ? browserLocationHelp()
+                  : 'Allow location for REPSI TRACK in your system settings.',
+            ),
+          ),
+        );
+      }
+      ref.invalidate(preflightProvider);
+    }
+
     return Scaffold(
       appBar: AppBar(),
       body: SafeArea(
@@ -123,31 +152,6 @@ class StartRideScreen extends ConsumerWidget {
                         ],
                       ),
                     ),
-                    if (pre.value?.locationAccess
-                        case LocationAccess.denied ||
-                            LocationAccess.blocked) ...[
-                      const SizedBox(height: AppSpacing.md),
-                      SecondaryButton(
-                        label: 'Allow location',
-                        icon: Icons.my_location_rounded,
-                        onPressed: () async {
-                          final loc = ref.read(locationAccessServiceProvider);
-                          final access = await loc.request();
-                          if (access == LocationAccess.blocked &&
-                              !(await loc.openSettings()) &&
-                              context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  onScreenOnly ? browserLocationHelp() : 'Allow location for REPSI TRACK in your system settings.',
-                                ),
-                              ),
-                            );
-                          }
-                          ref.invalidate(preflightProvider);
-                        },
-                      ),
-                    ],
                     if (pre.value?.backgroundRestricted ?? false) ...[
                       const SizedBox(height: AppSpacing.md),
                       SecondaryButton(
@@ -250,11 +254,18 @@ class StartRideScreen extends ConsumerWidget {
                 AppSpacing.page,
                 AppSpacing.lg,
               ),
-              child: PrimaryButton(
-                label: 'START RIDE',
-                height: AppSpacing.rideControl,
-                onPressed: ready ? start : null,
-              ),
+              child: needsLocation
+                  ? PrimaryButton(
+                      label: 'ALLOW LOCATION',
+                      icon: Icons.my_location_rounded,
+                      height: AppSpacing.rideControl,
+                      onPressed: allowLocation,
+                    )
+                  : PrimaryButton(
+                      label: 'START RIDE',
+                      height: AppSpacing.rideControl,
+                      onPressed: ready ? start : null,
+                    ),
             ),
           ],
         ),
