@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
@@ -239,4 +241,29 @@ List<RideRecord> _sampleRides() {
       size: 12,
     ),
   ];
+}
+
+/// Names rides: on this phone first (uploaded with the ride, works offline),
+/// or straight on the server for a ride only the server has.
+final rideNamerProvider = Provider<RideNamer>(RideNamer.new);
+
+class RideNamer {
+  RideNamer(this._ref);
+  final Ref _ref;
+
+  /// [raw] as typed; blank removes the name. Throws when a server-only ride
+  /// can't be reached.
+  Future<void> rename(String rideId, String? raw) async {
+    final name = cleanRideName(raw);
+    final store = _ref.read(localRideStoreProvider);
+    if (await store.has(rideId)) {
+      await store.rename(rideId, name, _ref.read(clockProvider)());
+      unawaited(_ref.read(syncControllerProvider.notifier).syncNow());
+      return;
+    }
+    final client = _ref.read(supabaseClientProvider);
+    if (client == null) throw StateError('Not signed in');
+    await RideHistoryRepository(client).rename(rideId, name);
+    _ref.invalidate(remoteRideHistoryProvider);
+  }
 }

@@ -17,6 +17,7 @@ import '../../../core/widgets/states.dart';
 import '../../watch/presentation/watch_heart_rate_card.dart';
 import '../application/rides_providers.dart';
 import '../domain/ride_models.dart';
+import 'ride_name_sheet.dart';
 
 class RideSummaryScreen extends ConsumerWidget {
   const RideSummaryScreen({super.key, required this.rideId});
@@ -48,7 +49,7 @@ class RideSummaryScreen extends ConsumerWidget {
   }
 }
 
-class _Summary extends StatelessWidget {
+class _Summary extends ConsumerWidget {
   const _Summary({required this.ride});
   final RideRecord ride;
 
@@ -60,7 +61,7 @@ class _Summary extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = Theme.of(context).textTheme;
     final mapH = (MediaQuery.sizeOf(context).height * 0.48).clamp(240.0, 460.0);
     return CustomScrollView(
@@ -115,7 +116,26 @@ class _Summary extends StatelessWidget {
           padding: const EdgeInsets.all(AppSpacing.page),
           sliver: SliverList.list(
             children: [
-              Text(ride.title, style: t.headlineMedium),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(
+                      ride.title,
+                      style: t.headlineMedium?.copyWith(
+                        color: ride.isNamed || ride.attempt != null
+                            ? null
+                            : AppColors.textMuted,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: ride.isNamed ? 'Rename' : 'Name this ride',
+                    icon: const Icon(Icons.edit_outlined),
+                    onPressed: () => renameRide(context, ref, ride),
+                  ),
+                ],
+              ),
               const SizedBox(height: 6),
               Text(
                 '${Fmt.date(ride.startedAt)}, ${Fmt.time(ride.startedAt)}',

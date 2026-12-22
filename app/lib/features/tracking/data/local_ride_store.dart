@@ -86,6 +86,23 @@ class LocalRideStore {
     ),
   );
 
+  Future<bool> has(String rideId) async =>
+      await (_db.select(
+        _db.localRides,
+      )..where((r) => r.id.equals(rideId))).getSingleOrNull() !=
+      null;
+
+  /// Names (or with null, un-names) a ride. Marked for upload, so the
+  /// server copy gets the name too.
+  Future<void> rename(String rideId, String? title, DateTime now) =>
+      (_db.update(_db.localRides)..where((r) => r.id.equals(rideId))).write(
+        LocalRidesCompanion(
+          title: Value(title),
+          syncState: const Value(SyncState.pending),
+          updatedAt: Value(now),
+        ),
+      );
+
   /// Marks the ride discarded. Its points stay until the sync worker has
   /// told the server (points are never deleted before an ack).
   Future<void> discard(String rideId, DateTime now) =>

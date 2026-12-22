@@ -112,6 +112,22 @@ begin
   select count(*) into n from public.ride_points where ride_id = r1;
   assert n = 0, 'S22 nothing stored for a discarded ride';
 
+  -- ---------------- ride names (ADR-025)
+  res := public.sync_ride(jsonb_build_object('id', r2, 'status', 'finished', 'started_at', t0,
+    'title', '  Sunday hills  '), '[]'::jsonb);
+  assert (select title from public.rides where id = r2) = 'Sunday hills', 'T1 name stored, trimmed';
+  perform public.sync_ride(jsonb_build_object('id', r2, 'status', 'finished', 'started_at', t0), '[]'::jsonb);
+  assert (select title from public.rides where id = r2) = 'Sunday hills', 'T2 an upload without title keeps the name';
+  assert (select title from public.my_ride_history() h where h.id = r2) = 'Sunday hills', 'T3 history returns the name';
+  perform public.sync_ride(jsonb_build_object('id', r2, 'status', 'finished', 'started_at', t0, 'title', ' '), '[]'::jsonb);
+  assert (select title from public.rides where id = r2) is null, 'T4 a blank name removes it';
+  update public.rides set title = 'Renamed on the server' where id = r2;
+  assert (select title from public.rides where id = r2) = 'Renamed on the server', 'T5 owner renames directly';
+  perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+  update public.rides set title = 'Ben was here' where id = r2;
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  assert (select title from public.rides where id = r2) = 'Renamed on the server', 'T6 someone else can''t rename';
+
   -- ---------------- input limits
   begin
     perform public.sync_ride(jsonb_build_object('id', gen_random_uuid(), 'status', 'finished', 'started_at', t0),
@@ -123,5 +139,5 @@ begin
   -- cleanup (rides and points cascade from the users)
   execute 'reset role';
   delete from auth.users where id in (a, b);
-  raise notice 'ALL 27 SYNC + HISTORY TESTS PASSED';
+  raise notice 'ALL 33 SYNC + HISTORY + NAME TESTS PASSED';
 end $$;

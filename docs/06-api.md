@@ -11,7 +11,8 @@ Direct PostgREST (RLS-protected) is used for: own profile, emergency contacts, d
 ```json
 {
   "p_ride": { "id": "uuidv7", "status": "recording", "started_at": "…Z", "ended_at": null,
-              "summary": { "distance_m": 0, "moving_time_s": 0, "…": "…" }, "discovery_enabled": false },
+              "summary": { "distance_m": 0, "moving_time_s": 0, "…": "…" }, "discovery_enabled": false,
+              "title": "Sunday hills" },
   "p_points": [
     { "id": "uuidv7", "t": "2026-12-17T06:01:02.123Z", "lat": 12.97, "lng": 77.59,
       "acc": 6.5, "alt": 912.3, "spd": 6.1, "hdg": 84.0, "src": "phone" }
@@ -26,10 +27,11 @@ Response `{ "acked": ["uuid", …], "rejected": ["uuid", …] }` — `acked` inc
 Since 2026-12-19 the answer also holds `followed`: `null` (no other member in the rider's groups), `false` (others, but nobody rides or looks) or `true` (upload every 4 s); docs/04 → Live updates. Missing for a discarded ride and from older servers; treat as `null`.
 Side effect: the ride's newest point goes to `live_positions` and to the rider's group channels (ADR-021). A failure there never fails the upload.
 Rate limit: 30 calls/min/user (`rate_limited`, 53400).
+Ride details (since 2026-12-22, ADR-025): `title` (the rider's name for the ride, trimmed, at most 80 characters; blank or `null` removes it) is applied by `private.apply_ride_details`. A key that is missing leaves the stored value alone, so older apps never wipe a name. Migration `20261222090000_ride_titles.sql`.
 
 ## my_ride_history — `POST /rest/v1/rpc/my_ride_history`
 
-SQL function, security invoker (rides RLS applies). `{ "p_limit": 100 }` (1–500) → the caller's finished rides, newest first: `id, started_at, ended_at, distance_m, moving_time_s, elapsed_time_s, avg_speed_mps, max_speed_mps, elevation_gain_m, elevation_loss_m, calories_kcal, route_geojson` (LineString simplified to ~3 m, 6 decimals). The app merges these with rides on the phone (the phone's copy wins).
+SQL function, security invoker (rides RLS applies). `{ "p_limit": 100 }` (1–500) → the caller's finished rides, newest first: `id, title, started_at, ended_at, distance_m, moving_time_s, elapsed_time_s, avg_speed_mps, max_speed_mps, elevation_gain_m, elevation_loss_m, calories_kcal, route_geojson` (LineString simplified to ~3 m, 6 decimals). The app merges these with rides on the phone (the phone's copy wins). A ride only the server has is renamed with `update rides set title = … where id = …` (RLS `rides_all_self`).
 
 ## group_live — `POST /rest/v1/rpc/group_live`
 

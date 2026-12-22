@@ -20,6 +20,7 @@ class RideRecord {
     this.groupSize,
     this.elevationProfile = const [],
     this.attempt,
+    this.name,
     this.onThisPhone = false,
   });
 
@@ -42,6 +43,17 @@ class RideRecord {
   /// Name of the record attempt this ride was.
   final String? attempt;
 
+  /// The name the rider gave it; null while unnamed. [title] is what lists
+  /// show: this name, else the attempt's, else [untitled].
+  final String? name;
+
+  static const untitled = 'Untitled ride';
+
+  /// Longest name a rider can give a ride (the server checks it too).
+  static const maxNameLength = 80;
+
+  bool get isNamed => name != null;
+
   /// Every recorded point is here, so the ride can be exported.
   final bool onThisPhone;
 
@@ -53,6 +65,15 @@ class RideRecord {
   Duration get pace => distanceM == 0
       ? Duration.zero
       : Duration(seconds: (movingTime.inSeconds / (distanceM / 1000)).round());
+}
+
+/// A name as the rider typed it, or null when there's nothing to keep.
+String? cleanRideName(String? raw) {
+  final s = raw?.trim().replaceAll(RegExp(r'\s+'), ' ') ?? '';
+  if (s.isEmpty) return null;
+  return s.length > RideRecord.maxNameLength
+      ? s.substring(0, RideRecord.maxNameLength).trimRight()
+      : s;
 }
 
 /// Live ride state shown on the tracking screen.

@@ -52,6 +52,7 @@ Three pillars define V1. Everything else is secondary.
 - FR-9 Live metrics update at ≥ 1 Hz while UI visible.
 - FR-10 On app restart with an active ride in Drift, resume tracking automatically (Android: FGS restarted; iOS: resume on relaunch) and show a "ride recovered" banner.
 - FR-11 Finish computes summary (distance, moving time, elapsed time, avg/max speed, elevation gain/loss, calories estimate) locally, then syncs.
+- FR-11a After Finish the rider is asked to name the ride (empty field with a hint). Skipping still saves it, as "Untitled ride"; it can be named or renamed later from the summary (pencil) or the history (hold a ride). The app never invents a name (ADR-025).
 
 ### Sync & network
 - FR-12 Status strip shows: GPS accuracy bucket, online/offline, wifi/cellular, pending points, last successful sync.

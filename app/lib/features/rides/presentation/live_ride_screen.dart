@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:logging/logging.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/prefs/ride_prefs.dart';
@@ -34,6 +35,9 @@ import '../application/screen_wake.dart';
 import '../../sync/application/sync_controller.dart';
 import '../application/rides_providers.dart';
 import '../domain/ride_models.dart';
+import 'ride_name_sheet.dart';
+
+final _log = Logger('live_ride');
 
 class LiveRideScreen extends ConsumerStatefulWidget {
   const LiveRideScreen({super.key});
@@ -151,8 +155,20 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
     }
     await _guard(() async {
       final id = await _recorder.finish();
+      if (!mounted) return;
+      // The ride is saved already; a skipped name leaves it unnamed.
+      final name = await showRideNameSheet(context, justFinished: true);
+      if (name != null) await _nameRide(id, name);
       if (mounted) context.pushReplacement(Routes.rideSummary(id));
     });
+  }
+
+  Future<void> _nameRide(String id, String name) async {
+    try {
+      await ref.read(rideNamerProvider).rename(id, name);
+    } catch (e) {
+      _log.warning('naming ride $id failed: $e');
+    }
   }
 
   Future<void> _discard() async {

@@ -85,6 +85,7 @@ create table rides (
   calories_kcal int,
   route geography(LineString,4326),            -- simplified track, built on finish
   discovery_enabled boolean not null default false,
+  title text check (title is null or char_length(title) between 1 and 80),  -- the rider's name for it (ADR-025); null = unnamed
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

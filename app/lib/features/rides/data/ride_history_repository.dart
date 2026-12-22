@@ -5,7 +5,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/models/geo_point.dart';
 import '../../../core/models/route_line.dart';
 import '../domain/ride_models.dart';
-import 'local_ride_mapper.dart';
 
 /// Finished rides stored on the server (`my_ride_history`, docs/06), for
 /// rides this phone doesn't have: reinstall, second phone.
@@ -20,12 +19,21 @@ class RideHistoryRepository {
     return [for (final r in rows) rideRecordFromRow(r as Map<String, dynamic>)];
   }
 
+  /// Names a ride only the server has (this phone never recorded it).
+  /// Rides RLS lets riders change their own rows only.
+  Future<void> rename(String rideId, String? title) => _client
+      .from('rides')
+      .update({'title': title})
+      .eq('id', rideId)
+      .timeout(const Duration(seconds: 20));
+
   static RideRecord rideRecordFromRow(Map<String, dynamic> r) {
     final started = DateTime.parse(r['started_at'] as String).toUtc();
     double d(String k) => (r[k] as num?)?.toDouble() ?? 0;
     return RideRecord(
       id: r['id'] as String,
-      title: rideTitle(started.toLocal()),
+      title: r['title'] as String? ?? RideRecord.untitled,
+      name: r['title'] as String?,
       startedAt: started,
       distanceM: d('distance_m'),
       movingTime: Duration(seconds: (r['moving_time_s'] as num?)?.toInt() ?? 0),

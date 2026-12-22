@@ -180,3 +180,11 @@ iPhone riders have no app to install (iOS isn't released, ADR-012), and the firs
 - **Storage:** Drift on SQLite as WebAssembly. `app/web/sqlite3.wasm` and `app/web/drift_worker.js` come from the releases `sqlite3-3.5.2` and `drift-2.36.0`. **When `drift` or `sqlite3` changes in `pubspec.lock`, replace both files with the ones of that version.**
 - **Limits:** the browser may clear its storage (Safari after 7 days without a visit; at once in a private tab), so a ride is only safe once it is uploaded. The page must be loaded while online. Use one tab: two tabs would both record. iPhones report no battery level to websites. Web points count as `phone`.
 - **Revisit** when there is an iPhone app (TestFlight).
+
+## ADR-025 Riders name their rides — Accepted (2026-12-22)
+Riders didn't want names made up from the clock ("Afternoon ride"); they want to say what the ride was.
+- **Asked at the finish.** After the hold-to-finish the ride is already saved; then a sheet asks for a name, with an empty field and an example as hint. *Skip* keeps it unnamed. Lists show an unnamed ride as "Untitled ride" in grey, and the date stays underneath. Rename: pencil on the summary, or hold the ride in the history.
+- **Stored with the ride**, offline first: `local_rides.title` (Drift schema 5), sent with every ride upload as `p_ride.title`, kept in `rides.title`. A rename marks the ride for upload again. A ride only the server has is renamed with a direct update (RLS), online only.
+- **`sync_ride` stays one function**, but details the rider sets go through `private.apply_ride_details(ride, user, p_ride)`. New details (the bike, ADR-026) replace that small function, not the whole upload. A missing key changes nothing, so older apps can't wipe a name.
+- **Record attempts** keep their attempt name until the rider gives the ride its own.
+

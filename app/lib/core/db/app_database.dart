@@ -36,7 +36,7 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -51,6 +51,7 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(localLogEntries);
         await m.createIndex(localLogRideIdx);
       }
+      if (from < 5) await m.addColumn(localRides, localRides.title);
     },
     beforeOpen: (details) async {
       // WAL keeps point writes cheap while the sync worker reads.

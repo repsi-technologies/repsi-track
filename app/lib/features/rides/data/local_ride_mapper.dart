@@ -18,7 +18,8 @@ RideRecord rideRecordFromLocal(LocalRide row, List<TrackPoint> points) {
   final started = row.startedAt.toUtc();
   return RideRecord(
     id: row.id,
-    title: row.attempt ?? rideTitle(started.toLocal()),
+    title: row.title ?? row.attempt ?? RideRecord.untitled,
+    name: row.title,
     startedAt: started,
     distanceM: s?.distanceM ?? 0,
     movingTime: s?.movingTime ?? Duration.zero,
@@ -43,15 +44,6 @@ RideRecord rideRecordFromLocal(LocalRide row, List<TrackPoint> points) {
       60,
     ),
   );
-}
-
-/// "Morning ride", "Evening ride"… from the local start time.
-String rideTitle(DateTime local) {
-  final h = local.hour;
-  if (h >= 5 && h < 12) return 'Morning ride';
-  if (h >= 12 && h < 17) return 'Afternoon ride';
-  if (h >= 17 && h < 21) return 'Evening ride';
-  return 'Night ride';
 }
 
 /// Keeps at most [max] evenly spaced items, always including the last one.

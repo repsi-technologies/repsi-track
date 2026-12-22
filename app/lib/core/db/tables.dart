@@ -25,6 +25,10 @@ class LocalRides extends Table {
   /// Name of a record attempt ("Kashmir to Kanyakumari"); null for an
   /// ordinary ride. An attempt's clock never stops (ADR-022).
   TextColumn get attempt => text().nullable()();
+
+  /// The name the rider gave the ride; null until they name it. The app
+  /// never makes one up (no "Morning ride").
+  TextColumn get title => text().nullable()();
   BoolColumn get discoveryEnabled =>
       boolean().withDefault(const Constant(false))();
   TextColumn get syncState =>

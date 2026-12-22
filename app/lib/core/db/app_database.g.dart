@@ -92,6 +92,15 @@ class $LocalRidesTable extends LocalRides
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _discoveryEnabledMeta = const VerificationMeta(
     'discoveryEnabled',
   );
@@ -138,6 +147,7 @@ class $LocalRidesTable extends LocalRides
     summaryJson,
     pausesJson,
     attempt,
+    title,
     discoveryEnabled,
     syncState,
     updatedAt,
@@ -200,6 +210,12 @@ class $LocalRidesTable extends LocalRides
         attempt.isAcceptableOrUnknown(data['attempt']!, _attemptMeta),
       );
     }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    }
     if (data.containsKey('discovery_enabled')) {
       context.handle(
         _discoveryEnabledMeta,
@@ -260,6 +276,10 @@ class $LocalRidesTable extends LocalRides
         DriftSqlType.string,
         data['${effectivePrefix}attempt'],
       ),
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      ),
       discoveryEnabled: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}discovery_enabled'],
@@ -307,6 +327,10 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
   /// Name of a record attempt ("Kashmir to Kanyakumari"); null for an
   /// ordinary ride. An attempt's clock never stops (ADR-022).
   final String? attempt;
+
+  /// The name the rider gave the ride; null until they name it. The app
+  /// never makes one up (no "Morning ride").
+  final String? title;
   final bool discoveryEnabled;
   final SyncState syncState;
   final DateTime updatedAt;
@@ -319,6 +343,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
     this.summaryJson,
     required this.pausesJson,
     this.attempt,
+    this.title,
     required this.discoveryEnabled,
     required this.syncState,
     required this.updatedAt,
@@ -345,6 +370,9 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
     map['pauses_json'] = Variable<String>(pausesJson);
     if (!nullToAbsent || attempt != null) {
       map['attempt'] = Variable<String>(attempt);
+    }
+    if (!nullToAbsent || title != null) {
+      map['title'] = Variable<String>(title);
     }
     map['discovery_enabled'] = Variable<bool>(discoveryEnabled);
     {
@@ -374,6 +402,9 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
       attempt: attempt == null && nullToAbsent
           ? const Value.absent()
           : Value(attempt),
+      title: title == null && nullToAbsent
+          ? const Value.absent()
+          : Value(title),
       discoveryEnabled: Value(discoveryEnabled),
       syncState: Value(syncState),
       updatedAt: Value(updatedAt),
@@ -396,6 +427,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
       summaryJson: serializer.fromJson<String?>(json['summaryJson']),
       pausesJson: serializer.fromJson<String>(json['pausesJson']),
       attempt: serializer.fromJson<String?>(json['attempt']),
+      title: serializer.fromJson<String?>(json['title']),
       discoveryEnabled: serializer.fromJson<bool>(json['discoveryEnabled']),
       syncState: $LocalRidesTable.$convertersyncState.fromJson(
         serializer.fromJson<String>(json['syncState']),
@@ -417,6 +449,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
       'summaryJson': serializer.toJson<String?>(summaryJson),
       'pausesJson': serializer.toJson<String>(pausesJson),
       'attempt': serializer.toJson<String?>(attempt),
+      'title': serializer.toJson<String?>(title),
       'discoveryEnabled': serializer.toJson<bool>(discoveryEnabled),
       'syncState': serializer.toJson<String>(
         $LocalRidesTable.$convertersyncState.toJson(syncState),
@@ -434,6 +467,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
     Value<String?> summaryJson = const Value.absent(),
     String? pausesJson,
     Value<String?> attempt = const Value.absent(),
+    Value<String?> title = const Value.absent(),
     bool? discoveryEnabled,
     SyncState? syncState,
     DateTime? updatedAt,
@@ -446,6 +480,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
     summaryJson: summaryJson.present ? summaryJson.value : this.summaryJson,
     pausesJson: pausesJson ?? this.pausesJson,
     attempt: attempt.present ? attempt.value : this.attempt,
+    title: title.present ? title.value : this.title,
     discoveryEnabled: discoveryEnabled ?? this.discoveryEnabled,
     syncState: syncState ?? this.syncState,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -464,6 +499,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
           ? data.pausesJson.value
           : this.pausesJson,
       attempt: data.attempt.present ? data.attempt.value : this.attempt,
+      title: data.title.present ? data.title.value : this.title,
       discoveryEnabled: data.discoveryEnabled.present
           ? data.discoveryEnabled.value
           : this.discoveryEnabled,
@@ -483,6 +519,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
           ..write('summaryJson: $summaryJson, ')
           ..write('pausesJson: $pausesJson, ')
           ..write('attempt: $attempt, ')
+          ..write('title: $title, ')
           ..write('discoveryEnabled: $discoveryEnabled, ')
           ..write('syncState: $syncState, ')
           ..write('updatedAt: $updatedAt')
@@ -500,6 +537,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
     summaryJson,
     pausesJson,
     attempt,
+    title,
     discoveryEnabled,
     syncState,
     updatedAt,
@@ -516,6 +554,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
           other.summaryJson == this.summaryJson &&
           other.pausesJson == this.pausesJson &&
           other.attempt == this.attempt &&
+          other.title == this.title &&
           other.discoveryEnabled == this.discoveryEnabled &&
           other.syncState == this.syncState &&
           other.updatedAt == this.updatedAt);
@@ -530,6 +569,7 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
   final Value<String?> summaryJson;
   final Value<String> pausesJson;
   final Value<String?> attempt;
+  final Value<String?> title;
   final Value<bool> discoveryEnabled;
   final Value<SyncState> syncState;
   final Value<DateTime> updatedAt;
@@ -543,6 +583,7 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
     this.summaryJson = const Value.absent(),
     this.pausesJson = const Value.absent(),
     this.attempt = const Value.absent(),
+    this.title = const Value.absent(),
     this.discoveryEnabled = const Value.absent(),
     this.syncState = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -557,6 +598,7 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
     this.summaryJson = const Value.absent(),
     this.pausesJson = const Value.absent(),
     this.attempt = const Value.absent(),
+    this.title = const Value.absent(),
     this.discoveryEnabled = const Value.absent(),
     this.syncState = const Value.absent(),
     required DateTime updatedAt,
@@ -574,6 +616,7 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
     Expression<String>? summaryJson,
     Expression<String>? pausesJson,
     Expression<String>? attempt,
+    Expression<String>? title,
     Expression<bool>? discoveryEnabled,
     Expression<String>? syncState,
     Expression<DateTime>? updatedAt,
@@ -588,6 +631,7 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
       if (summaryJson != null) 'summary_json': summaryJson,
       if (pausesJson != null) 'pauses_json': pausesJson,
       if (attempt != null) 'attempt': attempt,
+      if (title != null) 'title': title,
       if (discoveryEnabled != null) 'discovery_enabled': discoveryEnabled,
       if (syncState != null) 'sync_state': syncState,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -604,6 +648,7 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
     Value<String?>? summaryJson,
     Value<String>? pausesJson,
     Value<String?>? attempt,
+    Value<String?>? title,
     Value<bool>? discoveryEnabled,
     Value<SyncState>? syncState,
     Value<DateTime>? updatedAt,
@@ -618,6 +663,7 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
       summaryJson: summaryJson ?? this.summaryJson,
       pausesJson: pausesJson ?? this.pausesJson,
       attempt: attempt ?? this.attempt,
+      title: title ?? this.title,
       discoveryEnabled: discoveryEnabled ?? this.discoveryEnabled,
       syncState: syncState ?? this.syncState,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -654,6 +700,9 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
     if (attempt.present) {
       map['attempt'] = Variable<String>(attempt.value);
     }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
     if (discoveryEnabled.present) {
       map['discovery_enabled'] = Variable<bool>(discoveryEnabled.value);
     }
@@ -682,6 +731,7 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
           ..write('summaryJson: $summaryJson, ')
           ..write('pausesJson: $pausesJson, ')
           ..write('attempt: $attempt, ')
+          ..write('title: $title, ')
           ..write('discoveryEnabled: $discoveryEnabled, ')
           ..write('syncState: $syncState, ')
           ..write('updatedAt: $updatedAt, ')
@@ -3393,6 +3443,7 @@ typedef $$LocalRidesTableCreateCompanionBuilder = LocalRidesCompanion Function({
   Value<String?> summaryJson,
   Value<String> pausesJson,
   Value<String?> attempt,
+  Value<String?> title,
   Value<bool> discoveryEnabled,
   Value<SyncState> syncState,
   required DateTime updatedAt,
@@ -3407,6 +3458,7 @@ typedef $$LocalRidesTableUpdateCompanionBuilder = LocalRidesCompanion Function({
   Value<String?> summaryJson,
   Value<String> pausesJson,
   Value<String?> attempt,
+  Value<String?> title,
   Value<bool> discoveryEnabled,
   Value<SyncState> syncState,
   Value<DateTime> updatedAt,
@@ -3503,6 +3555,11 @@ class $$LocalRidesTableFilterComposer
 
   ColumnFilters<String> get attempt => $composableBuilder(
     column: $table.attempt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3622,6 +3679,11 @@ class $$LocalRidesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get discoveryEnabled => $composableBuilder(
     column: $table.discoveryEnabled,
     builder: (column) => ColumnOrderings(column),
@@ -3674,6 +3736,9 @@ class $$LocalRidesTableAnnotationComposer
 
   GeneratedColumn<String> get attempt =>
       $composableBuilder(column: $table.attempt, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
 
   GeneratedColumn<bool> get discoveryEnabled => $composableBuilder(
     column: $table.discoveryEnabled,
@@ -3776,6 +3841,7 @@ class $$LocalRidesTableTableManager
                 Value<String?> summaryJson = const Value.absent(),
                 Value<String> pausesJson = const Value.absent(),
                 Value<String?> attempt = const Value.absent(),
+                Value<String?> title = const Value.absent(),
                 Value<bool> discoveryEnabled = const Value.absent(),
                 Value<SyncState> syncState = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -3789,6 +3855,7 @@ class $$LocalRidesTableTableManager
                 summaryJson: summaryJson,
                 pausesJson: pausesJson,
                 attempt: attempt,
+                title: title,
                 discoveryEnabled: discoveryEnabled,
                 syncState: syncState,
                 updatedAt: updatedAt,
@@ -3804,6 +3871,7 @@ class $$LocalRidesTableTableManager
                 Value<String?> summaryJson = const Value.absent(),
                 Value<String> pausesJson = const Value.absent(),
                 Value<String?> attempt = const Value.absent(),
+                Value<String?> title = const Value.absent(),
                 Value<bool> discoveryEnabled = const Value.absent(),
                 Value<SyncState> syncState = const Value.absent(),
                 required DateTime updatedAt,
@@ -3817,6 +3885,7 @@ class $$LocalRidesTableTableManager
                 summaryJson: summaryJson,
                 pausesJson: pausesJson,
                 attempt: attempt,
+                title: title,
                 discoveryEnabled: discoveryEnabled,
                 syncState: syncState,
                 updatedAt: updatedAt,

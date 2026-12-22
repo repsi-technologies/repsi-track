@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/routing/router.dart';
@@ -6,18 +7,21 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/route_sketch.dart';
 import '../domain/ride_models.dart';
+import 'ride_name_sheet.dart';
 
 /// One ride in a list: what, when, three key numbers and the route shape.
-class RideCard extends StatelessWidget {
+class RideCard extends ConsumerWidget {
   const RideCard({super.key, required this.ride});
   final RideRecord ride;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = Theme.of(context).textTheme;
     final group = ride.groupName == null ? '' : ', ${ride.groupSize} riders';
     return InkWell(
       onTap: () => context.push(Routes.rideSummary(ride.id)),
+      // Hold to name or rename without opening the ride.
+      onLongPress: () => renameRide(context, ref, ride),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
         child: Row(
