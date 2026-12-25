@@ -283,15 +283,18 @@ async function take(p: Ping) {
 
 async function webhook(body: { activityFiles?: Ping[] }): Promise<Response> {
   if (!ENABLED) return refuse(503, "disabled");
+  let failed = false;
   for (const p of (body.activityFiles ?? []).slice(0, 100)) {
     try {
       await take(p);
     } catch (e) {
-      // Logged without tokens or file contents; Garmin retries failed pings.
+      // Logged without tokens or file contents. A ride must not be lost, so
+      // Garmin is told to send the ping again; storing it twice does no harm.
+      failed = true;
       console.error("garmin ping", (e as Error).message);
     }
   }
-  return reply(200, { ok: true });
+  return failed ? refuse(503, "retry") : reply(200, { ok: true });
 }
 
 Deno.serve(async (req) => {

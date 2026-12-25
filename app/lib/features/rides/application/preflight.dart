@@ -102,10 +102,15 @@ final preflightProvider = FutureProvider.autoDispose<PreflightResult>((
       accuracy = p.accuracyM;
       position = GeoPoint(p.lat, p.lng);
       final good = p.accuracyM <= 25;
+      final approximate = !good && await loc.precise() == false;
       checks.add(
         PreflightCheck(
           'GPS signal',
-          'Within ${p.accuracyM.round()} m${good ? '' : (kIsWeb ? '. Too rough to record. Go outside, and allow Precise Location for your browser' : '. Move to open sky for a better fix')}',
+          'Within ${p.accuracyM.round()} m${good
+              ? ''
+              : approximate
+              ? '. Only approximate location is allowed. Turn on Precise location for REPSI TRACK in Settings'
+              : (kIsWeb ? '. Too rough to record. Go outside, and allow Precise Location for your browser' : '. Move to open sky for a better fix')}',
           good ? CheckState.ok : CheckState.warn,
         ),
       );

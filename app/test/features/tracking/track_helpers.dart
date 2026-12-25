@@ -79,6 +79,11 @@ class FakeLocationAccess implements LocationAccessService {
     return LocationAccess.granted;
   }
 
+  bool? isPrecise = true;
+
+  @override
+  Future<bool?> precise() async => isPrecise;
+
   @override
   Future<bool?> servicesEnabled() async => true;
 

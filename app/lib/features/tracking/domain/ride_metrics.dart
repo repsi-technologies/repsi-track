@@ -11,7 +11,8 @@ class RideMetrics {
   /// Segments slower than this don't count as moving time.
   static const movingSpeedMps = 0.8;
 
-  /// Both points this inaccurate and the step smaller than the error → jitter.
+  /// Both points this inaccurate and the step smaller than the error → jitter:
+  /// not counted yet, but measured again from the same point next time.
   static const jitterAccuracyM = 15.0;
 
   /// Seconds without a fix that make a gap rather than a slow stretch.
@@ -26,6 +27,10 @@ class RideMetrics {
   static const _elevationStepM = 3.0;
 
   TrackPoint? _last;
+
+  /// Where the counted distance ends. Stays behind [_last] while the steps are
+  /// smaller than the GPS error, so slow progress under trees still adds up.
+  TrackPoint? _counted;
   double _distanceM = 0;
   double _movingS = 0;
   double _maxSpeedMps = 0;
@@ -48,18 +53,28 @@ class RideMetrics {
   /// Adds the next accepted point. [newSegment] marks the first point after a
   /// pause: the gap before it is not ridden distance.
   void add(TrackPoint p, {bool newSegment = false}) {
-    final prev = _last;
+    final prev = _counted;
     _last = p;
     _points++;
     double? segmentSpeed;
-    if (prev != null && !newSegment) {
+    if (prev == null || newSegment) {
+      _counted = p;
+    } else {
       final d = haversineM(prev.lat, prev.lng, p.lat, p.lng);
       final dt = p.timeUtc.difference(prev.timeUtc).inMilliseconds / 1000;
       final jitter =
           prev.accuracyM > jitterAccuracyM &&
           p.accuracyM > jitterAccuracyM &&
           d < math.max(prev.accuracyM, p.accuracyM);
-      final standing = d < _standingStepM && dt >= _standingS;
+      final standing =
+          dt >= _standingS &&
+          d <
+              movementStepM(
+                accuracyM: p.accuracyM,
+                speedMps: p.speedMps,
+                leastM: _standingStepM,
+              );
+      if (!jitter) _counted = p;
       if (!jitter && !standing && dt > 0) {
         _distanceM += d;
         segmentSpeed = d / dt;

@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../widgets/readable_width.dart';
 import '../../features/garmin/presentation/garmin_screen.dart';
+import '../../features/samsung/presentation/samsung_screen.dart';
 import '../../features/routes/presentation/journey_plan_screen.dart';
 import '../../features/routes/presentation/journeys_screen.dart';
 import '../../features/routes/presentation/popular_routes_screen.dart';
@@ -84,6 +85,7 @@ abstract final class Routes {
   static String journey(String id) => '/journeys/trip/$id';
   static const popular = '/popular';
   static const garmin = '/settings/garmin';
+  static const samsung = '/settings/samsung';
 
   static const public = {splash, login, signup, verify, setupNeeded};
 
@@ -294,6 +296,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.garmin,
         builder: (_, _) => const ReadableWidth(child: GarminScreen()),
+      ),
+      GoRoute(
+        path: Routes.samsung,
+        builder: (_, _) => const ReadableWidth(child: SamsungScreen()),
       ),
       GoRoute(
         path: Routes.garage,

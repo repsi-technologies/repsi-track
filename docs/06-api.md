@@ -50,7 +50,7 @@ No function: the app reads and writes `bikes` through PostgREST with the rider's
 `verify_jwt: false`; one address for three callers.
 - App, with the rider's JWT (checked by the function): `{ "action": "status" }` → `{ "enabled", "connected", "connected_at" }` (`enabled: false` while `GARMIN_ENABLED` isn't `true`: the app shows *Coming soon*); `{ "action": "start" }` → `{ "url" }` Garmin's consent page (PKCE, state kept 15 min); `{ "action": "disconnect" }` → `{ "connected": false }`.
 - Garmin's OAuth redirect: `GET ?code&state` → a short page "Garmin is connected, go back to the app".
-- Garmin's activity-files ping: `POST { "activityFiles": [{ userId, summaryId, fileType, callbackURL, startTimeInSeconds, activityName }] }` → 200. FIT only, from `GARMIN_FILE_HOSTS`, fetched with the linked rider's token, stored as `garmin-files/{uid}/{summary}.fit` with a `garmin_inbox` row.
+- Garmin's activity-files ping: `POST { "activityFiles": [{ userId, summaryId, fileType, callbackURL, startTimeInSeconds, activityName }] }` → 200, or 503 `retry` when a file couldn't be fetched or stored, so Garmin sends it again. FIT only, from `GARMIN_FILE_HOSTS`, fetched with the linked rider's token, stored as `garmin-files/{uid}/{summary}.fit` with a `garmin_inbox` row.
 - The app lists `garmin_inbox` (status `pending`), downloads the file, imports it like a picked FIT file and sets `status` to `imported` (or `skipped`).
 - Errors `{ "error": { "code" } }`: `unauthorized` (401), `disabled` (503), `bad_request` (400), `upstream`.
 - Imported points reach `sync_ride` with `src: "file"`.

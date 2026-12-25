@@ -56,7 +56,8 @@ Three pillars define V1. Everything else is secondary.
 - FR-11b Bike garage: a rider adds bikes (type, brand, model, nickname, own photo or the built-in drawing), marks one as default, sees the km on each. The start screen picks the default and can change it; the summary shows and can change a ride's bike. Owner only (ADR-026).
 - FR-11c Journeys: the rider picks a start and destination (place search), sees up to three cycling routes with the most ridden one marked, picks an arrival date, and optionally a group. The journey shows the route, km ridden and to go, km a day needed, days left, pace, milestones (10–100 %) with a line of encouragement, and each group member's km (ADR-027).
 - FR-11d Popular routes: an anonymous map layer of where REPSI riders ride most, from riders who opt in (off by default); never the hidden start/finish, only cells with ≥ 3 different riders (ADR-027).
-- FR-11e Garmin: a rider imports a FIT file from Garmin Connect or the watch; it becomes a ride like a recorded one and is named by the rider. *Connect Garmin* (finished activities sent by Garmin) shows *Coming soon* until Garmin approves REPSI; nothing from Garmin is live (ADR-028).
+- FR-11e Garmin: a rider imports a FIT file from Garmin Connect or the watch; it becomes a ride like a recorded one and is named by the rider. *Connect Garmin* (finished activities sent by Garmin) shows *Coming soon* until Garmin approves REPSI; nothing from Garmin is live (ADR-028). GPX files and Garmin's zip work too.
+- FR-11f Samsung Health: a rider imports a GPX file exported from Samsung Health; heart rate comes through Health Connect. Nothing is automatic or live (ADR-029).
 
 ### Sync & network
 - FR-12 Status strip shows: GPS accuracy bucket, online/offline, wifi/cellular, pending points, last successful sync.

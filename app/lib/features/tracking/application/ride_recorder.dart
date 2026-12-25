@@ -194,10 +194,23 @@ class RideRecorder extends Notifier<RecorderState> {
 
   static const _speedSmoothing = 0.3;
 
+  /// Faster than the speed a phone reports by mistake while lying still.
+  static const _ridingMps = 1.5;
+
   StreamSubscription<LocationSample>? _sub;
   RideMetrics _metrics = RideMetrics();
   final _track = <TrackPoint>[];
   bool _newSegment = false;
+
+  /// When the location stream was (re)started, on the phone's clock.
+  DateTime? _listeningSince;
+
+  /// A phone may first hand out the last position it knew, from another place.
+  static const _cachedFixAge = Duration(seconds: 5);
+
+  /// Only the first moments are checked, so a phone whose clock is wrong
+  /// still records.
+  static const _cachedFixWatch = Duration(seconds: 10);
 
   /// The location stream closed by itself.
   bool _ended = false;
@@ -236,6 +249,7 @@ class RideRecorder extends Notifier<RecorderState> {
     if (readiness != ProviderReadiness.ready) {
       throw RideStartException(readiness);
     }
+    await _askForPreciseLocation();
     await _askForRideNotification();
     final id = newId();
     final now = _now();
@@ -355,6 +369,14 @@ class RideRecorder extends Notifier<RecorderState> {
     }
   }
 
+  /// "Approximate" location (Android 12+, iOS 14+) is off by a kilometre or
+  /// more and records nothing. Android shows its prompt for precise location
+  /// again; recording never depends on the answer.
+  Future<void> _askForPreciseLocation() async {
+    final access = ref.read(locationAccessServiceProvider);
+    if (await access.precise() == false) await access.request();
+  }
+
   /// Android 13+: without the notification permission the ride notification
   /// is hidden, so ask once per start while Android still shows the prompt.
   /// Recording never depends on the answer.
@@ -472,6 +494,7 @@ class RideRecorder extends Notifier<RecorderState> {
   void _listen({bool sameStretch = false}) {
     _sub?.cancel();
     _ended = _failed = false;
+    _listeningSince = _now();
     // An attempt has no pauses: a gap in it was ridden, or stood through.
     if (!sameStretch) {
       _newSegment = !state.isAttempt || _metrics.last == null;
@@ -507,7 +530,7 @@ class RideRecorder extends Notifier<RecorderState> {
   }
 
   Future<void> _onSample(LocationSample s) async {
-    if (state.phase != RecorderPhase.recording) return;
+    if (state.phase != RecorderPhase.recording || _isCached(s)) return;
     final fix = GeoPoint(s.lat, s.lng);
     final reason = _filter.check(
       s,
@@ -520,8 +543,13 @@ class RideRecorder extends Notifier<RecorderState> {
         speedMps: reason == RejectReason.standing
             ? _shownSpeed(s.speedMps ?? 0)
             : null,
-        lastFix: fix,
+        lastFix: _showable(reason, s) ? fix : null,
         lastFixAt: _now(),
+        // Poor GPS needs a long step; the phone's own speed says it's riding.
+        lastMoveAt:
+            reason == RejectReason.standing && (s.speedMps ?? 0) >= _ridingMps
+            ? _now()
+            : null,
         lastAccuracyM: s.accuracyM,
       );
       return;
@@ -530,7 +558,7 @@ class RideRecorder extends Notifier<RecorderState> {
         _metrics.last != null &&
         !_newSegment &&
         haversineM(_metrics.last!.lat, _metrics.last!.lng, s.lat, s.lng) <
-            _filter.minStepM;
+            _filter.stepM(s);
     // Stored first; only then does it count (CLAUDE.md non-negotiable).
     await _store.insertPoint(state.rideId!, s);
     final p = TrackPoint.fromSample(s);
@@ -556,6 +584,23 @@ class RideRecorder extends Notifier<RecorderState> {
       gpsIssue: () => null,
     );
   }
+
+  bool _isCached(LocationSample s) {
+    final since = _listeningSince;
+    return s.source == LocationSource.phone &&
+        since != null &&
+        _now().difference(since) < _cachedFixWatch &&
+        since.difference(s.timestampUtc) > _cachedFixAge;
+  }
+
+  /// Whether a fix that isn't stored may still say where the rider is, for the
+  /// group's distances and the log. A jump or a cell-tower guess may not,
+  /// unless there is nothing better yet.
+  bool _showable(RejectReason reason, LocationSample s) => switch (reason) {
+    RejectReason.standing => true,
+    RejectReason.lowAccuracy => state.lastFix == null || s.accuracyM <= 100,
+    _ => false,
+  };
 
   double _shownSpeed(double v) =>
       state.speedMps + _speedSmoothing * (v - state.speedMps);

@@ -27,6 +27,20 @@ class LocationAccessService {
         ),
       );
 
+  /// False when only approximate location is allowed; `null` when the
+  /// platform can't tell.
+  Future<bool?> precise() async {
+    try {
+      return switch (await Geolocator.getLocationAccuracy()) {
+        LocationAccuracyStatus.precise => true,
+        LocationAccuracyStatus.reduced => false,
+        LocationAccuracyStatus.unknown => null,
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// `null` when the platform can't tell (treated as "unknown", not "off").
   Future<bool?> servicesEnabled() async {
     try {

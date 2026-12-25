@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'location_sample.dart';
 
 /// An accepted fix as the metrics engine sees it (UTC time).
@@ -26,6 +28,23 @@ class TrackPoint {
   final double accuracyM;
   final double? altitudeM;
   final double? speedMps;
+}
+
+/// How far a fix must be from the last stored point to count as movement.
+/// While the rider stands still the position wanders by about its accuracy, so
+/// the worse the fix and the less sure the phone is of moving, the further.
+/// Nothing is lost: distance is measured from the stored point.
+double movementStepM({
+  required double accuracyM,
+  double? speedMps,
+  double leastM = 5,
+}) {
+  final share = speedMps == null
+      ? 1.0
+      : speedMps < 0.7
+      ? 2.5
+      : 1.0;
+  return math.max(leastM, accuracyM * share);
 }
 
 /// A pause in a ride. [end] is null while the ride is still paused.

@@ -49,6 +49,10 @@ class BrowserLocationAccess extends LocationAccessService {
   void denied(bool yes) =>
       _seen = yes ? LocationAccess.blocked : LocationAccess.granted;
 
+  /// Browsers don't tell; the accuracy of the first fix shows it.
+  @override
+  Future<bool?> precise() async => null;
+
   /// Browsers don't tell; a missing fix shows in the GPS check instead.
   @override
   Future<bool?> servicesEnabled() async => null;

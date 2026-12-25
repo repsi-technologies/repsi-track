@@ -1,17 +1,12 @@
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../../core/routing/router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/utils/open_link.dart';
 import '../../../core/widgets/buttons.dart';
 import '../../../core/widgets/cards.dart';
-import '../../rides/presentation/ride_name_sheet.dart';
-import '../../rides/application/rides_providers.dart';
-import '../application/fit_import.dart';
+import '../../imports/presentation/import_ride_button.dart';
 import '../application/garmin_providers.dart';
 import '../data/garmin_api.dart';
 
@@ -28,39 +23,9 @@ class GarminScreen extends ConsumerStatefulWidget {
 class _GarminScreenState extends ConsumerState<GarminScreen> {
   bool _busy = false;
 
-  void _say(String text) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
-
-  Future<void> _importFile() async {
-    final file = await openFile(
-      acceptedTypeGroups: const [
-        XTypeGroup(
-          label: 'FIT activity',
-          extensions: ['fit', 'FIT'],
-          // Android and iOS don't know a FIT type: any file, checked after.
-          mimeTypes: ['application/vnd.ant.fit', 'application/octet-stream'],
-          uniformTypeIdentifiers: ['public.data'],
-          webWildCards: ['.fit'],
-        ),
-      ],
-    );
-    if (file == null) return;
-    setState(() => _busy = true);
-    try {
-      final id = await ref
-          .read(fitImporterProvider)
-          .import(await file.readAsBytes());
-      if (!mounted) return;
-      final name = await showRideNameSheet(context, justFinished: true);
-      if (name != null) await ref.read(rideEditorProvider).rename(id, name);
-      if (mounted) context.push(Routes.rideSummary(id));
-    } on FitImportException catch (e) {
-      _say(e.message);
-    } catch (_) {
-      _say('Couldn\'t read that file.');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+  void _say(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
   Future<void> _connect() async {
@@ -69,6 +34,14 @@ class _GarminScreenState extends ConsumerState<GarminScreen> {
       if (mounted) await openLink(context, url.toString());
     } catch (_) {
       _say('Couldn\'t reach Garmin. Try again in a moment.');
+    }
+  }
+
+  Future<void> _disconnect() async {
+    try {
+      await ref.read(garminControllerProvider).disconnect();
+    } catch (_) {
+      _say('Couldn\'t disconnect. Check your connection.');
     }
   }
 
@@ -101,16 +74,11 @@ class _GarminScreenState extends ConsumerState<GarminScreen> {
           const SizedBox(height: AppSpacing.xxl),
           const SectionHeader(title: 'Import a ride file'),
           Text(
-            'In Garmin Connect, open an activity, tap ⋯ and Export File (Export Original on the website). Pick the .fit file here. It becomes a ride like any other, with your hidden start and finish.',
+            'On the Garmin Connect website, open the activity and choose Export File (or Export Original) in its menu. Pick the download here: the zip, .fit or .gpx file. It becomes a ride like any other, with your hidden start and finish.',
             style: t.bodySmall,
           ),
           const SizedBox(height: AppSpacing.lg),
-          PrimaryButton(
-            label: 'Import FIT file',
-            icon: Icons.upload_file_rounded,
-            loading: _busy,
-            onPressed: _importFile,
-          ),
+          const ImportRideButton(label: 'Import ride file'),
           const SizedBox(height: AppSpacing.section),
           const SectionHeader(title: 'Garmin Connect'),
           if (!status.available) ...[
@@ -148,10 +116,7 @@ class _GarminScreenState extends ConsumerState<GarminScreen> {
               onPressed: inbox.isEmpty ? null : _importInbox,
             ),
             const SizedBox(height: AppSpacing.md),
-            SecondaryButton(
-              label: 'Disconnect Garmin',
-              onPressed: () => ref.read(garminControllerProvider).disconnect(),
-            ),
+            SecondaryButton(label: 'Disconnect Garmin', onPressed: _disconnect),
           ],
           const SizedBox(height: AppSpacing.section),
           const SectionHeader(title: 'Live from the watch?'),

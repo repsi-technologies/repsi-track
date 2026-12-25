@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/di/providers.dart';
 import '../data/garmin_api.dart';
-import 'fit_import.dart';
+import '../../imports/application/ride_import.dart';
 
 final garminApiProvider = Provider<GarminApi?>((ref) {
   final c = ref.watch(supabaseClientProvider);
@@ -47,10 +47,10 @@ class GarminController {
     var n = 0;
     for (final item in await api.inbox()) {
       try {
-        await _ref.read(fitImporterProvider).import(await api.download(item));
+        await _ref.read(rideImporterProvider).import(await api.download(item));
         await api.mark(item.id, 'imported');
         n++;
-      } on FitImportException {
+      } on RideImportException {
         await api.mark(item.id, 'skipped');
       }
     }

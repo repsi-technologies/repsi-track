@@ -66,6 +66,8 @@ dependencies:
   app_links: ^7.2.2 # group invite links (ADR-021); supabase_flutter uses it too
   image_picker: ^1.2.4
   file_selector: ^1.1.0
+  xml: ^7.1.0
+  archive: ^4.8.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

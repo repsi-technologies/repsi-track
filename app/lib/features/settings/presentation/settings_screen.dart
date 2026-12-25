@@ -36,8 +36,14 @@ class SettingsScreen extends ConsumerWidget {
               SettingsTile(
                 icon: Icons.watch_outlined,
                 title: 'Garmin',
-                subtitle: 'Import FIT files. Garmin Connect: coming soon',
+                subtitle: 'Import ride files. Garmin Connect: coming soon',
                 onTap: () => context.push(Routes.garmin),
+              ),
+              SettingsTile(
+                icon: Icons.watch_rounded,
+                title: 'Samsung Health',
+                subtitle: 'Import ride files, heart rate from your watch',
+                onTap: () => context.push(Routes.samsung),
               ),
             ],
           ),

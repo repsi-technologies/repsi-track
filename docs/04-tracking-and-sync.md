@@ -67,12 +67,18 @@ A sample is **rejected** if any of:
 2. Timestamp older than the last accepted point, or duplicate timestamp.
 3. Implied speed from last accepted point > 25 m/s (90 km/h) — teleport/jump.
 4. Mock location flag set and build is not dev flavor.
-5. Less than 5 m from the last accepted point (`standing`). It isn't stored, but it proves there is a signal: 10 s of such samples means the rider stands still, 10 s of silence means the signal is lost.
+5. Not far enough from the last accepted point (`standing`): 5 m, or more when the fix is less accurate (`movementStepM`: 1 × accuracy while moving or when the speed is unknown, 2.5 × when the phone reports under 0.7 m/s). Standing still, a position wanders by about its accuracy. It isn't stored, but it proves there is a signal: 10 s of such samples means the rider stands still, 10 s of silence means the signal is lost.
+
+6. In the first 10 s after GPS (re)starts, a fix more than 5 s older than the start: phones first hand out the last position they knew, from another place. Only those 10 s, so a phone with a wrong clock still records.
+
+A rejected jump, mock or old fix never moves the rider's position for the group or the log; an inaccurate one only up to 100 m, or when there is nothing better.
+
+With only *approximate* location allowed nothing can be recorded. Start asks for precise location again, and the pre-ride check says so.
 
 Accepted samples are lightly smoothed for **display** (exponential smoothing α≈0.3 on speed). Raw accepted values are what we store. The first fix after a resume skips the jump check (the rider may have moved while paused) and its gap is not counted as distance.
 
 ### Metrics
-- Distance: sum of haversine between consecutive accepted points, skipping segments while paused and segments where both points have accuracy > 15 m and the segment < accuracy (jitter while stationary).
+- Distance: sum of haversine between consecutive accepted points, skipping segments while paused and segments where both points have accuracy > 15 m and the segment < accuracy. Such a segment isn't lost: the next one is measured from the same point. (Until 2026-12-23 it was dropped, and a ride under trees at ±20 m counted 62 m of 3,000 m.) In simulation (`gps_accuracy_test.dart`) a ride at 3–6 m/s now measures within 6 % up to ±12 m and within 10 % at ±20 m, and ten minutes standing still add under 120 m.
 - Moving time: time where segment speed > 0.8 m/s. Distance across a gap without fixes (over 30 s, mostly standing) counts as ridden at the ride's average speed so far, so the average can't exceed the top speed. The **auto-pause** switch (Settings → Riding, on by default) decides which clock the live screen shows: moving time, or time since the start without pauses. Recording itself never stops, so nothing is lost if it guesses wrong, and average speed always uses moving time.
 - Max speed: max of 3-point rolling median of `speed_mps` (rejects single spikes).
 - Elevation gain/loss: barometer altitude if available, else GPS altitude smoothed over 30 s window with 3 m hysteresis. (Stage 4: GPS altitude only; barometer later.) A change faster than 25 m + 5 m/s is the GPS correcting itself, not a climb: counting starts again from the new height, and the elevation chart moves the earlier part to meet it.

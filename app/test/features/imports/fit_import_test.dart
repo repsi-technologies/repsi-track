@@ -5,8 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:repsi_track/core/db/app_database.dart';
 import 'package:repsi_track/core/di/providers.dart';
-import 'package:repsi_track/features/garmin/application/fit_import.dart';
-import 'package:repsi_track/features/garmin/domain/fit_decoder.dart';
+import 'package:repsi_track/features/imports/application/ride_import.dart';
+import 'package:repsi_track/features/imports/domain/fit_decoder.dart';
 import 'package:repsi_track/features/sync/application/sync_controller.dart';
 import 'package:repsi_track/features/tracking/application/tracking_providers.dart';
 
@@ -214,7 +214,7 @@ void main() {
     });
 
     test('becomes a finished ride on the phone, then uploads', () async {
-      final id = await c.read(fitImporterProvider).import(sampleRide());
+      final id = await c.read(rideImporterProvider).import(sampleRide());
       final ride = await (db.select(
         db.localRides,
       )..where((r) => r.id.equals(id))).getSingle();
@@ -231,11 +231,11 @@ void main() {
     });
 
     test('the same file twice is refused', () async {
-      await c.read(fitImporterProvider).import(sampleRide());
+      await c.read(rideImporterProvider).import(sampleRide());
       expect(
-        () => c.read(fitImporterProvider).import(sampleRide()),
+        () => c.read(rideImporterProvider).import(sampleRide()),
         throwsA(
-          isA<FitImportException>().having(
+          isA<RideImportException>().having(
             (e) => e.message,
             'message',
             contains('already'),
@@ -246,12 +246,12 @@ void main() {
 
     test('a run or a broken file is refused in plain words', () async {
       expect(
-        () => c.read(fitImporterProvider).import(sampleRide(sport: 1)),
-        throwsA(isA<FitImportException>()),
+        () => c.read(rideImporterProvider).import(sampleRide(sport: 1)),
+        throwsA(isA<RideImportException>()),
       );
       expect(
-        () => c.read(fitImporterProvider).import(Uint8List(3)),
-        throwsA(isA<FitImportException>()),
+        () => c.read(rideImporterProvider).import(Uint8List(3)),
+        throwsA(isA<RideImportException>()),
       );
     });
   });

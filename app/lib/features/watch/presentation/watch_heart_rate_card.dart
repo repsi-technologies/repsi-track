@@ -27,13 +27,13 @@ class WatchHeartRateCard extends ConsumerWidget {
     switch (link) {
       case WatchLink.needsHealthConnect:
         body = _Ask(
-          text: 'Garmin Connect and other watch apps share heart rate through Health Connect. Install it to see your watch\'s heart rate here.',
+          text: 'Garmin Connect, Samsung Health and other watch apps share heart rate through Health Connect. Install it to see your watch\'s heart rate here.',
           action: 'Get Health Connect',
           onTap: notifier.connect,
         );
       case WatchLink.notConnected:
         body = _Ask(
-          text: 'Turn on Health Connect sharing in Garmin Connect, then allow REPSI to read heart rate. It stays on this phone and is never uploaded.',
+          text: 'Turn on Health Connect sharing in Garmin Connect or Samsung Health, then allow REPSI to read heart rate. It stays on this phone and is never uploaded.',
           action: 'Connect watch data',
           onTap: notifier.connect,
         );
@@ -45,7 +45,7 @@ class WatchHeartRateCard extends ConsumerWidget {
           error: (_, _) => const SizedBox.shrink(),
           data: (h) => h == null
               ? _Ask(
-                  text: 'No heart rate from your watch for this ride yet. Garmin Connect shares it after your watch syncs.',
+                  text: 'No heart rate from your watch for this ride yet. Garmin Connect and Samsung Health share it after your watch syncs.',
                   action: 'Check again',
                   onTap: () async =>
                       ref.invalidate(rideHeartRateProvider(window)),

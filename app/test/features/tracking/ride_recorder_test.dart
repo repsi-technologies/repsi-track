@@ -106,6 +106,53 @@ void main() {
     expect(c.read(rideRecorderProvider).lastAccuracyM, 60);
   });
 
+  test('the position from before the start is not part of the ride', () async {
+    final c = boot();
+    final rec = c.read(rideRecorderProvider.notifier);
+    await rec.start();
+    // What the phone still remembered from 10 minutes and 800 m ago.
+    gps.emit(fixAt(now.subtract(const Duration(minutes: 10)), northM: -800));
+    await pumpEventQueue();
+    await rec.drained;
+    expect(c.read(rideRecorderProvider).track, isEmpty);
+    expect(c.read(rideRecorderProvider).lastFix, isNull);
+    gps.emit(fixAt(now));
+    await pumpEventQueue();
+    await rec.drained;
+    expect(c.read(rideRecorderProvider).track, hasLength(1));
+    expect(c.read(rideRecorderProvider).distanceM, 0);
+  });
+
+  test('a phone with a wrong clock still records', () async {
+    final c = boot();
+    final rec = c.read(rideRecorderProvider.notifier);
+    await rec.start();
+    now = now.add(const Duration(seconds: 12));
+    gps.emit(fixAt(now.subtract(const Duration(minutes: 3))));
+    await pumpEventQueue();
+    await rec.drained;
+    expect(c.read(rideRecorderProvider).track, hasLength(1));
+  });
+
+  test('a GPS jump does not move the rider for the group', () async {
+    final c = boot();
+    final rec = c.read(rideRecorderProvider.notifier);
+    await rec.start();
+    gps.emit(fixAt(now));
+    gps.emit(fixAt(now.add(const Duration(seconds: 2)), northM: 900));
+    await pumpEventQueue();
+    await rec.drained;
+    final s = c.read(rideRecorderProvider);
+    expect(s.track, hasLength(1));
+    expect(s.lastFix!.lat, closeTo(12.97, 1e-6));
+  });
+
+  test('start asks again when only approximate location is allowed', () async {
+    access.isPrecise = false;
+    await boot().read(rideRecorderProvider.notifier).start();
+    expect(access.requests, 1);
+  });
+
   test('on the website a ride carries on after the phone was locked', () async {
     onScreenOnly = true;
     final c = boot();
