@@ -118,3 +118,14 @@ class FakeNotificationAccess implements NotificationAccessService {
   @override
   Future<bool> openSettings() async => true;
 }
+
+extension MoveEast on LocationSample {
+  LocationSample copyEast(double m) => LocationSample(
+    lat: lat,
+    lng: lng + m / (metresPerDegLat * 0.97448),
+    accuracyM: accuracyM,
+    timestampUtc: timestampUtc,
+    source: source,
+    speedMps: speedMps,
+  );
+}

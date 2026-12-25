@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:repsi_track/core/db/app_database.dart';
@@ -124,5 +125,36 @@ void main() {
       ),
     );
     expect((await log.watchLog('old').first).single.place, 'Nagpur');
+  });
+
+  test('v6 to v7: bikes stay and can keep service reminders', () async {
+    final db = AppDatabase(
+      NativeDatabase.memory(
+        setup: (raw) {
+          raw.execute(
+            'CREATE TABLE local_bikes (id TEXT NOT NULL PRIMARY KEY, '
+            'user_id TEXT NOT NULL, type TEXT NOT NULL, '
+            "brand TEXT NOT NULL DEFAULT '', model TEXT NOT NULL DEFAULT '', "
+            "nickname TEXT NOT NULL DEFAULT '', photo BLOB, photo_path TEXT, "
+            'photo_dirty INTEGER NOT NULL DEFAULT 0, '
+            'is_default INTEGER NOT NULL DEFAULT 0, '
+            'deleted INTEGER NOT NULL DEFAULT 0, '
+            'dirty INTEGER NOT NULL DEFAULT 1, '
+            'created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)',
+          );
+          raw.execute(
+            'INSERT INTO local_bikes (id, user_id, type, created_at, updated_at) '
+            "VALUES ('b', 'u1', 'road', 1700000000, 1700000000)",
+          );
+          raw.execute('PRAGMA user_version = 6');
+        },
+      ),
+    );
+    addTearDown(db.close);
+    expect((await db.select(db.localBikes).get()).single.serviceJson, isNull);
+    await db
+        .update(db.localBikes)
+        .write(const LocalBikesCompanion(serviceJson: Value('{}')));
+    expect((await db.select(db.localBikes).get()).single.serviceJson, '{}');
   });
 }

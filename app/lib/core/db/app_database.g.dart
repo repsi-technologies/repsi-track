@@ -3546,6 +3546,17 @@ class $LocalBikesTable extends LocalBikes
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _serviceJsonMeta = const VerificationMeta(
+    'serviceJson',
+  );
+  @override
+  late final GeneratedColumn<String> serviceJson = GeneratedColumn<String>(
+    'service_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _deletedMeta = const VerificationMeta(
     'deleted',
   );
@@ -3622,6 +3633,7 @@ class $LocalBikesTable extends LocalBikes
     photo,
     photoPath,
     isDefault,
+    serviceJson,
     deleted,
     dirty,
     photoDirty,
@@ -3695,6 +3707,15 @@ class $LocalBikesTable extends LocalBikes
       context.handle(
         _isDefaultMeta,
         isDefault.isAcceptableOrUnknown(data['is_default']!, _isDefaultMeta),
+      );
+    }
+    if (data.containsKey('service_json')) {
+      context.handle(
+        _serviceJsonMeta,
+        serviceJson.isAcceptableOrUnknown(
+          data['service_json']!,
+          _serviceJsonMeta,
+        ),
       );
     }
     if (data.containsKey('deleted')) {
@@ -3776,6 +3797,10 @@ class $LocalBikesTable extends LocalBikes
         DriftSqlType.bool,
         data['${effectivePrefix}is_default'],
       )!,
+      serviceJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}service_json'],
+      ),
       deleted: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}deleted'],
@@ -3824,6 +3849,10 @@ class LocalBike extends DataClass implements Insertable<LocalBike> {
   final String? photoPath;
   final bool isDefault;
 
+  /// Service reminders the rider changed, as JSON (`ServicePlan`); null: the
+  /// usual ones.
+  final String? serviceJson;
+
   /// Removed by the rider; kept until the server knows, then deleted.
   final bool deleted;
 
@@ -3842,6 +3871,7 @@ class LocalBike extends DataClass implements Insertable<LocalBike> {
     this.photo,
     this.photoPath,
     required this.isDefault,
+    this.serviceJson,
     required this.deleted,
     required this.dirty,
     required this.photoDirty,
@@ -3864,6 +3894,9 @@ class LocalBike extends DataClass implements Insertable<LocalBike> {
       map['photo_path'] = Variable<String>(photoPath);
     }
     map['is_default'] = Variable<bool>(isDefault);
+    if (!nullToAbsent || serviceJson != null) {
+      map['service_json'] = Variable<String>(serviceJson);
+    }
     map['deleted'] = Variable<bool>(deleted);
     map['dirty'] = Variable<bool>(dirty);
     map['photo_dirty'] = Variable<bool>(photoDirty);
@@ -3887,6 +3920,9 @@ class LocalBike extends DataClass implements Insertable<LocalBike> {
           ? const Value.absent()
           : Value(photoPath),
       isDefault: Value(isDefault),
+      serviceJson: serviceJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(serviceJson),
       deleted: Value(deleted),
       dirty: Value(dirty),
       photoDirty: Value(photoDirty),
@@ -3910,6 +3946,7 @@ class LocalBike extends DataClass implements Insertable<LocalBike> {
       photo: serializer.fromJson<Uint8List?>(json['photo']),
       photoPath: serializer.fromJson<String?>(json['photoPath']),
       isDefault: serializer.fromJson<bool>(json['isDefault']),
+      serviceJson: serializer.fromJson<String?>(json['serviceJson']),
       deleted: serializer.fromJson<bool>(json['deleted']),
       dirty: serializer.fromJson<bool>(json['dirty']),
       photoDirty: serializer.fromJson<bool>(json['photoDirty']),
@@ -3930,6 +3967,7 @@ class LocalBike extends DataClass implements Insertable<LocalBike> {
       'photo': serializer.toJson<Uint8List?>(photo),
       'photoPath': serializer.toJson<String?>(photoPath),
       'isDefault': serializer.toJson<bool>(isDefault),
+      'serviceJson': serializer.toJson<String?>(serviceJson),
       'deleted': serializer.toJson<bool>(deleted),
       'dirty': serializer.toJson<bool>(dirty),
       'photoDirty': serializer.toJson<bool>(photoDirty),
@@ -3948,6 +3986,7 @@ class LocalBike extends DataClass implements Insertable<LocalBike> {
     Value<Uint8List?> photo = const Value.absent(),
     Value<String?> photoPath = const Value.absent(),
     bool? isDefault,
+    Value<String?> serviceJson = const Value.absent(),
     bool? deleted,
     bool? dirty,
     bool? photoDirty,
@@ -3963,6 +4002,7 @@ class LocalBike extends DataClass implements Insertable<LocalBike> {
     photo: photo.present ? photo.value : this.photo,
     photoPath: photoPath.present ? photoPath.value : this.photoPath,
     isDefault: isDefault ?? this.isDefault,
+    serviceJson: serviceJson.present ? serviceJson.value : this.serviceJson,
     deleted: deleted ?? this.deleted,
     dirty: dirty ?? this.dirty,
     photoDirty: photoDirty ?? this.photoDirty,
@@ -3980,6 +4020,9 @@ class LocalBike extends DataClass implements Insertable<LocalBike> {
       photo: data.photo.present ? data.photo.value : this.photo,
       photoPath: data.photoPath.present ? data.photoPath.value : this.photoPath,
       isDefault: data.isDefault.present ? data.isDefault.value : this.isDefault,
+      serviceJson: data.serviceJson.present
+          ? data.serviceJson.value
+          : this.serviceJson,
       deleted: data.deleted.present ? data.deleted.value : this.deleted,
       dirty: data.dirty.present ? data.dirty.value : this.dirty,
       photoDirty: data.photoDirty.present
@@ -4002,6 +4045,7 @@ class LocalBike extends DataClass implements Insertable<LocalBike> {
           ..write('photo: $photo, ')
           ..write('photoPath: $photoPath, ')
           ..write('isDefault: $isDefault, ')
+          ..write('serviceJson: $serviceJson, ')
           ..write('deleted: $deleted, ')
           ..write('dirty: $dirty, ')
           ..write('photoDirty: $photoDirty, ')
@@ -4022,6 +4066,7 @@ class LocalBike extends DataClass implements Insertable<LocalBike> {
     $driftBlobEquality.hash(photo),
     photoPath,
     isDefault,
+    serviceJson,
     deleted,
     dirty,
     photoDirty,
@@ -4041,6 +4086,7 @@ class LocalBike extends DataClass implements Insertable<LocalBike> {
           $driftBlobEquality.equals(other.photo, this.photo) &&
           other.photoPath == this.photoPath &&
           other.isDefault == this.isDefault &&
+          other.serviceJson == this.serviceJson &&
           other.deleted == this.deleted &&
           other.dirty == this.dirty &&
           other.photoDirty == this.photoDirty &&
@@ -4058,6 +4104,7 @@ class LocalBikesCompanion extends UpdateCompanion<LocalBike> {
   final Value<Uint8List?> photo;
   final Value<String?> photoPath;
   final Value<bool> isDefault;
+  final Value<String?> serviceJson;
   final Value<bool> deleted;
   final Value<bool> dirty;
   final Value<bool> photoDirty;
@@ -4074,6 +4121,7 @@ class LocalBikesCompanion extends UpdateCompanion<LocalBike> {
     this.photo = const Value.absent(),
     this.photoPath = const Value.absent(),
     this.isDefault = const Value.absent(),
+    this.serviceJson = const Value.absent(),
     this.deleted = const Value.absent(),
     this.dirty = const Value.absent(),
     this.photoDirty = const Value.absent(),
@@ -4091,6 +4139,7 @@ class LocalBikesCompanion extends UpdateCompanion<LocalBike> {
     this.photo = const Value.absent(),
     this.photoPath = const Value.absent(),
     this.isDefault = const Value.absent(),
+    this.serviceJson = const Value.absent(),
     this.deleted = const Value.absent(),
     this.dirty = const Value.absent(),
     this.photoDirty = const Value.absent(),
@@ -4112,6 +4161,7 @@ class LocalBikesCompanion extends UpdateCompanion<LocalBike> {
     Expression<Uint8List>? photo,
     Expression<String>? photoPath,
     Expression<bool>? isDefault,
+    Expression<String>? serviceJson,
     Expression<bool>? deleted,
     Expression<bool>? dirty,
     Expression<bool>? photoDirty,
@@ -4129,6 +4179,7 @@ class LocalBikesCompanion extends UpdateCompanion<LocalBike> {
       if (photo != null) 'photo': photo,
       if (photoPath != null) 'photo_path': photoPath,
       if (isDefault != null) 'is_default': isDefault,
+      if (serviceJson != null) 'service_json': serviceJson,
       if (deleted != null) 'deleted': deleted,
       if (dirty != null) 'dirty': dirty,
       if (photoDirty != null) 'photo_dirty': photoDirty,
@@ -4148,6 +4199,7 @@ class LocalBikesCompanion extends UpdateCompanion<LocalBike> {
     Value<Uint8List?>? photo,
     Value<String?>? photoPath,
     Value<bool>? isDefault,
+    Value<String?>? serviceJson,
     Value<bool>? deleted,
     Value<bool>? dirty,
     Value<bool>? photoDirty,
@@ -4165,6 +4217,7 @@ class LocalBikesCompanion extends UpdateCompanion<LocalBike> {
       photo: photo ?? this.photo,
       photoPath: photoPath ?? this.photoPath,
       isDefault: isDefault ?? this.isDefault,
+      serviceJson: serviceJson ?? this.serviceJson,
       deleted: deleted ?? this.deleted,
       dirty: dirty ?? this.dirty,
       photoDirty: photoDirty ?? this.photoDirty,
@@ -4204,6 +4257,9 @@ class LocalBikesCompanion extends UpdateCompanion<LocalBike> {
     if (isDefault.present) {
       map['is_default'] = Variable<bool>(isDefault.value);
     }
+    if (serviceJson.present) {
+      map['service_json'] = Variable<String>(serviceJson.value);
+    }
     if (deleted.present) {
       map['deleted'] = Variable<bool>(deleted.value);
     }
@@ -4237,6 +4293,7 @@ class LocalBikesCompanion extends UpdateCompanion<LocalBike> {
           ..write('photo: $photo, ')
           ..write('photoPath: $photoPath, ')
           ..write('isDefault: $isDefault, ')
+          ..write('serviceJson: $serviceJson, ')
           ..write('deleted: $deleted, ')
           ..write('dirty: $dirty, ')
           ..write('photoDirty: $photoDirty, ')
@@ -6376,6 +6433,7 @@ typedef $$LocalBikesTableCreateCompanionBuilder = LocalBikesCompanion Function({
   Value<Uint8List?> photo,
   Value<String?> photoPath,
   Value<bool> isDefault,
+  Value<String?> serviceJson,
   Value<bool> deleted,
   Value<bool> dirty,
   Value<bool> photoDirty,
@@ -6393,6 +6451,7 @@ typedef $$LocalBikesTableUpdateCompanionBuilder = LocalBikesCompanion Function({
   Value<Uint8List?> photo,
   Value<String?> photoPath,
   Value<bool> isDefault,
+  Value<String?> serviceJson,
   Value<bool> deleted,
   Value<bool> dirty,
   Value<bool> photoDirty,
@@ -6452,6 +6511,11 @@ class $$LocalBikesTableFilterComposer
 
   ColumnFilters<bool> get isDefault => $composableBuilder(
     column: $table.isDefault,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get serviceJson => $composableBuilder(
+    column: $table.serviceJson,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6535,6 +6599,11 @@ class $$LocalBikesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get serviceJson => $composableBuilder(
+    column: $table.serviceJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get deleted => $composableBuilder(
     column: $table.deleted,
     builder: (column) => ColumnOrderings(column),
@@ -6597,6 +6666,11 @@ class $$LocalBikesTableAnnotationComposer
   GeneratedColumn<bool> get isDefault =>
       $composableBuilder(column: $table.isDefault, builder: (column) => column);
 
+  GeneratedColumn<String> get serviceJson => $composableBuilder(
+    column: $table.serviceJson,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<bool> get deleted =>
       $composableBuilder(column: $table.deleted, builder: (column) => column);
 
@@ -6655,6 +6729,7 @@ class $$LocalBikesTableTableManager
                 Value<Uint8List?> photo = const Value.absent(),
                 Value<String?> photoPath = const Value.absent(),
                 Value<bool> isDefault = const Value.absent(),
+                Value<String?> serviceJson = const Value.absent(),
                 Value<bool> deleted = const Value.absent(),
                 Value<bool> dirty = const Value.absent(),
                 Value<bool> photoDirty = const Value.absent(),
@@ -6671,6 +6746,7 @@ class $$LocalBikesTableTableManager
                 photo: photo,
                 photoPath: photoPath,
                 isDefault: isDefault,
+                serviceJson: serviceJson,
                 deleted: deleted,
                 dirty: dirty,
                 photoDirty: photoDirty,
@@ -6689,6 +6765,7 @@ class $$LocalBikesTableTableManager
                 Value<Uint8List?> photo = const Value.absent(),
                 Value<String?> photoPath = const Value.absent(),
                 Value<bool> isDefault = const Value.absent(),
+                Value<String?> serviceJson = const Value.absent(),
                 Value<bool> deleted = const Value.absent(),
                 Value<bool> dirty = const Value.absent(),
                 Value<bool> photoDirty = const Value.absent(),
@@ -6705,6 +6782,7 @@ class $$LocalBikesTableTableManager
                 photo: photo,
                 photoPath: photoPath,
                 isDefault: isDefault,
+                serviceJson: serviceJson,
                 deleted: deleted,
                 dirty: dirty,
                 photoDirty: photoDirty,

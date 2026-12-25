@@ -68,7 +68,9 @@ Payloads are small (~250 bytes); see docs/06 → Realtime channels.
 | `network` | Connectivity + reachability state | `NetworkMonitor` |
 | `sharing` | Create / revoke share links | `ShareRepository` |
 | `groups` | Groups, membership, live member map, invite links, auto-join, discovery suggestions (Stage 8) | `GroupsRepository`, `GroupLiveController`, `SupabaseGroupLiveApi`, `InviteLinks` |
-| `safety` | SOS, warnings | `SosService`, `RideWarnings` |
+| `safety` | SOS message, long stop, crash check | `SosController`, `RideWatch`, `CrashDetector`, `CrashGuard` |
+| `voice` | Spoken updates | `Speaker`, `VoiceUpdates`, `ride_speech.dart` |
+| `routes` | Journeys, popular routes, route following, weather, offline maps | `RouteFollower`, `routeFollowProvider`, `rideWeatherProvider`, `OfflineMapStore` (`core/map`) |
 
 ## Folder structure
 

@@ -12,6 +12,12 @@ import '../../bikes/application/bikes_providers.dart';
 import '../../bikes/presentation/bike_art.dart';
 import '../../bikes/presentation/garage_screen.dart';
 import '../../profile/application/profile_providers.dart';
+import '../../routes/application/route_follow.dart';
+import '../../routes/application/routes_providers.dart';
+import '../../routes/domain/journey.dart';
+import '../../routes/domain/route_follower.dart';
+import '../../routes/presentation/journey_picker.dart';
+import '../../routes/presentation/ride_weather_tile.dart';
 import '../../sharing/application/share_controller.dart';
 import '../../sharing/presentation/share_link.dart';
 import '../../tracking/application/location_access_providers.dart';
@@ -43,6 +49,14 @@ class StartRideScreen extends ConsumerWidget {
       final id => ref.watch(bikeByIdProvider(id)),
     };
 
+    final due = bike == null ? null : ref.watch(bikeDueProvider(bike.id));
+
+    final journeys = [
+      for (final j in ref.watch(journeysProvider).value ?? const <Journey>[])
+        if (j.route.length > 1) j,
+    ];
+    final journey = journeys.where((j) => j.id == opts.journeyId).firstOrNull;
+
     final autoJoin =
         ref.watch(myProfileProvider).value?.autoJoinNearby ?? false;
 
@@ -61,10 +75,15 @@ class StartRideScreen extends ConsumerWidget {
                 final name => name,
               },
             );
+        if (journey != null) {
+          await ref
+              .read(routeFollowProvider.notifier)
+              .follow(FollowedRoute.fromJourney(journey));
+        }
         // The next ride is an ordinary one again.
         ref
             .read(rideOptionsProvider.notifier)
-            .set(opts.copyWith(attempt: () => null));
+            .set(opts.copyWith(attempt: () => null, journeyId: () => null));
         if (context.mounted) context.pushReplacement(Routes.liveRide);
       } on RideStartException catch (e) {
         messenger.showSnackBar(SnackBar(content: Text(e.message)));
@@ -178,6 +197,43 @@ class StartRideScreen extends ConsumerWidget {
                     ],
                     const SizedBox(height: AppSpacing.section),
                     const SectionHeader(title: 'This ride'),
+                    ListTile(
+                      key: const Key('ride-route'),
+                      leading: const Icon(Icons.route_rounded),
+                      title: Text(journey?.name ?? 'Follow a route'),
+                      subtitle: Text(
+                        journey == null
+                            ? 'See your way on the map and the km to go'
+                            : 'Shown on the map, no turn-by-turn directions',
+                      ),
+                      trailing: const Icon(Icons.expand_more_rounded),
+                      onTap: () async {
+                        if (journeys.isEmpty) {
+                          await context.push(Routes.journeyNew);
+                          return;
+                        }
+                        final id = await showJourneyPicker(
+                          context,
+                          journeys: journeys,
+                          selected: journey?.id,
+                        );
+                        if (id == null) return;
+                        final o = ref.read(rideOptionsProvider);
+                        ref
+                            .read(rideOptionsProvider.notifier)
+                            .set(
+                              o.copyWith(
+                                journeyId: () => id.isEmpty ? null : id,
+                              ),
+                            );
+                      },
+                    ),
+                    const Divider(),
+                    if (here != null &&
+                        ref.watch(routePlannerProvider) != null) ...[
+                      RideWeatherTile(here: here, journeyId: journey?.id),
+                      const Divider(),
+                    ],
                     if (sharing.canShare) ...[
                       SettingsTile(
                         icon: Icons.share_location_rounded,
@@ -197,7 +253,14 @@ class StartRideScreen extends ConsumerWidget {
                             : BikePicture(bike: bike, width: 56),
                         title: Text(bike?.name ?? 'No bike'),
                         subtitle: Text(
-                          bike == null ? 'Tap to pick one' : 'Tap to change',
+                          bike == null
+                              ? 'Tap to pick one'
+                              : due == null
+                              ? 'Tap to change'
+                              : 'Needs: $due',
+                          style: due == null
+                              ? null
+                              : const TextStyle(color: AppColors.warning),
                         ),
                         trailing: const Icon(Icons.expand_more_rounded),
                         onTap: () async {

@@ -35,15 +35,16 @@ SQL function, security invoker (rides RLS applies). `{ "p_limit": 100 }` (1–50
 
 ## Bikes — table `bikes` and bucket `bike-photos`
 
-No function: the app reads and writes `bikes` through PostgREST with the rider's JWT; RLS (`bikes_all_self`) limits every operation to the rider's own rows. Upserts use the phone's UUIDv7. One default per rider (unique index): the app clears the old default before setting a new one. Photos: `storage.from('bike-photos').uploadBinary('{uid}/{bike}.jpg', …)`, private, 2 MB, JPEG/PNG/WebP, own folder only. `ride.bike_id` can also be set with a plain update of the rider's ride.
+No function: the app reads and writes `bikes` through PostgREST with the rider's JWT; RLS (`bikes_all_self`) limits every operation to the rider's own rows. Upserts use the phone's UUIDv7. One default per rider (unique index): the app clears the old default before setting a new one. Photos: `storage.from('bike-photos').uploadBinary('{uid}/{bike}.jpg', …)`, private, 2 MB, JPEG/PNG/WebP, own folder only. `ride.bike_id` can also be set with a plain update of the rider's ride. `service` (ADR-033) is JSON per job: `{ "lube": { "every_km": 250, "on": true, "done_at": "…Z" }, … }`. On a server without that column the app leaves it out and keeps the reminders on the phone.
 
 ## route-plan — Edge Function (ADR-027)
 
 `POST /functions/v1/route-plan` with the rider's JWT (`verify_jwt: true`). Checks `route_quota()` first (10/min/rider), then answers from `route_cache` (30 days) or asks the provider, at most once a second per instance, with a User-Agent naming REPSI.
 - `{ "action": "search", "q": "Coimbatore" }` → `{ "places": [{ "label", "lat", "lng" }] }` (≤ 5). Sent when the rider submits, never per keystroke.
-- `{ "action": "route", "from": {lat, lng}, "to": {lat, lng} }` → `{ "routes": [{ "distance_m", "duration_s", "coordinates": [[lng, lat], …] }] }`, up to 3 alternatives, simplified line.
+- `{ "action": "route", "from": {lat, lng}, "to": {lat, lng} }` → `{ "routes": [{ "distance_m", "duration_s", "coordinates": [[lng, lat], …] }] }`, up to 3 alternatives. The line is the road's full shape, thinned so that it stays within 10 m of the road (more on very long routes) with at most 8,000 points (ADR-030).
+- `{ "action": "weather", "points": [{lat, lng}, …] }` (≤ 5) → `{ "points": [{ "lat", "lng", "hours": [{ "at", "temp_c", "wind_mps", "wind_from_deg", "rain_mm", "symbol" }] }] }`. `rain_mm` and `symbol` can be null. The app rounds places to 0.1° (about 11 km) before sending. Cached per place until the time MET Norway gives (`Expires`) (ADR-035).
 - Errors `{ "error": { "code" } }`: `rate_limited` (429), `not_found` (404), `too_far` (> 2 500 km, 400), `disabled` (503), `bad_request`, `upstream` (502), `not_authenticated` (401).
-- Settings (function secrets): `ROUTING_URL` (default `https://routing.openstreetmap.de/routed-bike/route/v1/driving`, FOSSGIS OSRM bike profile), `GEOCODE_URL` (default Nominatim), `ROUTE_PLAN_ENABLED`. Changing them switches provider without an app release.
+- Settings (function secrets): `ROUTING_URL` (default `https://routing.openstreetmap.de/routed-bike/route/v1/driving`, FOSSGIS OSRM bike profile), `GEOCODE_URL` (default Nominatim), `WEATHER_URL` (default MET Norway Locationforecast 2.0 compact), `ROUTE_PLAN_ENABLED`. Changing them switches provider without an app release.
 
 ## garmin — Edge Function (ADR-028), off until Garmin approves REPSI
 
@@ -134,7 +135,9 @@ Body `{ "token": "…", "since": "<cursor of the last answer>" | null }` as `tex
 ```
 `points` are `[lat, lng, time in ms, accuracy in m]` since the cursor. `name`, the numbers and the trail are left out when the rider turned them off; without the trail only the latest position is sent. `seen_at` is the last time the phone was in touch. A link that ends with its ride says `finished`, without a place, for ten minutes and then stops existing.
 
-## sos — `POST /functions/v1/sos`
+## sos — `POST /functions/v1/sos` (**not built**)
+
+SOS works on the phone: the app opens the SMS app with the message filled in (ADR-032). This is the design for sending from our server, should REPSI get an SMS provider (ADR-010).
 
 | action | body | effect |
 |---|---|---|
@@ -142,7 +145,7 @@ Body `{ "token": "…", "since": "<cursor of the last answer>" | null }` as `tex
 | `cancel` | `{ sos_id }` | mark cancelled, send "false alarm" SMS if already sent |
 | `resolve` | `{ sos_id }` | mark resolved, revoke SOS share |
 
-App applies the 10 s countdown before calling `trigger`. If offline: app falls back to opening the native SMS composer prefilled with coordinates (user presses send — OS requirement).
+App applies a 10 s countdown before calling `trigger`. If offline, the SMS app stays the way.
 
 ## discovery-tick (internal, planned for Stage 8)
 

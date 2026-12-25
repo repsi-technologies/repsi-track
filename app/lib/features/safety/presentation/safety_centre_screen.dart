@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:url_launcher/url_launcher.dart';
@@ -7,14 +6,12 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/buttons.dart';
 import '../../../core/widgets/cards.dart';
-import '../../../core/widgets/hold_button.dart';
 import '../../../core/widgets/states.dart';
 import '../application/contacts_providers.dart';
 import '../domain/emergency_contact.dart';
+import 'sos_panel.dart';
 
-/// Safety centre. Emergency contacts are real (Supabase). The SOS hold
-/// button calls 112 (India's single emergency number) via the dialer; SOS
-/// alerts to contacts arrive in Stage 7.
+/// SOS, the rider's emergency contacts and the numbers to call in India.
 class SafetyCentreScreen extends ConsumerWidget {
   const SafetyCentreScreen({super.key});
 
@@ -32,24 +29,7 @@ class SafetyCentreScreen extends ConsumerWidget {
         padding: const EdgeInsets.all(AppSpacing.page),
         children: [
           const SizedBox(height: AppSpacing.lg),
-          HoldToConfirmButton(
-            label: 'SOS',
-            icon: Icons.call_rounded,
-            color: AppColors.danger,
-            size: 200,
-            holdDuration: const Duration(seconds: 2),
-            caption: 'Hold for 2 seconds to call 112',
-            onConfirmed: () {
-              HapticFeedback.heavyImpact();
-              _call('112');
-            },
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Text(
-            'Opens your phone\'s dialer with the emergency number. It doesn\'t alert your contacts yet.',
-            style: t.bodySmall,
-            textAlign: TextAlign.center,
-          ),
+          const SosPanel(),
           const SizedBox(height: AppSpacing.section),
           SectionHeader(
             title: 'Emergency contacts',
@@ -68,7 +48,7 @@ class SafetyCentreScreen extends ConsumerWidget {
             ),
             data: (list) => list.isEmpty
                 ? Text(
-                    'Keep up to 5 people here, so you can call them in one tap.',
+                    'Add up to 5 people. SOS writes them a message with your place.',
                     style: t.bodyMedium,
                   )
                 : DividedColumn(

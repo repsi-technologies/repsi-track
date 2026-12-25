@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/di/providers.dart';
 import 'core/routing/router.dart';
 import 'core/theme/app_theme.dart';
 import 'features/groups/application/auto_join_controller.dart';
@@ -8,9 +9,15 @@ import 'features/groups/application/invite_links.dart';
 import 'features/groups/presentation/join_group_screen.dart';
 import 'features/profile/application/profile_providers.dart';
 import 'features/rides/application/network_status.dart';
+import 'features/routes/application/route_follow.dart';
+import 'features/routes/application/routes_providers.dart';
+import 'features/safety/application/contacts_providers.dart';
+import 'features/safety/application/ride_watch.dart';
+import 'features/safety/presentation/crash_guard.dart';
 import 'features/sharing/application/share_controller.dart';
 import 'features/sync/application/sync_controller.dart';
 import 'features/tracking/application/tracking_providers.dart';
+import 'features/voice/application/voice_providers.dart';
 
 class RepsiApp extends ConsumerWidget {
   const RepsiApp({super.key});
@@ -25,6 +32,16 @@ class RepsiApp extends ConsumerWidget {
     // Keeps a live link up to date, whatever screen is open.
     ref.listen(shareControllerProvider, (_, _) {});
     ref.listen(rideForegroundProvider, (_, _) {});
+    // Route, voice and safety checks go on with the screen off.
+    ref.listen(routeFollowProvider, (_, _) {});
+    ref.listen(voiceUpdatesProvider, (_, _) {});
+    ref.listen(rideWatchProvider, (_, _) {});
+    // Signed out or deleted: these copies on the phone go too.
+    ref.listen(currentUserIdProvider, (_, user) {
+      if (user != null) return;
+      ref.read(contactsCacheProvider).clear();
+      ref.read(journeyCacheProvider).clear();
+    });
     // The profile couldn't load without internet: get it now.
     ref.listen(networkStatusProvider, (_, net) {
       if ((net.value?.online ?? false) &&
@@ -42,6 +59,7 @@ class RepsiApp extends ConsumerWidget {
       theme: AppTheme.dark(),
       themeMode: ThemeMode.dark,
       routerConfig: ref.watch(routerProvider),
+      builder: (_, child) => CrashGuard(child: child!),
     );
   }
 }

@@ -122,6 +122,7 @@ class RepsiMap extends ConsumerStatefulWidget {
     this.riderPadding = const EdgeInsets.all(64),
     this.onRiderTap,
     this.otherLines = const [],
+    this.styleJson,
     this.heat = const [],
     this.heatRadiusM = 120,
   });
@@ -153,6 +154,9 @@ class RepsiMap extends ConsumerStatefulWidget {
   /// Lines drawn in grey under [route]: other ways the rider could go.
   final List<List<GeoPoint>> otherLines;
 
+  /// A style to draw instead of the usual one: a map saved on the phone.
+  final String? styleJson;
+
   /// Where riders go most (ADR-027). White, never orange: nothing is live.
   final List<MapHeatCell> heat;
   final double heatRadiusM;
@@ -179,6 +183,12 @@ class _RepsiMapState extends ConsumerState<RepsiMap> {
   static final _jumpColor = AppColors.flame.withValues(alpha: 0.6);
 
   static LatLng _ll(GeoPoint p) => LatLng(p.lat, p.lng);
+
+  /// The ride screen repaints every second; a route of thousands of points
+  /// is converted once.
+  static final _converted = Expando<List<LatLng>>();
+  static List<LatLng> _line(List<GeoPoint> l) =>
+      _converted[l] ??= [for (final p in l) _ll(p)];
 
   @override
   void didChangeDependencies() {
@@ -340,7 +350,7 @@ class _RepsiMapState extends ConsumerState<RepsiMap> {
             for (final l in widget.otherLines)
               if (l.length > 1)
                 Polyline(
-                  points: l.map(_ll).toList(),
+                  points: _line(l),
                   strokeWidth: 4,
                   color: AppColors.textMuted,
                   borderStrokeWidth: 1.5,
@@ -381,7 +391,9 @@ class _RepsiMapState extends ConsumerState<RepsiMap> {
         children: [
           if (vector)
             MapigradeLayer(
-              style: _style,
+              style: widget.styleJson == null
+                  ? _style
+                  : StyleSource.json(widget.styleJson!),
               defaultUserAgent: MapTileSource.userAgent,
               onError: _onVectorError,
               metrics: _metrics,

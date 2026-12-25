@@ -43,7 +43,7 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -62,6 +62,8 @@ class AppDatabase extends _$AppDatabase {
       if (from < 6) {
         await m.addColumn(localRides, localRides.bikeId);
         await m.createTable(localBikes);
+      } else if (from < 7) {
+        await m.addColumn(localBikes, localBikes.serviceJson);
       }
     },
     beforeOpen: (details) async {

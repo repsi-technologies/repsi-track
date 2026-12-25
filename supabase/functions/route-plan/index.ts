@@ -7,7 +7,9 @@
 // app update:
 //   - place search: Nominatim (GEOCODE_URL), on submit only;
 //   - cycling routes: OSRM with the bike profile (ROUTING_URL), by default
-//     FOSSGIS's public server.
+//     FOSSGIS's public server;
+//   - wind and weather: MET Norway (WEATHER_URL), which wants apps to go
+//     through a server of their own and to wait for the Expires time.
 // Both URLs are settings, so a self-hosted OSRM/Valhalla or a paid
 // provider replaces them without a release. ROUTE_PLAN_ENABLED=false
 // switches the planner off ("disabled").
@@ -15,6 +17,9 @@
 // Body (JSON): {action: "search", q} → {places: [{label, lat, lng}]}
 //              {action: "route", from: {lat, lng}, to: {lat, lng}}
 //                → {routes: [{distance_m, duration_s, coordinates: [[lng, lat]…]}]}
+//              {action: "weather", points: [{lat, lng}…]} (at most 5, rounded
+//                to 0.1°) → {points: [{lat, lng, hours: [{at, temp_c, wind_mps,
+//                wind_from_deg, rain_mm, symbol}…]}]}, the next 24 hours
 // Errors: {error: {code}} with rate_limited, not_found, too_far, disabled,
 // bad_request, upstream.
 
@@ -26,6 +31,8 @@ const ROUTING = Deno.env.get("ROUTING_URL") ??
   "https://routing.openstreetmap.de/routed-bike/route/v1/driving";
 const GEOCODE = Deno.env.get("GEOCODE_URL") ??
   "https://nominatim.openstreetmap.org/search";
+const WEATHER = Deno.env.get("WEATHER_URL") ??
+  "https://api.met.no/weatherapi/locationforecast/2.0/compact";
 const UA = "RepsiTrack/1.0 (+https://track.repsi.app; support@repsi.app)";
 const MAX_KM = 2500;
 
@@ -113,13 +120,85 @@ async function search(q: string) {
   return body;
 }
 
+// The same line with fewer points, never further than [m] metres from the
+// original (Douglas-Peucker). Riders follow it on the map, so it has to stay
+// on the road.
+function simplify(line: number[][], m: number): number[][] {
+  if (line.length < 3) return line;
+  const ky = 110540;
+  const keep = new Uint8Array(line.length);
+  keep[0] = keep[line.length - 1] = 1;
+  const todo: [number, number][] = [[0, line.length - 1]];
+  while (todo.length) {
+    const [a, b] = todo.pop()!;
+    const kx = 111320 * Math.cos((line[a][1] * Math.PI) / 180);
+    const dx = (line[b][0] - line[a][0]) * kx, dy = (line[b][1] - line[a][1]) * ky;
+    const len2 = dx * dx + dy * dy;
+    let far = 0, at = -1;
+    for (let i = a + 1; i < b; i++) {
+      const px = (line[i][0] - line[a][0]) * kx, py = (line[i][1] - line[a][1]) * ky;
+      const t = len2 ? Math.min(1, Math.max(0, (px * dx + py * dy) / len2)) : 0;
+      const d = Math.hypot(px - t * dx, py - t * dy);
+      if (d > far) [far, at] = [d, i];
+    }
+    if (far > m) {
+      keep[at] = 1;
+      todo.push([a, at], [at, b]);
+    }
+  }
+  return line.filter((_, i) => keep[i]);
+}
+
+// 10 m from the road, and further only where a long route has too many points.
+function thin(line: number[][]): number[][] {
+  let m = 10, out = simplify(line, m);
+  while (out.length > 8000) out = simplify(line, m *= 2);
+  return out;
+}
+
+type Step = {
+  time: string;
+  data: {
+    instant: { details: Record<string, number> };
+    next_1_hours?: { summary?: { symbol_code?: string }; details?: { precipitation_amount?: number } };
+  };
+};
+
+// One place, rounded to 0.1° (about 11 km): enough for a forecast, and too
+// rough to say where a rider is.
+async function weatherAt(p: { lat: number; lng: number }) {
+  const lat = p.lat.toFixed(1), lng = p.lng.toFixed(1);
+  const key = `w:${lat},${lng}`;
+  const hit = await cached(key) as { expires: string; hours: unknown[] } | null;
+  if (hit && Date.parse(hit.expires) > Date.now()) {
+    return { lat: Number(lat), lng: Number(lng), hours: hit.hours };
+  }
+  await polite("weather");
+  const r = await fetch(`${WEATHER}?lat=${lat}&lon=${lng}`, { headers: { "User-Agent": UA } });
+  if (!r.ok) throw new Error(`weather ${r.status}`);
+  const res = await r.json() as { properties: { timeseries: Step[] } };
+  const hours = res.properties.timeseries.slice(0, 24).map((s) => ({
+    at: s.time,
+    temp_c: s.data.instant.details.air_temperature,
+    wind_mps: s.data.instant.details.wind_speed,
+    wind_from_deg: s.data.instant.details.wind_from_direction,
+    rain_mm: s.data.next_1_hours?.details?.precipitation_amount ?? null,
+    symbol: s.data.next_1_hours?.summary?.symbol_code ?? null,
+  }));
+  const until = Date.parse(r.headers.get("expires") ?? "") || 0;
+  const expires = new Date(Math.max(until, Date.now() + 36e5)).toISOString();
+  await store(key, { expires, hours });
+  return { lat: Number(lat), lng: Number(lng), hours };
+}
+
 async function route(from: { lat: number; lng: number }, to: { lat: number; lng: number }) {
   const c = (p: { lat: number; lng: number }) => `${p.lng.toFixed(5)},${p.lat.toFixed(5)}`;
-  const key = `r:${c(from)};${c(to)}`;
+  // "r2": lines close to the road; "r:" had rough ones.
+  const key = `r2:${c(from)};${c(to)}`;
   const hit = await cached(key);
   if (hit) return hit;
   await polite("routing");
-  const u = `${ROUTING}/${c(from)};${c(to)}?overview=simplified&geometries=geojson&alternatives=3`;
+  const u = `${ROUTING}/${c(from)};${c(to)}?overview=full&geometries=geojson&alternatives=3`;
   const r = await fetch(u, { headers: { "User-Agent": UA } });
   if (!r.ok) throw new Error(`routing ${r.status}`);
   const res = await r.json() as {
@@ -130,7 +209,7 @@ async function route(from: { lat: number; lng: number }, to: { lat: number; lng:
     routes: (res.routes ?? []).map((x) => ({
       distance_m: x.distance,
       duration_s: x.duration,
-      coordinates: x.geometry.coordinates.map(([lng, lat]) => [
+      coordinates: thin(x.geometry.coordinates).map(([lng, lat]) => [
         Math.round(lng * 1e5) / 1e5,
         Math.round(lat * 1e5) / 1e5,
       ]),
@@ -172,6 +251,15 @@ Deno.serve(async (req) => {
       const r = await route(body.from, body.to) as { routes: unknown[] };
       if (!r.routes.length) return refuse(404, "not_found");
       return reply(200, r);
+    }
+    if (body.action === "weather") {
+      const pts = body.points;
+      if (!Array.isArray(pts) || !pts.length || pts.length > 5 || !pts.every(point)) {
+        return refuse(400, "bad_request");
+      }
+      const points = [];
+      for (const p of pts) points.push(await weatherAt(p));
+      return reply(200, { points });
     }
     return refuse(400, "bad_request");
   } catch (e) {

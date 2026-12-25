@@ -6,6 +6,7 @@ import 'package:repsi_track/core/db/app_database.dart';
 import 'package:repsi_track/core/theme/app_theme.dart';
 import 'package:repsi_track/features/bikes/data/bike_store.dart';
 import 'package:repsi_track/features/bikes/domain/bike.dart';
+import 'package:repsi_track/features/bikes/domain/bike_service.dart';
 import 'package:repsi_track/features/bikes/presentation/bike_art.dart';
 import 'package:repsi_track/features/sync/data/sync_queue.dart';
 import 'package:repsi_track/features/tracking/data/local_ride_store.dart';
@@ -221,5 +222,95 @@ void main() {
     expect(r.title, 'Named');
     expect(r.bikeId, isNull);
     expect(await old.select(old.localBikes).get(), isEmpty);
+  });
+
+  group('service reminders', () {
+    RemoteBike server({String? service, bool takes = true}) => RemoteBike(
+      id: 'a',
+      type: 'road',
+      brand: '',
+      model: '',
+      nickname: 'server',
+      isDefault: true,
+      createdAt: t0,
+      updatedAt: t0,
+      serviceJson: service,
+      takesService: takes,
+    );
+    final plan = const ServicePlan().change(
+      ServiceKind.lube,
+      ServiceRule(everyKm: 300, doneAt: t0),
+    );
+
+    test('count the km since each job was done', () {
+      final s = {
+        for (final x in serviceStatus(plan, [
+          (t0.subtract(const Duration(days: 1)), 900000.0),
+          (t0.add(const Duration(days: 1)), 299000.0),
+        ]))
+          x.kind: x,
+      };
+      expect(s[ServiceKind.lube]!.sinceM, 299000);
+      expect(s[ServiceKind.lube]!.due, isFalse);
+      expect(s[ServiceKind.brakes]!.sinceM, 1199000);
+      expect(s[ServiceKind.brakes]!.due, isTrue);
+      final off = serviceStatus(
+        plan.change(
+          ServiceKind.brakes,
+          const ServiceRule(everyKm: 1000, on: false),
+        ),
+        [(t0, 5000000.0)],
+      );
+      expect(off.firstWhere((x) => x.kind == ServiceKind.brakes).due, isFalse);
+    });
+
+    test('kept as JSON; odd data falls back to the usual ones', () {
+      final back = ServicePlan.parse(plan.toJson());
+      expect(back[ServiceKind.lube].everyKm, 300);
+      expect(back[ServiceKind.lube].doneAt, t0);
+      expect(back[ServiceKind.tyres].everyKm, 4000);
+      for (final odd in ['', '[]', '{"lube": 3}', '{"lube": {"on": "x"}}']) {
+        expect(ServicePlan.parse(odd)[ServiceKind.lube].everyKm, 250);
+      }
+    });
+
+    test('editing the bike keeps them, and they wait for upload', () async {
+      await store.save('u1', const Bike(id: 'a', type: BikeKind.road), t0);
+      await store.markClean('a', t0);
+      await store.saveService('a', plan, t0.add(const Duration(seconds: 1)));
+      expect((await live()).single.dirty, isTrue);
+      await store.save(
+        'u1',
+        const Bike(id: 'a', type: BikeKind.road, nickname: 'Red'),
+        t0.add(const Duration(seconds: 2)),
+      );
+      final b = bikeFromLocal((await live()).single);
+      expect(b.nickname, 'Red');
+      expect(b.service[ServiceKind.lube].everyKm, 300);
+    });
+
+    test(
+      'a server without them never wipes them; a new one gets them',
+      () async {
+        await store.save('u1', const Bike(id: 'a', type: BikeKind.road), t0);
+        await store.saveService('a', plan, t0);
+        await store.markClean('a', (await live()).single.updatedAt);
+        expect((await live()).single.dirty, isFalse);
+        await store.merge('u1', [server(takes: false)]);
+        var b = (await live()).single;
+        expect(b.nickname, 'server');
+        expect(b.serviceJson, plan.toJson());
+        expect(b.dirty, isFalse);
+        await store.merge('u1', [server()]);
+        b = (await live()).single;
+        expect(b.serviceJson, plan.toJson());
+        expect(b.dirty, isTrue, reason: 'sent now that the server takes them');
+        await store.markClean('a', b.updatedAt);
+        await store.merge('u1', [server(service: '{"lube":{"every_km":200}}')]);
+        b = (await live()).single;
+        expect(bikeFromLocal(b).service[ServiceKind.lube].everyKm, 200);
+        expect(b.dirty, isFalse);
+      },
+    );
   });
 }

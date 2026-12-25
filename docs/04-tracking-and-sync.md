@@ -35,6 +35,7 @@ State is persisted in Drift (`local_rides.status`) on every transition, so a kil
 - `UIBackgroundModes: location`; `NSLocationWhenInUseUsageDescription`.
 - `CLLocationManager`: `allowsBackgroundLocationUpdates = true`, `showsBackgroundLocationIndicator = true`, `pausesLocationUpdatesAutomatically = false`, `activityType = .fitness`, `desiredAccuracy = kCLLocationAccuracyBest`.
 - If the app is terminated by the user, iOS stops updates; on relaunch, recovery offers to resume.
+- `UIBackgroundModes: audio` is there for spoken updates only (ADR-031): without it iOS cuts the voice when the screen is off. It isn't used to keep the app alive. Not yet tried on an iPhone.
 
 ### Website (ADR-024)
 - `BrowserLocationProvider` uses the browser's location API. It records only while the page is on screen: a browser stops GPS when the phone locks or another app is in front, and a website can't change that. The start screen says so.
@@ -106,6 +107,14 @@ Rides of many days that end up as evidence (ADR-022). Same engine, with these di
 
 For all rides, the Android service now holds a wake lock (`enableWakeLock`), so fixes are stored while the phone dozes, and the pre-ride check warns when battery saving may stop the recording. Neither can stop a phone maker's own app killer, and after a reboot the rider has to open the app.
 
+## During a ride: route, voice, long stop, crash check
+
+These read the recorder's state (`RideRecorder`) and never write to it, so a fault in one of them can't stop a recording. `app.dart` keeps them alive, so they also work on other screens and with the screen off.
+
+- **Route (ADR-030):** `RouteFollower` finds the rider on the planned line. Allowed distance from the line: 15 % of the line's average segment, between 60 m and 1,500 m (old journeys have a coarse line), plus the GPS accuracy up to 50 m. *Off the route* after 15 s outside it; *arrived* within 60 m of the end. On roads the route uses twice, the search stays near the furthest point reached, and going back costs more than going on. The followed route is kept in the phone's settings, so it survives a killed app.
+- **Voice (ADR-031):** speaks once per mark, never while paused.
+- **Long stop and crash check (ADR-032):** looked at every 5 s while recording. A crash is a knock of 60 m/s² or more within 8 s of riding at 14 km/h or faster, then 30 s without moving (the first 8 s don't count). Asks for 30 s, then asks for help out loud every 15 s for 5 minutes, or until the rider answers or moves on. A notification goes with it for when the screen is off.
+
 ## Local storage (Drift)
 
 ```
@@ -121,6 +130,8 @@ Write discipline: one transaction per accepted point (or 1-second micro-batch), 
 `local_shares` (schema v3) holds the rider's live link: its secret, what it shows, which ride it follows, and whether the server knows its latest state. The secret stays on the phone.
 
 `local_rides.attempt` and `local_log_entries` (schema v4) belong to record attempts (ADR-022); the log is not uploaded.
+
+`local_bikes.service_json` (schema v7) holds the service reminders the rider changed (ADR-033). Emergency contacts and journeys are kept in the phone's settings for use without internet, and removed at sign-out. Saved maps are plain files in the app's own folder.
 
 `local_rides.pauses_json` (schema v2) stores pauses as `[[startMs, endMs|null], …]` so elapsed time and paused gaps survive a killed app. `summary_json` uses the `public.rides` column names. Discarding a ride sets `status = discarded` and keeps its points; the sync worker (Stage 5) reports the discard and only then may they be purged.
 

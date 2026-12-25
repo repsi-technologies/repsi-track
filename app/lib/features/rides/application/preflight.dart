@@ -234,8 +234,12 @@ class RideOptions {
     this.keepScreenOn = true,
     this.attempt,
     this.bikeId,
+    this.journeyId,
   });
   final bool discovery;
+
+  /// The journey whose route this ride follows; null for none.
+  final String? journeyId;
 
   /// The bike picked for this ride; null = the default bike. `''` = none.
   final String? bikeId;
@@ -249,7 +253,9 @@ class RideOptions {
     bool? keepScreenOn,
     String? Function()? attempt,
     String? Function()? bikeId,
+    String? Function()? journeyId,
   }) => RideOptions(
+    journeyId: journeyId == null ? this.journeyId : journeyId(),
     attempt: attempt == null ? this.attempt : attempt(),
     bikeId: bikeId == null ? this.bikeId : bikeId(),
     discovery: discovery ?? this.discovery,

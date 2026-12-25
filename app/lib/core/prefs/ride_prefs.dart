@@ -8,11 +8,22 @@ final _log = Logger('prefs');
 
 /// Choices kept on this phone between rides.
 class RidePrefs {
-  const RidePrefs({this.autoPause = true, this.weeklyGoalKm});
+  const RidePrefs({
+    this.autoPause = true,
+    this.weeklyGoalKm,
+    this.voiceEveryKm,
+    this.longStopMin = 20,
+    this.crashCheck = false,
+  });
 
   factory RidePrefs.fromJson(Map<String, dynamic> j) => RidePrefs(
     autoPause: j['auto_pause'] as bool? ?? true,
     weeklyGoalKm: (j['weekly_goal_km'] as num?)?.toInt(),
+    voiceEveryKm: (j['voice_every_km'] as num?)?.toInt(),
+    longStopMin: j.containsKey('long_stop_min')
+        ? (j['long_stop_min'] as num?)?.toInt()
+        : 20,
+    crashCheck: j['crash_check'] as bool? ?? false,
   );
 
   /// The ride clock stops while the rider stands still.
@@ -21,16 +32,36 @@ class RidePrefs {
   /// Null: no goal.
   final int? weeklyGoalKm;
 
+  /// Speaks the numbers every so many kilometres. Null: silent.
+  final int? voiceEveryKm;
+
+  /// Asks "all OK?" after standing still this long. Null: never.
+  final int? longStopMin;
+
+  /// Watches for a hard knock followed by standing still. Off by default.
+  final bool crashCheck;
+
   Map<String, Object?> toJson() => {
     'auto_pause': autoPause,
     'weekly_goal_km': weeklyGoalKm,
+    'voice_every_km': voiceEveryKm,
+    'long_stop_min': longStopMin,
+    'crash_check': crashCheck,
   };
 
-  RidePrefs copyWith({bool? autoPause, int? Function()? weeklyGoalKm}) =>
-      RidePrefs(
-        autoPause: autoPause ?? this.autoPause,
-        weeklyGoalKm: weeklyGoalKm == null ? this.weeklyGoalKm : weeklyGoalKm(),
-      );
+  RidePrefs copyWith({
+    bool? autoPause,
+    int? Function()? weeklyGoalKm,
+    int? Function()? voiceEveryKm,
+    int? Function()? longStopMin,
+    bool? crashCheck,
+  }) => RidePrefs(
+    autoPause: autoPause ?? this.autoPause,
+    weeklyGoalKm: weeklyGoalKm == null ? this.weeklyGoalKm : weeklyGoalKm(),
+    voiceEveryKm: voiceEveryKm == null ? this.voiceEveryKm : voiceEveryKm(),
+    longStopMin: longStopMin == null ? this.longStopMin : longStopMin(),
+    crashCheck: crashCheck ?? this.crashCheck,
+  );
 }
 
 final ridePrefsProvider = NotifierProvider<RidePrefsNotifier, RidePrefs>(

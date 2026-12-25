@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'bike_service.dart';
+
 /// Kinds of bike a rider can add (ADR-026). The order is the order of the
 /// picker: road bikes first.
 enum BikeKind {
@@ -33,6 +35,7 @@ class Bike {
     this.nickname = '',
     this.photo,
     this.isDefault = false,
+    this.service = const ServicePlan(),
   });
 
   final String id;
@@ -44,6 +47,9 @@ class Bike {
   /// The rider's own photo (JPEG); null shows the built-in drawing.
   final Uint8List? photo;
   final bool isDefault;
+
+  /// Changed through `BikeController.saveService`, not with the other fields.
+  final ServicePlan service;
 
   static const maxText = 40;
 

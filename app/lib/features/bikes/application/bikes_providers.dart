@@ -10,6 +10,7 @@ import '../../rides/application/rides_providers.dart';
 import '../data/bike_store.dart';
 import '../data/bike_sync.dart';
 import '../domain/bike.dart';
+import '../domain/bike_service.dart';
 
 final _log = Logger('bikes');
 
@@ -68,6 +69,28 @@ final metresPerBikeProvider = Provider<Map<String, double>>((ref) {
   return metresPerBike([for (final r in rides) (r.bikeId, r.distanceM)]);
 });
 
+/// Every reminder of a bike, counted from the ride history (ADR-033).
+final bikeServiceProvider = Provider.family<List<ServiceStatus>, String>((
+  ref,
+  id,
+) {
+  final bike = ref.watch(bikeByIdProvider(id));
+  if (bike == null) return const [];
+  final rides = ref.watch(rideHistoryProvider).value ?? const [];
+  return serviceStatus(bike.service, [
+    for (final r in rides)
+      if (r.bikeId == id) (r.startedAt, r.distanceM),
+  ]);
+});
+
+/// What a bike needs now: "Oil the chain", or null.
+final bikeDueProvider = Provider.family<String?, String>((ref, id) {
+  final due = ref.watch(bikeServiceProvider(id)).where((s) => s.due).toList();
+  if (due.isEmpty) return null;
+  final more = due.length - 1;
+  return more == 0 ? due.first.kind.label : '${due.first.kind.label}, +$more';
+});
+
 final bikeControllerProvider = Provider<BikeController>(BikeController.new);
 
 /// Changes to the garage. Every change lands on this phone first and goes
@@ -97,6 +120,12 @@ class BikeController {
       photo: photo,
       removePhoto: removePhoto,
     );
+    unawaited(sync());
+  }
+
+  Future<void> saveService(String id, ServicePlan plan) async {
+    if (_user == null) return;
+    await _store.saveService(id, plan, _now());
     unawaited(sync());
   }
 

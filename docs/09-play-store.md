@@ -40,7 +40,7 @@ If you did take Google's key, do the last two steps with the fingerprints from t
 | Foreground service | Type *location*. "Records the route of a bike ride that the rider starts with a button and finishes with a button, with the screen off too. A notification shows the whole time. If it stops, part of the ride is missing." + video |
 | Account deletion | In the app: Profile → Settings → Privacy → Delete account. Web: `https://track.repsi.app/delete-account/` |
 
-The app doesn't ask for background location ("Allow all the time"), so that declaration isn't needed.
+The app doesn't ask for background location ("Allow all the time"), so that declaration isn't needed. It doesn't ask for `SEND_SMS` either: the SOS message opens the rider's SMS app (ADR-032).
 
 **Video for the foreground service** (about 40 s, unlisted on YouTube, recorded on a real phone): open the app → Start ride → the location question → ride screen → lock the phone → the notification on the lock screen → unlock → Finish.
 
@@ -57,6 +57,8 @@ Encrypted in transit: yes. Users can ask for deletion: yes. Nothing is sold or u
 | Other info: weight, experience, type of bike | yes | yes | App functionality |
 | Contacts: emergency contacts typed in | yes | yes | App functionality |
 | Health info: heart rate | no, it stays on the phone | | |
+| Approximate location: weather (rounded to about 11 km) | yes, not kept with the rider | yes | App functionality |
+| Motion sensor: crash check | no, it stays on the phone | | |
 | Fitness info: rides, distance, calories | yes | no | App functionality |
 | Other user content: group names, reports | yes | yes | App functionality, safety |
 
@@ -90,7 +92,15 @@ Encrypted in transit: yes. Users can ask for deletion: yes. Nothing is sold or u
 >
 > Recording with the screen off uses battery. Some phones stop apps in the background: allow unrestricted battery use for REPSI TRACK before a long ride.
 
-Don't add SOS alerts to contacts, crash detection or finding nearby riders: they aren't built.
+After this version is on Play and the field tests pass, you can add:
+
+> FOLLOW YOUR ROUTE
+> See your planned route on the ride map, the km to go, and a warning when you leave it. Save the map before you go where there is no signal.
+>
+> SOS MESSAGE
+> Hold SOS and your SMS app opens with your contacts and your place filled in. You press send.
+
+Don't say that the app alerts anyone by itself, don't mention crash detection (a trial, ADR-032) and don't mention finding nearby riders (not built).
 
 **Pictures:** icon `design/play/icon-512.png`, banner `design/play/feature-1024x500.png`, at least 2 phone screenshots (4 or more at 1080 px or wider is better). Take them on a real phone, without other people's names or a home address.
 

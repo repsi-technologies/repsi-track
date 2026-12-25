@@ -14,6 +14,12 @@ class EmergencyContact {
     phoneE164: r['phone_e164'] as String,
   );
 
+  Map<String, Object?> toRow() => {
+    'id': id,
+    'name': name,
+    'phone_e164': phoneE164,
+  };
+
   static const maxContacts = 5;
 }
 

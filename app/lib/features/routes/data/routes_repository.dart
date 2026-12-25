@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/models/geo_point.dart';
 import '../domain/journey.dart';
+import '../domain/ride_weather.dart';
 
 const _timeout = Duration(seconds: 25);
 
@@ -82,6 +83,40 @@ class RoutePlannerApi {
           durationS: (r['duration_s'] as num?)?.toDouble() ?? 0,
         ),
     ]..sort((a, b) => a.distanceM.compareTo(b.distanceM));
+  }
+
+  /// The next 24 hours at each of up to five places. Rounded to 0.1° (about
+  /// 11 km) before it leaves the phone: the forecast is no better for a finer
+  /// place, and nobody learns where the rider is.
+  Future<List<List<WeatherHour>>> weather(List<GeoPoint> places) async {
+    double rough(double v) => (v * 10).round() / 10;
+    final asked = <GeoPoint>[];
+    final of = <int>[];
+    for (final p in places) {
+      final r = GeoPoint(rough(p.lat), rough(p.lng));
+      if (!asked.contains(r)) asked.add(r);
+      of.add(asked.indexOf(r));
+    }
+    final data = await _call({
+      'action': 'weather',
+      'points': [
+        for (final p in asked) {'lat': p.lat, 'lng': p.lng},
+      ],
+    });
+    final answers = data['points'] as List<dynamic>? ?? const [];
+    if (answers.length != asked.length) {
+      throw const RoutePlanException('bad_reply');
+    }
+    final hours = [
+      for (final a in answers)
+        [
+          for (final h
+              in (a as Map<String, dynamic>)['hours'] as List<dynamic>? ??
+                  const [])
+            WeatherHour.fromJson(h as Map<String, dynamic>),
+        ],
+    ];
+    return [for (final i in of) hours[i]];
   }
 }
 
@@ -175,24 +210,24 @@ class JourneyRepository {
     return [for (final r in rows) fromRow(r)];
   }
 
-  Future<void> save(Journey j) => _client
-      .from('journeys')
-      .upsert({
-        'id': j.id,
-        'group_id': j.groupId,
-        'name': j.name,
-        'from_label': j.from.label,
-        'from_lat': j.from.point.lat,
-        'from_lng': j.from.point.lng,
-        'to_label': j.to.label,
-        'to_lat': j.to.point.lat,
-        'to_lng': j.to.point.lng,
-        'route_coords': _toCoords(j.route),
-        'distance_m': j.distanceM,
-        'starts_on': _day(j.startsOn),
-        'finish_by': _day(j.finishBy),
-      })
-      .timeout(_timeout);
+  Future<void> save(Journey j) =>
+      _client.from('journeys').upsert(toRow(j)).timeout(_timeout);
+
+  static Map<String, Object?> toRow(Journey j) => {
+    'id': j.id,
+    'group_id': j.groupId,
+    'name': j.name,
+    'from_label': j.from.label,
+    'from_lat': j.from.point.lat,
+    'from_lng': j.from.point.lng,
+    'to_label': j.to.label,
+    'to_lat': j.to.point.lat,
+    'to_lng': j.to.point.lng,
+    'route_coords': _toCoords(j.route),
+    'distance_m': j.distanceM,
+    'starts_on': _day(j.startsOn),
+    'finish_by': _day(j.finishBy),
+  };
 
   /// Ends a journey for good (it leaves the list; rides stay).
   Future<void> end(String id) => _client

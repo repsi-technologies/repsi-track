@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 
 import '../../../core/db/app_database.dart';
 import '../domain/bike.dart';
+import '../domain/bike_service.dart';
 
 /// The rider's bikes on this phone (ADR-026). The garage reads from here,
 /// so it works offline; [BikeSync] brings changes to and from the server.
@@ -54,6 +57,7 @@ class BikeStore {
             photo: Value(photoChanged ? photo : existing?.photo),
             photoPath: Value(photoChanged ? null : existing?.photoPath),
             isDefault: Value(makeDefault),
+            serviceJson: Value(existing?.serviceJson),
             dirty: const Value(true),
             photoDirty: Value(photoChanged || (existing?.photoDirty ?? false)),
             createdAt: existing?.createdAt ?? now,
@@ -61,6 +65,15 @@ class BikeStore {
           ),
         );
   });
+
+  Future<void> saveService(String id, ServicePlan plan, DateTime now) =>
+      (_db.update(_db.localBikes)..where((b) => b.id.equals(id))).write(
+        LocalBikesCompanion(
+          serviceJson: Value(plan.toJson()),
+          dirty: const Value(true),
+          updatedAt: Value(now),
+        ),
+      );
 
   Future<void> setDefault(String userId, String id, DateTime now) =>
       _db.transaction(() async {
@@ -164,7 +177,13 @@ class BikeStore {
                   photo: Value(keepPhoto ? mine.photo : r.photo),
                   photoPath: Value(r.photoPath),
                   isDefault: Value(r.isDefault),
-                  dirty: const Value(false),
+                  serviceJson: Value(r.serviceJson ?? mine?.serviceJson),
+                  // The server doesn't have the reminders yet: send them.
+                  dirty: Value(
+                    r.takesService &&
+                        r.serviceJson == null &&
+                        mine?.serviceJson != null,
+                  ),
                   createdAt: r.createdAt,
                   updatedAt: r.updatedAt,
                 ),
@@ -201,6 +220,8 @@ class RemoteBike {
     required this.updatedAt,
     this.photoPath,
     this.photo,
+    this.serviceJson,
+    this.takesService = false,
   });
 
   final String id;
@@ -213,6 +234,10 @@ class RemoteBike {
   final DateTime updatedAt;
   final String? photoPath;
   final Uint8List? photo;
+  final String? serviceJson;
+
+  /// False on a server from before service reminders (ADR-033).
+  final bool takesService;
 
   factory RemoteBike.fromRow(Map<String, dynamic> r, {Uint8List? photo}) =>
       RemoteBike(
@@ -226,6 +251,8 @@ class RemoteBike {
         updatedAt: DateTime.parse(r['updated_at'] as String).toUtc(),
         photoPath: r['photo_path'] as String?,
         photo: photo,
+        serviceJson: r['service'] == null ? null : jsonEncode(r['service']),
+        takesService: r.containsKey('service'),
       );
 }
 
@@ -238,4 +265,5 @@ Bike bikeFromLocal(LocalBike b) => Bike(
   nickname: b.nickname,
   photo: b.photo,
   isDefault: b.isDefault,
+  service: ServicePlan.parse(b.serviceJson),
 );

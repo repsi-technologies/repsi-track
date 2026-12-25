@@ -83,6 +83,7 @@ class _BikeRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = Theme.of(context).textTheme;
+    final due = ref.watch(bikeDueProvider(bike.id));
     return InkWell(
       onTap: () => context.push(Routes.bikeEdit(bike.id)),
       child: Padding(
@@ -115,6 +116,19 @@ class _BikeRow extends ConsumerWidget {
                       children: [TextSpan(text: ' km', style: t.bodySmall)],
                     ),
                   ),
+                  if (due != null)
+                    InkWell(
+                      onTap: () => context.push(Routes.bikeService(bike.id)),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Text(
+                          due,
+                          style: t.bodySmall?.copyWith(
+                            color: AppColors.warning,
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),

@@ -9,6 +9,7 @@ import 'package:repsi_track/features/routes/presentation/journey_plan_screen.dar
 import 'package:repsi_track/features/routes/presentation/journeys_screen.dart';
 import 'package:repsi_track/features/routes/presentation/popular_routes_screen.dart';
 import 'package:repsi_track/features/bikes/presentation/bike_edit_screen.dart';
+import 'package:repsi_track/features/bikes/presentation/bike_service_screen.dart';
 import 'package:repsi_track/features/bikes/presentation/garage_screen.dart';
 import 'package:repsi_track/core/db/app_database.dart';
 import 'package:repsi_track/core/di/providers.dart';
@@ -107,6 +108,7 @@ void main() {
     'garage': () => const GarageScreen(),
     'add bike': () => const BikeEditScreen(),
     'edit bike': () => const BikeEditScreen(bikeId: 'b1'),
+    'bike service': () => const BikeServiceScreen(bikeId: 'b1'),
     'journeys': () => const JourneysScreen(),
     'journey': () => const JourneyScreen(journeyId: 'j1'),
     'plan a journey': () => const JourneyPlanScreen(),

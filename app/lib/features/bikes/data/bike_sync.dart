@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:logging/logging.dart';
@@ -59,19 +60,30 @@ class BikeSync {
           path = null;
         }
       }
-      await _client
-          .from('bikes')
-          .upsert({
-            'id': b.id,
-            'user_id': userId,
-            'type': b.type,
-            'brand': b.brand,
-            'model': b.model,
-            'nickname': b.nickname,
-            'photo_path': path,
-            'is_default': b.isDefault,
-          })
-          .timeout(_timeout);
+      final row = {
+        'id': b.id,
+        'user_id': userId,
+        'type': b.type,
+        'brand': b.brand,
+        'model': b.model,
+        'nickname': b.nickname,
+        'photo_path': path,
+        'is_default': b.isDefault,
+      };
+      Future<void> send(Map<String, Object?> row) =>
+          _client.from('bikes').upsert(row).timeout(_timeout);
+      if (b.serviceJson == null) {
+        await send(row);
+      } else {
+        try {
+          await send({...row, 'service': jsonDecode(b.serviceJson!)});
+        } on PostgrestException catch (e) {
+          // A server from before service reminders: they stay on this phone,
+          // and go up once it takes them (BikeStore.merge).
+          if (e.code != 'PGRST204') rethrow;
+          await send(row);
+        }
+      }
       await _store.markClean(b.id, b.updatedAt, photoPath: path);
       // Rides uploaded before the bike existed on the server lost the link.
       await _store.requeueRidesOf(b.id);

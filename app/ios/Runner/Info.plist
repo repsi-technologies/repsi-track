@@ -12,8 +12,11 @@
 	<string>REPSI TRACK does not write to Health.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>REPSI TRACK records your route, speed and distance while a ride is active, and shares your position only with your group or people you send a link to.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>If you turn on the crash check, REPSI TRACK notices a hard knock during a ride and asks if you are OK. Nothing is stored or sent.</string>
 	<key>UIBackgroundModes</key>
 	<array>
+		<string>audio</string>
 		<string>location</string>
 		<string>remote-notification</string>
 	</array>

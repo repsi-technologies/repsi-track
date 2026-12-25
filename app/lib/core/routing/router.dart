@@ -11,6 +11,7 @@ import '../../features/routes/presentation/journey_plan_screen.dart';
 import '../../features/routes/presentation/journeys_screen.dart';
 import '../../features/routes/presentation/popular_routes_screen.dart';
 import '../../features/bikes/presentation/bike_edit_screen.dart';
+import '../../features/bikes/presentation/bike_service_screen.dart';
 import '../../features/bikes/presentation/garage_screen.dart';
 import '../../features/auth/application/auth_providers.dart';
 import '../../features/auth/presentation/login_screen.dart';
@@ -80,6 +81,7 @@ abstract final class Routes {
   static const garage = '/garage';
   static const bikeNew = '/garage/new';
   static String bikeEdit(String id) => '/garage/bike/$id';
+  static String bikeService(String id) => '/garage/bike/$id/service';
   static const journeys = '/journeys';
   static const journeyNew = '/journeys/new';
   static String journey(String id) => '/journeys/trip/$id';
@@ -313,6 +315,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/garage/bike/:id',
         builder: (_, s) => ReadableWidth(
           child: BikeEditScreen(bikeId: s.pathParameters['id']!),
+        ),
+      ),
+      GoRoute(
+        path: '/garage/bike/:id/service',
+        builder: (_, s) => ReadableWidth(
+          child: BikeServiceScreen(bikeId: s.pathParameters['id']!),
         ),
       ),
     ],

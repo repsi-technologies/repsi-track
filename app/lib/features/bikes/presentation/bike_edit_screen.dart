@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../core/routing/router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/buttons.dart';
 import '../../../core/widgets/cards.dart';
@@ -185,6 +186,17 @@ class _BikeEditScreenState extends ConsumerState<BikeEditScreen> {
             title: const Text('Default bike'),
             subtitle: const Text('Picked for you when you start a ride'),
           ),
+          if (_existing != null)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Service reminders'),
+              subtitle: Text(
+                ref.watch(bikeDueProvider(_existing.id)) ??
+                    'Chain, brakes, tyres: nothing due',
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => context.push(Routes.bikeService(_existing.id)),
+            ),
           const SizedBox(height: AppSpacing.xxl),
           PrimaryButton(label: 'Save bike', loading: _saving, onPressed: _save),
           if (_existing != null) ...[

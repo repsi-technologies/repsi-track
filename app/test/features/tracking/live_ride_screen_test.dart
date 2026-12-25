@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:repsi_track/core/db/app_database.dart';
@@ -33,7 +34,12 @@ Future<void> settle(WidgetTester t) async {
 /// Live ride screen on a 412×915 phone with fake GPS, an in-memory database
 /// and a controllable clock.
 class LiveHarness {
-  LiveHarness(this.tester, {NetworkStatus? network, BatteryStatus? battery}) {
+  LiveHarness(
+    this.tester, {
+    NetworkStatus? network,
+    BatteryStatus? battery,
+    List<Override> overrides = const [],
+  }) {
     tester.view.physicalSize = const Size(412, 915);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -62,6 +68,7 @@ class LiveHarness {
           (ref) =>
               network == null ? const Stream.empty() : Stream.value(network),
         ),
+        ...overrides,
       ],
     );
     addTearDown(c.dispose);
@@ -99,6 +106,10 @@ class LiveHarness {
 
   Future<void> dispose() async {
     await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+    // The ride outlives the screen, and its checks have a timer.
+    c.dispose();
+    // The database closes its streams on a timer.
     await tester.pump(const Duration(seconds: 1));
   }
 }

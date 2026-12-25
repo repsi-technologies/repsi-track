@@ -24,6 +24,10 @@ import '../../groups/application/auto_join_controller.dart';
 import '../../groups/application/group_live_controller.dart';
 import '../../groups/application/groups_providers.dart';
 import '../../groups/domain/group_models.dart';
+import '../../routes/application/offline_maps.dart';
+import '../../routes/application/route_follow.dart';
+import '../../routes/domain/route_follower.dart';
+import '../../safety/application/ride_watch.dart';
 import '../../sharing/application/share_controller.dart';
 import '../../sharing/presentation/share_link.dart';
 import '../../tracking/application/ride_recorder.dart';
@@ -73,6 +77,9 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
       rideOptionsProvider.select((o) => o.keepScreenOn),
       (_, _) => _syncWake(),
     );
+    ref.listenManual(routeFollowProvider.select((f) => f?.status), (_, now) {
+      if (now == FollowStatus.offRoute) HapticFeedback.heavyImpact();
+    });
     // Android ties "keep on" to the window, and the window may be a new one
     // by the time the rider comes back (docs/04).
     _lifecycle = AppLifecycleListener(onResume: () => _syncWake(force: true));
@@ -372,6 +379,10 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
     final offline =
         real && ref.watch(networkStatusProvider).value?.online == false;
     final options = ref.watch(rideOptionsProvider);
+    final follow = real ? ref.watch(routeFollowProvider) : null;
+    final stoppedSince = real
+        ? ref.watch(rideWatchProvider.select((w) => w.stoppedSince))
+        : null;
     final banners = <Widget>[
       if (!real)
         const PreviewBanner(
@@ -392,6 +403,14 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
           action: rec.phase == RecorderPhase.paused ? 'Resume' : 'Retry',
           onAction: () => _guard(_recorder.retryGps),
           danger: true,
+        )
+      else if (stoppedSince != null)
+        _Notice(
+          icon: Icons.help_outline_rounded,
+          text:
+              'All OK? You stopped at ${Fmt.time(stoppedSince)}. If you need help, use SOS above.',
+          action: 'I\'m OK',
+          onAction: ref.read(rideWatchProvider.notifier).imOk,
         )
       else if (autoJoined != null)
         _Notice(
@@ -455,6 +474,9 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
                     me: ride.position,
                     follow: true,
                     start: ride.route.start,
+                    otherLines: [if (follow != null) follow.route.points],
+                    finish: follow?.route.points.last,
+                    styleJson: ref.watch(offlineStyleProvider).value,
                     riders: [
                       for (final m in members)
                         if (m.position != null)
@@ -518,6 +540,15 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
                               ),
                             ],
                           ),
+                          if (follow != null) ...[
+                            const SizedBox(height: AppSpacing.sm),
+                            _FollowBar(
+                              follow: follow,
+                              onStop: ref
+                                  .read(routeFollowProvider.notifier)
+                                  .stop,
+                            ),
+                          ],
                           for (final b in banners) ...[
                             const SizedBox(height: AppSpacing.sm),
                             b,
@@ -593,6 +624,76 @@ class _Notice extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// Where the rider is on the route they follow (ADR-030).
+class _FollowBar extends StatelessWidget {
+  const _FollowBar({required this.follow, required this.onStop});
+  final FollowState follow;
+  final VoidCallback onStop;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final to = follow.route.destination;
+    final away = follow.awayM == null ? null : Fmt.metres(follow.awayM!);
+    final off = follow.status == FollowStatus.offRoute;
+    final (big, small) = switch (follow.status) {
+      FollowStatus.approaching => (
+        away == null ? 'Route to $to' : 'Route is $away away',
+        away == null ? 'Waiting for GPS' : 'To $to',
+      ),
+      FollowStatus.onRoute => (
+        '${Fmt.km(follow.remainingM)} km to go',
+        'To $to',
+      ),
+      FollowStatus.offRoute => ('Off the route', 'It is $away away'),
+      FollowStatus.arrived => ('You have arrived', to),
+    };
+    return Container(
+      padding: const EdgeInsets.fromLTRB(AppSpacing.md, 6, 0, 6),
+      decoration: BoxDecoration(
+        color: AppColors.ink,
+        borderRadius: BorderRadius.circular(AppSpacing.radius),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            off ? Icons.wrong_location_outlined : Icons.route_rounded,
+            size: 22,
+            color: off ? AppColors.warning : AppColors.text,
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  big,
+                  style: t.titleSmall?.copyWith(
+                    color: off ? AppColors.warning : AppColors.text,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  small,
+                  style: t.bodySmall,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Stop following the route',
+            icon: const Icon(Icons.close_rounded, size: 20),
+            onPressed: onStop,
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _StatusStrip extends StatelessWidget {

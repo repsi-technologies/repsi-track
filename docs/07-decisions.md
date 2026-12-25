@@ -56,6 +56,7 @@ Amended 2026-12-19: **the main map is now drawn on the device from vector data.*
 
 ## ADR-010 SMS provider for SOS — Proposed
 MSG91 (India, DLT-friendly) vs Twilio (global, simpler setup, pricier in India). Needed by Stage 9. Until then SOS uses push + native SMS composer fallback.
+Amended 2026-12-25: SOS shipped without a provider (ADR-032): the rider sends the SMS from their own phone. A provider is only needed for messages that go out by themselves, for example after a crash nobody answers. That stays open: it costs money, needs DLT registration in India and somebody to answer for it.
 
 ## ADR-011 Firebase scope — Accepted
 FCM (required for push) + Crashlytics. Firebase Analytics deferred (not needed for an MVP; adds consent work).
@@ -231,3 +232,42 @@ Riders with a Galaxy Watch asked for the same as Garmin riders. What Samsung all
 - **Packages:** `xml` (GPX) and `archive` (zip), both pure Dart, all platforms, maintained, and already in the build through other packages.
 - **To get automatic rides** the owner requests a partnership at developer.samsung.com → Health Data SDK (package name and signing SHA-256), then it needs a Kotlin bridge. Not started.
 - **Not verified:** a file from a real Samsung phone, and Samsung Health's heart rate on a real phone. The tests use files built by hand.
+
+## ADR-030 Following a route during a ride — Accepted (2026-12-25)
+Riders plan a journey but couldn't see it while riding.
+- **What it does:** the planned line on the live map, km to go, a finish flag, and a warning when the rider leaves the route, with the distance back to it. Picked on the start screen or with *Ride this route* on a journey.
+- **No turn-by-turn.** OSRM can give the steps, but wrong directions on a bike are worse than none, and rerouting needs internet. The line on the map is honest about what we know.
+- **Works without internet:** the journey and its line are kept on the phone (`JourneyCache`), and so is the route being followed.
+- **The router now sends the road's full shape** (`overview=full`), thinned to 10 m on our server. Before, the line of a long route cut corners by hundreds of metres. Journeys made earlier keep their coarse line, so the allowed distance grows with the line's coarseness; making the journey again gives a precise one. Amends ADR-027.
+- **Out and back on one road** was the hard case: the same place belongs to two parts of the route. The follower stays near the furthest point reached and prefers going on to going back. Tests cover turning early and going back for a bottle.
+
+## ADR-031 Spoken updates — Accepted (2026-12-25)
+- **`flutter_tts`** (4.2.5, Android, iOS, web, maintained): the phone's own voice, nothing sent anywhere, no cost. Off by default, English only for now.
+- **Other sound:** music gets quieter while the phone speaks. A phone without a voice stays silent, and the ride goes on.
+- **iOS** needs the `audio` background mode to speak with the screen off. Apple allows it for audible content; the review notes should name the spoken updates.
+
+## ADR-032 SOS, long stop and crash check: the phone asks, people send — Accepted (2026-12-25)
+- **The limits:** an iPhone app can't send an SMS by itself (`MFMessageComposeViewController` and `sms:` links always need the user). Android can with `SEND_SMS`, but Google Play keeps that permission for the default SMS app and a few approved uses. So without a paid provider (ADR-010) nothing can go out by itself, and the screens say so.
+- **SOS:** hold for 2 seconds; the SMS app opens with every contact, the place and a 24-hour live link. Another button sends the same text through any app; *Call 112* is always there. No WhatsApp-only route: SMS needs the least signal.
+- **Long stop:** asks after 20 minutes. It may be a tea stop, so nobody else hears about it.
+- **Crash check, a trial, off by default:** `sensors_plus` (7.1.1) for the knock, GPS for "not moving". The limits come from what phones can measure, not from recorded crashes. It will miss crashes and will ask after some potholes with a stop. The switch says "trial", that it can miss a crash and that it tells nobody. **Don't advertise it** before field test 20.
+- **Notifications:** `flutter_local_notifications` (23.2.0), made on the phone. It needs core library desugaring on Android (`desugar_jdk_libs`).
+- **Contacts are kept on the phone** (removed at sign-out): someone who needs help may have no internet.
+
+## ADR-033 Bike service reminders — Accepted (2026-12-25)
+- **Counted from the rides on a bike**, like its km (ADR-026): chain oil 250 km, brake pads 1,000, chain wear 3,000, tyres 4,000, full service 5,000. Common advice, not a maker's schedule; the rider can change or switch off each one. *Done* starts the count again.
+- **Stored** in `bikes.service` as JSON and in Drift (schema 7). A new job needs no migration. An app update before the server has the column loses nothing: the reminders stay on the phone and go up later.
+- **No notifications:** the garage and the start screen show what is due, which is when a rider can do something about it.
+
+## ADR-034 Offline maps along a route — Accepted (2026-12-25)
+- **OpenFreeMap allows it** (terms checked in December 2026) when the user starts it, with at most 3,000 tiles and 50 MB per area, at most 4 at a time, a User-Agent naming the app, and the credit shown. So it is a button on a journey, never automatic. ADR-009's "never prefetch" is about OpenStreetMap's own tiles and still holds for those.
+- **Plain files, no package:** a folder per journey with tiles, letters (fonts) and our map style pointing at them with `file://`. `flutter_map` caching packages work on pictures, not on this vector map, and MapLibre's own offline store isn't reachable through `flutter_mapigrade`.
+- **Detail:** tiles along the route, from the whole world down to street level. A long route stops at a coarser level when it reaches the limit; the screen says how much is saved. A download that breaks off goes on where it stopped and isn't offered as saved before it is complete.
+- **Only where the vector map runs** (Android 10 and newer, iPhone). Not on the website.
+- **Still to prove on a phone:** that the map engine draws from `file://` addresses. If it doesn't, the ride shows its line on an empty map, as without a saved map (field test 19).
+
+## ADR-035 Wind and weather from MET Norway — Accepted (2026-12-25)
+- **Why MET Norway:** worldwide, free also for commercial use (NLOD 2.0 / CC BY 4.0), no key. Open-Meteo's free service is for non-commercial use; others want an account.
+- **Its rules:** credit "Data from MET Norway", a User-Agent naming the app, no more than 4 decimals, wait for `Expires`, and phones go through a server of ours. So the `route-plan` function asks, and caches per place.
+- **Privacy:** the phone rounds each place to 0.1° (about 11 km) before it leaves. MET Norway sees our server, not the rider.
+- **Shown:** four hours from now; on a route at 18 km/h, the usual touring pace, with the wind against the direction the route goes there. Asked only when the rider taps. Rain has an amount in the near days only; otherwise "Rain unknown".

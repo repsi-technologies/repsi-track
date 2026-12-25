@@ -11,6 +11,7 @@
 | DB | SQL smoke tests in `supabase/tests/*_smoke.sql` (throwaway users, clean up after themselves); pgTAP is not set up yet | RLS: user A cannot read B's rides/points/live position; non-member cannot join group channel; anon has no access; hidden start zone; limits |
 | Ride import | `flutter test test/features/imports` | FIT and GPX readers on hand-built files (records, compressed timestamps, no-fix points, pauses, time zones, zip, bad files), import into Drift, duplicates, not a bike ride |
 | GPS accuracy | `flutter test test/features/tracking/gps_accuracy_test.dart` | Measured distance against the true one with simulated GPS error, riding and standing still |
+| During a ride | `flutter test test/features/safety test/features/routes test/features/bikes test/core/offline_map_test.dart` | Following a route (off it, back on it, out and back), spoken updates, long stop, crash check, SOS text and links, weather, saving a map (limits, broken download), service reminders, use without internet |
 | Edge Functions | Deno tests | idempotent sync, token validation, rate limits, privacy-zone trimming |
 | Discovery | `tools/gpx-replay` scenarios (doc 05) | matching correctness, no flicker, lifecycle timeouts |
 | Field | real phones on a bike | see matrix below |
@@ -33,9 +34,14 @@ Devices: 1 Xiaomi/Redmi, 1 Samsung, 1 Vivo/Oppo/Realme, 1 Pixel or Motorola, 1 i
 | 10 | Rider enters tunnel / underpass | offline → active, stays in group |
 | 11 | Share link opened on another phone's browser | position ≤ 10 s old; revoke works instantly |
 | 12 | Expired / guessed token | "no longer available", nothing leaked |
-| 13 | SOS trigger + cancel | contacts get message; cancel sends follow-up |
+| 13 | SOS on Android and iPhone, with 2 contacts, with and without internet | SMS app opens with both contacts and the text; the live link opens on another phone |
 | 14 | Distance accuracy, measured 10 km loop | within 3 % of reference device |
 | 15 | Record attempt, 48 h on the rider's own phone and power bank, screen off, next to a GPS computer; include a reboot, location off/on and an overnight stop | no gap > 2 min except the planned ones; distance within 3 %; GPX opens in another app, KML in Google Earth. **Required before anyone relies on it for a record** |
+| 16 | Follow a route for 20 km, screen off part of the time; leave it on purpose twice; ride an out-and-back | km to go falls steadily; warned within about 30 s; no false warning on the route |
+| 17 | Spoken updates with the phone in a pocket, screen off, with and without music; iPhone too | each mark spoken once; music comes back; recording has no gap |
+| 18 | Stand still for the time set for the long stop, screen off | notification comes; "I'm OK" closes it |
+| 19 | Save a journey's map, airplane mode, ride part of it; also reopen the app without internet | map with streets and names shows along the route |
+| 20 | Crash check: 5 rides on bad roads with it on; then the phone in a padded bag dropped from hand height right after rolling at over 14 km/h | at most 1 false question in 5 rides; the drop is noticed. **Required before the word "trial" goes** |
 
 Record each run in `docs/field-tests/YYYY-MM-DD-<device>.md` (device, OS, settings, result, GPX export).
 
@@ -51,7 +57,7 @@ Record each run in `docs/field-tests/YYYY-MM-DD-<device>.md` (device, OS, settin
 | 6 Live sharing | 11–12 | save_share, share-view, public web page (ADR-019); shipped in v0.1.7 | Field tests 11, 12 pass |
 | 7 Groups | 13–14 | invite links, live group map over `sync_ride` and Realtime, lifecycle (ADR-021) | 3-phone manual group ride works (still to do; tried with two simulated riders on an emulator) |
 | 8 Discovery | 15–17 | discovery-tick, suggestions, gpx-replay tool + scenarios | All replay scenarios pass; field test 8, 9 |
-| 9 Safety | 18–19 | Emergency contacts, SOS (push + SMS), warnings | Field test 13 |
+| 9 Safety | 18–19 | Emergency contacts, SOS (through the SMS app, ADR-032), long stop, crash check (trial) | Field tests 13, 18, 20 |
 | 10 Hardening | 20–21 | Security review, perf, battery tuning, OEM guides | Field test 1 passes on all 5 devices |
 | 11 Release | 22–24 | Play internal testing + TestFlight, store listings, background-location declarations, privacy policy | Builds installable by testers |
 

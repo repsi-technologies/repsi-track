@@ -5,12 +5,15 @@ import 'package:go_router/go_router.dart';
 import '../../../core/routing/router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
+import '../../../core/widgets/buttons.dart';
 import '../../../core/widgets/cards.dart';
 import '../../../core/widgets/map_view.dart';
 import '../../../core/widgets/metrics.dart';
 import '../../../core/widgets/states.dart';
 import '../../../core/models/route_line.dart';
+import '../../rides/application/preflight.dart';
 import '../application/routes_providers.dart';
+import 'offline_map_tile.dart';
 import '../domain/journey.dart';
 
 /// Journeys the rider set out to do (ADR-027), and the way to plan one.
@@ -194,6 +197,22 @@ class JourneyScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 Text(p.message, style: t.headlineSmall),
+                if (j.route.length > 1 && !p.done) ...[
+                  const SizedBox(height: AppSpacing.xl),
+                  PrimaryButton(
+                    label: 'Ride this route',
+                    icon: Icons.route_rounded,
+                    onPressed: () {
+                      final o = ref.read(rideOptionsProvider);
+                      ref
+                          .read(rideOptionsProvider.notifier)
+                          .set(o.copyWith(journeyId: () => j.id));
+                      context.push(Routes.startRide);
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  OfflineMapTile(journey: j),
+                ],
                 const SizedBox(height: AppSpacing.xl),
                 JourneyBar(fraction: p.fraction),
                 const SizedBox(height: AppSpacing.sm),

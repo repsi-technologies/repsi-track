@@ -4,7 +4,9 @@ import '../../../core/di/providers.dart';
 import '../../../core/models/geo_point.dart';
 import '../../../core/preview/sample_data.dart';
 import '../../../core/utils/ids.dart';
+import '../../rides/application/network_status.dart';
 import '../../rides/application/rides_providers.dart';
+import '../data/journey_cache.dart';
 import '../data/routes_repository.dart';
 import '../domain/journey.dart';
 
@@ -67,8 +69,27 @@ final journeysProvider = FutureProvider<List<Journey>>((ref) async {
   if (repo == null || ref.watch(currentUserIdProvider) == null) {
     return ref.watch(previewDataProvider) ? [_sampleJourney()] : const [];
   }
-  return repo.list();
+  final user = ref.watch(currentUserIdProvider)!;
+  final cache = ref.watch(journeyCacheProvider);
+  try {
+    final list = await repo.list();
+    await cache.write(user, list);
+    return list;
+  } catch (_) {
+    // No signal where the day starts: the route is still there to follow.
+    final kept = await cache.read(user);
+    if (kept == null || !ref.mounted) rethrow;
+    ref.listen(networkStatusProvider.select((n) => n.value?.online), (
+      _,
+      online,
+    ) {
+      if (online ?? false) ref.invalidateSelf();
+    });
+    return kept;
+  }
 });
+
+final journeyCacheProvider = Provider<JourneyCache>((ref) => JourneyCache());
 
 final journeyByIdProvider = Provider.family<Journey?, String>((ref, id) {
   for (final j in ref.watch(journeysProvider).value ?? const <Journey>[]) {

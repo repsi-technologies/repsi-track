@@ -10,6 +10,7 @@ import '../../tracking/presentation/browser_location_help.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/cards.dart';
 import '../../auth/application/auth_providers.dart';
+import '../../safety/application/ride_watch.dart';
 import '../../tracking/application/tracking_providers.dart';
 import '../../../core/di/providers.dart';
 
@@ -65,7 +66,7 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.section),
           SettingsGroup(
-            title: 'Riding',
+            title: 'During a ride',
             children: [
               SwitchListTile(
                 value: prefs.autoPause,
@@ -77,6 +78,46 @@ class SettingsScreen extends ConsumerWidget {
                   'The ride clock stops when you stand still and runs on when you move.',
                 ),
               ),
+              _ChoiceTile(
+                title: 'Spoken updates',
+                subtitle: 'Distance, time and average out loud, and when you leave your route.',
+                value: prefs.voiceEveryKm,
+                choices: const {
+                  null: 'Off',
+                  1: 'Every km',
+                  5: 'Every 5 km',
+                  10: 'Every 10 km',
+                },
+                onChanged: (v) => ref
+                    .read(ridePrefsProvider.notifier)
+                    .set(prefs.copyWith(voiceEveryKm: () => v)),
+              ),
+              _ChoiceTile(
+                title: 'Long stop check',
+                subtitle: 'Asks "All OK?" when you stand still this long. Nobody else is told.',
+                value: prefs.longStopMin,
+                choices: const {
+                  null: 'Off',
+                  10: '10 min',
+                  20: '20 min',
+                  30: '30 min',
+                  60: '1 hour',
+                },
+                onChanged: (v) => ref
+                    .read(ridePrefsProvider.notifier)
+                    .set(prefs.copyWith(longStopMin: () => v)),
+              ),
+              if (ref.watch(crashCheckSupportedProvider))
+                SwitchListTile(
+                  value: prefs.crashCheck,
+                  onChanged: (v) => ref
+                      .read(ridePrefsProvider.notifier)
+                      .set(prefs.copyWith(crashCheck: v)),
+                  title: const Text('Crash check (trial)'),
+                  subtitle: const Text(
+                    'After a hard knock and no movement, the phone asks if you\'re OK and then asks people nearby for help, out loud. It can\'t call or message anyone, and it can miss a crash. Uses more battery.',
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: AppSpacing.section),
@@ -170,4 +211,36 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// One value out of a few, picked in place.
+class _ChoiceTile extends StatelessWidget {
+  const _ChoiceTile({
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.choices,
+    required this.onChanged,
+  });
+  final String title;
+  final String subtitle;
+  final int? value;
+  final Map<int?, String> choices;
+  final ValueChanged<int?> onChanged;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    title: Text(title),
+    subtitle: Text(subtitle),
+    trailing: DropdownButton<int?>(
+      value: choices.containsKey(value) ? value : null,
+      underline: const SizedBox.shrink(),
+      style: Theme.of(context).textTheme.titleSmall,
+      items: [
+        for (final MapEntry(key: v, value: label) in choices.entries)
+          DropdownMenuItem(value: v, child: Text(label)),
+      ],
+      onChanged: onChanged,
+    ),
+  );
 }

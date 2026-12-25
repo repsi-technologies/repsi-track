@@ -16,18 +16,18 @@ Three pillars define V1. Everything else is secondary.
 |---|---|---|
 | Google + email-OTP sign-in | Phone OTP (needs SMS provider + DLT) | Friends / follows / feed |
 | Profile: name, photo, experience, bike type, optional weight | GPX export (done, with KML and log book: ADR-022) | Leaderboards, challenges, badges |
-| Emergency contacts (max 5) | Auto-pause | Group chat, voice |
-| Permission onboarding incl. per-OEM battery guidance | Voice announcements | Crash detection |
-| Start / pause / resume / finish / discard ride | Route deviation warning | Group split / reunion detection |
-| Live dashboard: distance, speed (cur/avg/max), duration, elevation, GPS + network + battery status strip | Long-stop / inactivity alert | ~~Auto-join~~ — pulled into V1 as an opt-in (ADR-015) |
+| Emergency contacts (max 5) | Auto-pause (done) | Group chat |
+| Permission onboarding incl. per-OEM battery guidance | Voice announcements (built, ADR-031) | Crash detection (trial built, off by default, ADR-032) |
+| Start / pause / resume / finish / discard ride | Route deviation warning (built, ADR-030) | Group split / reunion detection |
+| Live dashboard: distance, speed (cur/avg/max), duration, elevation, GPS + network + battery status strip | Long-stop / inactivity alert (built, ADR-032) | ~~Auto-join~~ — pulled into V1 as an opt-in (ADR-015) |
 | Background tracking (Android FGS, iOS background location) | Weekly / monthly stats | Admin dashboard |
-| Offline storage + automatic idempotent sync | Ride notes | Offline maps |
+| Offline storage + automatic idempotent sync | Ride notes | Offline maps (built for journeys, ADR-034) |
 | Ride recovery after app kill / reboot | | REPSI hardware provider |
 | Ride summary + history list + route map | | |
 | Share link: create, expire, revoke, public web page | | |
 | Groups: create, invite code/link, join, leave, live member map, online/offline status, member count | | |
 | Discovery: opt-in, server-side matching, suggestion + manual accept | | |
-| SOS: one-tap alert with location to emergency contacts | | |
+| SOS: message with location to emergency contacts, through the rider's own SMS app (ADR-032) | | |
 | Privacy settings + privacy zones | | |
 
 **Removed from scope:** dual-SIM detection / SIM-switching, separate network-status screen (replaced by status strip + a details bottom sheet).
@@ -58,6 +58,11 @@ Three pillars define V1. Everything else is secondary.
 - FR-11d Popular routes: an anonymous map layer of where REPSI riders ride most, from riders who opt in (off by default); never the hidden start/finish, only cells with ≥ 3 different riders (ADR-027).
 - FR-11e Garmin: a rider imports a FIT file from Garmin Connect or the watch; it becomes a ride like a recorded one and is named by the rider. *Connect Garmin* (finished activities sent by Garmin) shows *Coming soon* until Garmin approves REPSI; nothing from Garmin is live (ADR-028). GPX files and Garmin's zip work too.
 - FR-11f Samsung Health: a rider imports a GPX file exported from Samsung Health; heart rate comes through Health Connect. Nothing is automatic or live (ADR-029).
+- FR-11g Follow a route: a rider picks a journey before Start (or *Ride this route* on the journey). The live map shows the planned line and the km to go; off the route the app says so and gives the distance back to it. No turn-by-turn directions (ADR-030).
+- FR-11h Spoken updates: distance, time and average every 1, 5 or 10 km, km to go, and leaving or rejoining the route. Off by default; uses the phone's own voice (ADR-031).
+- FR-11i Bike service: per bike, km since the chain was oiled, brakes, chain wear, tyres and full service, with distances the rider can change or switch off. What is due shows in the garage and on the start screen (ADR-033).
+- FR-11j Wind and weather: on tap, the start screen shows wind (head, tail, cross), temperature and rain for the next hours, along the route when one is picked (ADR-035).
+- FR-11k Offline map: the map around a journey's route can be saved on the phone and is used during a ride without internet. Not on the website (ADR-034).
 
 ### Sync & network
 - FR-12 Status strip shows: GPS accuracy bucket, online/offline, wifi/cellular, pending points, last successful sync.
@@ -83,7 +88,9 @@ Three pillars define V1. Everything else is secondary.
 - FR-26 Suggestion becomes a group only when ≥ 2 riders accept (or a rider accepts joining an existing group whose members opted in to accept newcomers).
 
 ### Safety
-- FR-27 SOS button (hold 2 s) → server sends SMS + push to emergency contacts with a time-limited share link; cancellable within 10 s countdown.
+- FR-27 SOS button (hold 2 s) → opens the phone's SMS app with all emergency contacts, the place and, during a ride, a 24 h live link filled in; the rider presses send. *Call 112* and another way to send the message sit next to it. Contacts are kept on the phone, so it works without internet. The app sends nothing by itself and says so (ADR-032).
+- FR-27a Long stop: after 20 minutes without moving (10, 20, 30, 60 or off) the app asks "All OK?". Nobody else is told.
+- FR-27b Crash check (trial, off by default): after a hard knock while riding and 30 s without moving, the phone asks "Are you OK?"; with no answer in 30 s it asks people nearby for help, out loud. It calls and messages nobody.
 - FR-28 Warnings: battery < 15 %, GPS lost > 30 s, network lost > 2 min (live sharing paused).
 
 ## Non-functional requirements

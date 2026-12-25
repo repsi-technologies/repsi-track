@@ -104,6 +104,7 @@ create table bikes (
   brand text not null default '', model text not null default '', nickname text not null default '',  -- ≤ 40 chars each
   photo_path text,                             -- {user_id}/{bike_id}.jpg in the private bucket bike-photos
   is_default boolean not null default false,   -- unique per user where true
+  service jsonb,                               -- reminders the rider changed (ADR-033); null: the usual ones; ≤ 4000 bytes
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

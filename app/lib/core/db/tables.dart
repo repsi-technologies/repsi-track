@@ -156,6 +156,10 @@ class LocalBikes extends Table {
   TextColumn get photoPath => text().nullable()();
   BoolColumn get isDefault => boolean().withDefault(const Constant(false))();
 
+  /// Service reminders the rider changed, as JSON (`ServicePlan`); null: the
+  /// usual ones.
+  TextColumn get serviceJson => text().nullable()();
+
   /// Removed by the rider; kept until the server knows, then deleted.
   BoolColumn get deleted => boolean().withDefault(const Constant(false))();
 
