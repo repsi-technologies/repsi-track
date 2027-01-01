@@ -133,10 +133,12 @@ class SyncQueue {
   static String _iso(DateTime t) => t.toUtc().toIso8601String();
 
   /// `p_ride` for sync_ride (docs/06). [live] is the summary so far of a ride
-  /// that is still going; people following it see those numbers.
+  /// that is still going; people following it see those numbers. [phone] is
+  /// the battery and arrival time, for a live link that shows them.
   static Map<String, Object?> ridePayload(
     LocalRide r, {
     Map<String, Object?>? live,
+    Map<String, Object?>? phone,
   }) => {
     'id': r.id,
     'status': r.status.name,
@@ -145,6 +147,8 @@ class SyncQueue {
     'discovery_enabled': r.discoveryEnabled,
     'title': r.title,
     'bike_id': r.bikeId,
+    if (r.reachedSafely) 'reached_safely': true,
+    'phone': ?phone,
     'summary': r.summaryJson == null
         ? live ?? const <String, Object?>{}
         : jsonDecode(r.summaryJson!) as Map<String, Object?>,

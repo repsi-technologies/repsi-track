@@ -76,6 +76,16 @@ final rideSyncApiProvider = Provider<RideSyncApi?>((ref) {
   return client == null ? null : SupabaseRideSyncApi(client);
 });
 
+/// Group signals as they come back with an upload (ADR-040). They travel this
+/// way because uploads go on with the screen off, when the group channel is
+/// closed.
+final incomingSignalsProvider =
+    Provider<StreamController<List<Map<String, dynamic>>>>((ref) {
+      final c = StreamController<List<Map<String, dynamic>>>.broadcast();
+      ref.onDispose(c.close);
+      return c;
+    });
+
 /// Random source for retry jitter; fixed in tests.
 final syncRandomProvider = Provider<Random>((ref) => Random());
 
@@ -102,6 +112,7 @@ class SyncController extends Notifier<SyncStatus> {
   Timer? _live;
   Timer? _retry;
   bool _shared = false;
+  Map<String, Object?> Function()? _phone;
 
   /// [SyncAck.followed] for the ride being recorded.
   bool? _followed;
@@ -156,8 +167,10 @@ class SyncController extends Notifier<SyncStatus> {
     return const SyncStatus();
   }
 
-  /// A live link to this rider is open (docs/06, ADR-019).
-  void setShared(bool shared) {
+  /// A live link to this rider is open (docs/06, ADR-019). [phone] gives the
+  /// battery and arrival time, if the link shows them.
+  void setShared(bool shared, {Map<String, Object?> Function()? phone}) {
+    _phone = phone;
     if (_shared == shared) return;
     _shared = shared;
     _tuneLive();
@@ -214,6 +227,8 @@ class SyncController extends Notifier<SyncStatus> {
         final ride = ref.read(rideRecorderProvider);
         return ride.rideId == id ? ride.summaryAt(_now()).toJson() : null;
       },
+      livePhone: (id) =>
+          ref.read(rideRecorderProvider).rideId == id ? _phone?.call() : null,
     );
     try {
       var run = await worker.run(userId, live: live);
@@ -232,6 +247,9 @@ class SyncController extends Notifier<SyncStatus> {
       state = SyncStatus(
         lastSyncAt: run.requests > 0 ? _now() : state.lastSyncAt,
       );
+      if (run.signals.isNotEmpty) {
+        ref.read(incomingSignalsProvider).add(run.signals);
+      }
       if (rideId != null && run.followed.containsKey(rideId)) {
         _followed = run.followed[rideId];
         _tuneLive();

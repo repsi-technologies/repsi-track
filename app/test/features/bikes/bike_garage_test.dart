@@ -213,6 +213,15 @@ void main() {
             "INSERT INTO local_rides (id, status, started_at, updated_at, title) "
             "VALUES ('old', 'finished', 1700000000, 1700000000, 'Named')",
           );
+          raw.execute(
+            'CREATE TABLE local_shares (id TEXT NOT NULL PRIMARY KEY, '
+            'user_id TEXT NOT NULL, token TEXT NOT NULL, ride_id TEXT, '
+            'length TEXT NOT NULL, show_name INTEGER NOT NULL, '
+            'show_numbers INTEGER NOT NULL, show_route INTEGER NOT NULL, '
+            'created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, '
+            'synced INTEGER NOT NULL DEFAULT 0, '
+            'stopped INTEGER NOT NULL DEFAULT 0)',
+          );
           raw.execute('PRAGMA user_version = 5');
         },
       ),

@@ -114,6 +114,9 @@ These read the recorder's state (`RideRecorder`) and never write to it, so a fau
 - **Route (ADR-030):** `RouteFollower` finds the rider on the planned line. Allowed distance from the line: 15 % of the line's average segment, between 60 m and 1,500 m (old journeys have a coarse line), plus the GPS accuracy up to 50 m. *Off the route* after 15 s outside it; *arrived* within 60 m of the end. On roads the route uses twice, the search stays near the furthest point reached, and going back costs more than going on. The followed route is kept in the phone's settings, so it survives a killed app.
 - **Voice (ADR-031):** speaks once per mark, never while paused.
 - **Long stop and crash check (ADR-032):** looked at every 5 s while recording. A crash is a knock of 60 m/s² or more within 8 s of riding at 14 km/h or faster, then 30 s without moving (the first 8 s don't count). Asks for 30 s, then asks for help out loud every 15 s for 5 minutes, or until the rider answers or moves on. A notification goes with it for when the screen is off.
+- **Forecast (ADR-036):** looked at every minute and whenever the battery changes. Each warning comes once per ride.
+- **Road notes (ADR-037):** `NoteSpotter` looks at each fix. The direction of travel comes from steps of at least 25 m. Notes within 300 m and 45° ahead are told once; 120 m after passing one (within 60 m) the app asks if it is still there. More than 1 km away it is forgotten, so it is told again on the way back. Fetched around the rider every 8 km and whenever the internet comes back, and along the route when one is followed or its map is saved.
+- **Warnings** of these two and of group signals go through `RideWarner`: spoken if the rider wants that, a buzz when the app is on screen, a notification when it isn't.
 
 ## Local storage (Drift)
 
@@ -132,6 +135,8 @@ Write discipline: one transaction per accepted point (or 1-second micro-batch), 
 `local_rides.attempt` and `local_log_entries` (schema v4) belong to record attempts (ADR-022); the log is not uploaded.
 
 `local_bikes.service_json` (schema v7) holds the service reminders the rider changed (ADR-033). Emergency contacts and journeys are kept in the phone's settings for use without internet, and removed at sign-out. Saved maps are plain files in the app's own folder.
+
+`local_road_notes` (schema v8) holds the rider's own road notes and those of others nearby or along a route. `change` is what the server hasn't been told yet (add, remove, still, gone); a row keeps it until the server has confirmed. `local_rides.reached_safely` and `local_shares.show_arrival` came with the same version (ADR-039).
 
 `local_rides.pauses_json` (schema v2) stores pauses as `[[startMs, endMs|null], …]` so elapsed time and paused gaps survive a killed app. `summary_json` uses the `public.rides` column names. Discarding a ride sets `status = discarded` and keeps its points; the sync worker (Stage 5) reports the discard and only then may they be purged.
 

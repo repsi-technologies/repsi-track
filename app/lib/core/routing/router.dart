@@ -30,6 +30,7 @@ import '../../features/onboarding/presentation/onboarding_screen.dart';
 import '../../features/onboarding/presentation/permissions_screen.dart';
 import '../../features/onboarding/presentation/setup_needed_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
+import '../../features/certificate/presentation/certificate_screen.dart';
 import '../../features/evidence/presentation/evidence_screen.dart';
 import '../../features/rides/presentation/live_ride_screen.dart';
 import '../../features/rides/presentation/network_status_screen.dart';
@@ -64,6 +65,7 @@ abstract final class Routes {
   static const network = '/ride/network';
   static String rideLog(String id) => '/ride/log/$id';
   static String rideSummary(String id) => '/ride/summary/$id';
+  static String certificate(String id) => '/ride/certificate/$id';
   static const analytics = '/analytics';
   static const nearby = '/nearby';
   static const discovery = '/discover';
@@ -217,6 +219,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/ride/summary/:id',
         builder: (_, s) => RideSummaryScreen(rideId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/ride/certificate/:id',
+        builder: (_, s) => ReadableWidth(
+          child: CertificateScreen(rideId: s.pathParameters['id']!),
+        ),
       ),
       GoRoute(
         path: Routes.analytics,

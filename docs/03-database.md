@@ -302,6 +302,9 @@ Helper: `is_group_member(g uuid)` — `security definer`, stable, checks `group_
 | cycling_groups | members | create: authenticated; update: leader |
 | group_members | members of same group | via `create_group`, `join_group`, `leave_group`, `auto_join_nearby` |
 | discovery_* | own rows | function only |
+| road_notes, road_note_votes | nobody; only through `road_notes_near()`, which never says who wrote a note | via `add_road_notes()`, `answer_road_note()` |
+| ride_certificates | self; anyone with the code through the `certificate-view` function | made by `issue_certificate()`; delete: self |
+| group_signals | nobody; comes with the answer of `sync_ride()` | via `send_group_signal()` |
 | location_shares | self | self, through `save_share()` / `stop_share()`; the phone makes the token and sends only its hash (ADR-019) |
 | share_access_logs | owner of the share | function only |
 | sos_events | self | function only |
@@ -316,6 +319,12 @@ Server functions for routes (ADR-027): `popular_cells(box)` (security definer; f
 
 Server functions for the group map (ADR-021): `sync_ride` calls `private.publish_live(ride)`, which updates `live_positions` and broadcasts to the rider's groups; no rider can call it. `group_live(p_group_id)` is security definer, for `authenticated`, and answers null to anyone who isn't a current member.
 
+Road notes, certificates, arrival and signals (ADR-037 to ADR-040, migrations `20270101…`; smoke test `supabase/tests/ride_extras_smoke.sql`):
+- `road_notes(id, user_id, kind, geog, noted_at, expires_at, is_public)` and `road_note_votes(note_id, user_id, still, voted_at)`. `is_public` is set by `private.release_road_notes` when the writer's ride has finished (trigger `rides_release_notes` on its start and end point), and only outside the hidden start and finish of that ride.
+- `ride_certificates(id, ride_id unique, user_id, code unique, rider_name, title, facts jsonb, show_route, route, issued_at)`. `certificate_view(code, ip_hash)` is for `service_role` only.
+- `rides` gets `battery_pct`, `charging`, `eta_at` (only during the ride) and `reached_safely`; `location_shares` gets `show_arrival` (default false).
+- `group_signals(id, group_id, user_id, signal, created_at)`; `private.signals_for(rider)` picks what `sync_ride` returns.
+
 `anon` gets **no** grants on any table. Realtime channel authorization is one select policy on `realtime.messages`, `group_members_listen`: a current member may listen on the exact channel name `group:{id}:{live_epoch}` of an active group. There is no insert policy, so phones can't send.
 
 ## Retention
@@ -324,6 +333,9 @@ Server functions for the group map (ADR-021): `sync_ride` calls `private.publish
 - `live_positions`: the row is deleted when the ride ends. If the phone goes silent, members see its last place for 2 hours; the row itself goes after 12 hours, when somebody opens a group map (no cron job).
 - `realtime.messages` (what was broadcast to groups, including places): Supabase keeps it for 3 days and then drops that day's table. Only current members could read it, and the app never does.
 - `share_access_logs`: 90 days.
+- `group_signals`: told for 10 minutes, deleted after a day (at the group's next signal).
+- `road_notes`: until they expire (60 to 365 days after the last confirmation) plus 30 days; with the writer's account.
+- `ride_certificates`: until the rider withdraws them or deletes the account; a deleted ride's certificate stops working.
 - Account deletion: `delete_my_account()` removes the `auth.users` row and cascades remove the rest. Groups led by the rider pass to the next member or go (trigger `profiles_leave_groups`); `cycling_groups.created_by` becomes null.
 
 ## Data volume estimate

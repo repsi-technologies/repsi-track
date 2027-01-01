@@ -13,6 +13,7 @@ class SyncWorker {
     this.batchSize = 500,
     this.maxRequests = 200,
     this.liveSummary,
+    this.livePhone,
   });
 
   final SyncQueue queue;
@@ -26,6 +27,9 @@ class SyncWorker {
   /// Summary so far of the ride being recorded; null for any other ride.
   final Map<String, Object?>? Function(String rideId)? liveSummary;
 
+  /// Battery and arrival time of that ride, while a live link shows them.
+  final Map<String, Object?>? Function(String rideId)? livePhone;
+
   static const inflightTimeout = Duration(minutes: 2);
 
   /// With [live], a pass every few seconds, points recorded during the upload
@@ -38,6 +42,7 @@ class SyncWorker {
     var requests = 0;
     var points = 0;
     final followed = <String, bool?>{};
+    final signals = <Map<String, dynamic>>[];
     LocalRide? emptied;
     while (requests < maxRequests) {
       final ride = await queue.nextRide(userId);
@@ -67,6 +72,7 @@ class SyncWorker {
       }
       requests++;
       followed[ride.id] = ack.followed;
+      signals.addAll(ack.signals);
 
       final done = ack.done;
       final handled = [
@@ -86,7 +92,12 @@ class SyncWorker {
         throw SyncProtocolException(missing.length);
       }
     }
-    return SyncRun(requests: requests, points: points, followed: followed);
+    return SyncRun(
+      requests: requests,
+      points: points,
+      followed: followed,
+      signals: signals,
+    );
   }
 
   /// Sends the ride without points, so people following it can tell a rider
@@ -95,9 +106,16 @@ class SyncWorker {
     final ride = await queue.ride(rideId);
     if (ride == null) return const SyncRun();
     final ack = await api.upload(_payload(ride), const []);
-    return SyncRun(requests: 1, followed: {rideId: ack.followed});
+    return SyncRun(
+      requests: 1,
+      followed: {rideId: ack.followed},
+      signals: ack.signals,
+    );
   }
 
-  Map<String, Object?> _payload(LocalRide r) =>
-      SyncQueue.ridePayload(r, live: liveSummary?.call(r.id));
+  Map<String, Object?> _payload(LocalRide r) => SyncQueue.ridePayload(
+    r,
+    live: liveSummary?.call(r.id),
+    phone: livePhone?.call(r.id),
+  );
 }

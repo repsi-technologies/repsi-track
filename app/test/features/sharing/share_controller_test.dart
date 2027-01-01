@@ -122,6 +122,35 @@ void main() {
   });
   tearDown(() => db.close());
 
+  test('battery goes along only while a link shows it; then "safe"', () async {
+    boot();
+    net.add(online);
+    await recorder().start();
+    final id = c.read(rideRecorderProvider).rideId!;
+    await ctl().start(const ShareOptions());
+    await until(
+      () => server.rides[id]?.containsKey('phone') ?? false,
+      'phone status uploaded',
+    );
+    final phone = server.rides[id]!['phone']! as Map<String, Object?>;
+    expect(phone.keys, {'battery', 'charging', 'eta'});
+
+    await ctl().show(const ShareOptions(showArrival: false));
+    gps.emit(fixAt(now));
+    await recorder().drained;
+    await c.read(syncControllerProvider.notifier).syncNow(force: true);
+    await until(
+      () => !server.rides[id]!.containsKey('phone'),
+      'phone status left out',
+    );
+
+    await recorder().finish(reachedSafely: true);
+    await until(
+      () => server.rides[id]!['reached_safely'] == true,
+      'reached safely uploaded',
+    );
+  });
+
   test('the link is there at once, also without a network', () async {
     boot();
     server.reachable = false;

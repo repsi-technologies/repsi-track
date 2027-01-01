@@ -8,7 +8,7 @@
 | Drift | in-memory Drift | outbox ordering, inflight → pending reset, ack handling, no-delete-before-ack |
 | Widget | `flutter test` | live ride screen states (offline, GPS lost, paused), permission screens |
 | Integration (app) | `integration_test` + `GpxReplayProvider` | full ride start→offline→reconnect→finish against local Supabase |
-| DB | SQL smoke tests in `supabase/tests/*_smoke.sql` (throwaway users, clean up after themselves); pgTAP is not set up yet | RLS: user A cannot read B's rides/points/live position; non-member cannot join group channel; anon has no access; hidden start zone; limits |
+| DB | SQL smoke tests in `supabase/tests/*_smoke.sql` (throwaway users, clean up after themselves); pgTAP is not set up yet. GitHub runs them all on a throwaway Supabase at every push that changes `supabase/` (`.github/workflows/server.yml`), and asks `share-view` and `certificate-view` over HTTP (`functions_check.sh`) | RLS: user A cannot read B's rides/points/live position; non-member cannot join group channel; anon has no access; hidden start zone; limits |
 | Ride import | `flutter test test/features/imports` | FIT and GPX readers on hand-built files (records, compressed timestamps, no-fix points, pauses, time zones, zip, bad files), import into Drift, duplicates, not a bike ride |
 | GPS accuracy | `flutter test test/features/tracking/gps_accuracy_test.dart` | Measured distance against the true one with simulated GPS error, riding and standing still |
 | During a ride | `flutter test test/features/safety test/features/routes test/features/bikes test/core/offline_map_test.dart` | Following a route (off it, back on it, out and back), spoken updates, long stop, crash check, SOS text and links, weather, saving a map (limits, broken download), service reminders, use without internet |
@@ -42,6 +42,10 @@ Devices: 1 Xiaomi/Redmi, 1 Samsung, 1 Vivo/Oppo/Realme, 1 Pixel or Motorola, 1 i
 | 18 | Stand still for the time set for the long stop, screen off | notification comes; "I'm OK" closes it |
 | 19 | Save a journey's map, airplane mode, ride part of it; also reopen the app without internet | map with streets and names shows along the route |
 | 20 | Crash check: 5 rides on bad roads with it on; then the phone in a padded bag dropped from hand height right after rolling at over 14 km/h | at most 1 false question in 5 rides; the drop is noticed. **Required before the word "trial" goes** |
+| 21 | "Will I make it?": follow a route of 30 km or more with the phone under 50 %, screen on; once finishing after sunset | arrival within 10 % of the time left, looked at halfway; the battery warning comes before it runs out; each warning once |
+| 22 | Road notes: mark two places, finish; another phone rides the same road in airplane mode after loading them, screen off | heard 200 to 300 m before, once; nothing shown within 300 m of the first phone's start and finish |
+| 23 | Group signals: two phones in a group, both in pockets with the screen off; then one in airplane mode for 3 minutes | heard within about 20 s; after airplane mode heard with its age |
+| 24 | Live page with arrival and battery on another phone; finish with and without "reached safely" | times match the app; the sentence is there an hour later, without a place; the other link is gone |
 
 Record each run in `docs/field-tests/YYYY-MM-DD-<device>.md` (device, OS, settings, result, GPX export).
 

@@ -14,6 +14,7 @@ class RidePrefs {
     this.voiceEveryKm,
     this.longStopMin = 20,
     this.crashCheck = false,
+    this.spokenWarnings = true,
   });
 
   factory RidePrefs.fromJson(Map<String, dynamic> j) => RidePrefs(
@@ -24,6 +25,7 @@ class RidePrefs {
         ? (j['long_stop_min'] as num?)?.toInt()
         : 20,
     crashCheck: j['crash_check'] as bool? ?? false,
+    spokenWarnings: j['spoken_warnings'] as bool? ?? true,
   );
 
   /// The ride clock stops while the rider stands still.
@@ -41,12 +43,17 @@ class RidePrefs {
   /// Watches for a hard knock followed by standing still. Off by default.
   final bool crashCheck;
 
+  /// Says warnings out loud: battery and daylight, notes on the road, signals
+  /// from the group. Off: they only show, with a buzz or a notification.
+  final bool spokenWarnings;
+
   Map<String, Object?> toJson() => {
     'auto_pause': autoPause,
     'weekly_goal_km': weeklyGoalKm,
     'voice_every_km': voiceEveryKm,
     'long_stop_min': longStopMin,
     'crash_check': crashCheck,
+    'spoken_warnings': spokenWarnings,
   };
 
   RidePrefs copyWith({
@@ -55,12 +62,14 @@ class RidePrefs {
     int? Function()? voiceEveryKm,
     int? Function()? longStopMin,
     bool? crashCheck,
+    bool? spokenWarnings,
   }) => RidePrefs(
     autoPause: autoPause ?? this.autoPause,
     weeklyGoalKm: weeklyGoalKm == null ? this.weeklyGoalKm : weeklyGoalKm(),
     voiceEveryKm: voiceEveryKm == null ? this.voiceEveryKm : voiceEveryKm(),
     longStopMin: longStopMin == null ? this.longStopMin : longStopMin(),
     crashCheck: crashCheck ?? this.crashCheck,
+    spokenWarnings: spokenWarnings ?? this.spokenWarnings,
   );
 }
 

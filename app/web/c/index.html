@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Check a ride certificate | REPSI TRACK</title>
+  <meta name="description" content="Check that a REPSI TRACK ride certificate is real.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#000000">
+  <meta name="color-scheme" content="dark">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="REPSI TRACK">
+  <meta property="og:title" content="Check this ride">
+  <meta property="og:description" content="The distance and times of this ride, as REPSI TRACK recorded them.">
+  <meta property="og:image" content="https://track.repsi.app/assets/assets/images/ride_golden.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- Public address of the certificate-view function. -->
+  <meta name="certificate-endpoint" content="https://youvcfemqxqogycixded.supabase.co/functions/v1/certificate-view">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://youvcfemqxqogycixded.supabase.co; base-uri 'none'; form-action 'none'">
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="preload" href="/assets/assets/fonts/SofiaSansExtraCondensed.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/live/live.css">
+  <link rel="stylesheet" href="/c/certificate.css">
+  <script type="module" src="/c/certificate.js"></script>
+</head>
+<!-- A ride certificate (ADR-038). The code is the part after # in the
+     address, which browsers never send to a web server. -->
+<body data-view="none">
+  <a id="logo" href="https://track.repsi.app/"><img src="/assets/assets/brand/repsi_logo_white.png" alt="REPSI"></a>
+
+  <main id="panel">
+    <h1><span id="mark" aria-hidden="true"></span><span id="title">Check a ride</span></h1>
+    <p id="detail" role="status">One moment.</p>
+
+    <div id="ask" hidden>
+      <label for="code">Certificate code</label>
+      <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="XXXX-XXXX-XXXX">
+      <button id="check" type="button" class="main">Check</button>
+    </div>
+
+    <div id="ride" hidden>
+      <p id="distance"><span></span> km</p>
+      <svg id="route" viewBox="0 0 100 60" role="img" aria-label="Shape of the route" hidden><path></path></svg>
+      <dl id="facts"></dl>
+      <h2>What this says</h2>
+      <p id="proof"></p>
+      <p>It doesn’t prove who was riding, or what they rode. Somebody determined could still feed a phone a false position.</p>
+      <p id="note"></p>
+    </div>
+  </main>
+  <noscript><p class="plain">Turn on JavaScript to check this certificate.</p></noscript>
+</body>
+</html>

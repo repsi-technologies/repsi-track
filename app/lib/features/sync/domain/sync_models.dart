@@ -4,6 +4,7 @@ class SyncAck {
     this.acked = const {},
     this.rejected = const {},
     this.followed,
+    this.signals = const [],
   });
 
   /// Point ids the server stored now or already had.
@@ -17,6 +18,10 @@ class SyncAck {
   /// map, so this ride should go up every few seconds. Null: nobody else is in
   /// a group with the rider (ADR-021).
   final bool? followed;
+
+  /// Recent signals from the rider's groups (ADR-040), as the server sent
+  /// them. The same one comes with several answers.
+  final List<Map<String, dynamic>> signals;
 
   Set<String> get done => {...acked, ...rejected};
 }
@@ -41,10 +46,18 @@ class SyncProtocolException implements Exception {
 
 /// Result of one worker pass.
 class SyncRun {
-  const SyncRun({this.requests = 0, this.points = 0, this.followed = const {}});
+  const SyncRun({
+    this.requests = 0,
+    this.points = 0,
+    this.followed = const {},
+    this.signals = const [],
+  });
   final int requests;
   final int points;
 
   /// [SyncAck.followed] for each ride that was uploaded.
   final Map<String, bool?> followed;
+
+  /// [SyncAck.signals] of all requests together.
+  final List<Map<String, dynamic>> signals;
 }

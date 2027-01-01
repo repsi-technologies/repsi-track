@@ -205,6 +205,7 @@ Riders want to set out for somewhere far (Coimbatore to Chennai, about 500 km), 
 - **Groups:** a journey can belong to a group the owner is in; its members see it and, through `journey_progress`, each member's km (first name and total, nothing about places). Members can't change it.
 - **Popular routes:** an own opt-in (`share_popular`, off by default, in Privacy), not discovery: sharing where you ride with everyone, even counted, is a different promise from being matched with nearby riders. `popular_cells` cuts the first and last `max(privacy zone, 300 m)` off each finished route, counts distinct riders per grid cell (about 1/80 of the box) and returns only cells with at least 3. The planner marks the alternative with the largest share on those cells *Most ridden*. White glow on the map, not orange (nothing is live, ADR-017).
 - **Costs / limits:** `popular_cells` works on the fly from `rides.route` with a GiST index; fine for thousands of rides, then precompute per cell. With few riders sharing, the layer stays empty, honestly. Ride progress for group members is computed from the server's routes, so a ride still on someone's phone counts once uploaded.
+- **Live since 2026-12-25:** the tables of ADR-025 to 028 and 033, and `route-plan`. Before that, bikes and journeys could not leave the phone. `popular_cells` and `journey_progress` used `&&` without its schema, which fails with an empty `search_path`; fixed before they went live (`operator(extensions.&&)`). Write PostGIS operators that way in every function here.
 
 ## ADR-028 Garmin: FIT import now, Garmin Connect when Garmin approves — Accepted (2026-12-22, checked again 2026-12-23)
 Riders asked for a "Connect Garmin" button like Strava's, with their Garmin data in REPSI live. What Garmin allows (checked 2026-12-22):
@@ -219,7 +220,7 @@ Riders asked for a "Connect Garmin" button like Strava's, with their Garmin data
   3. Follow Garmin's brand guidelines for the button and the "Garmin Connect" attribution; Garmin reviews this before production keys.
   4. Deploy the function and the migration, then set secrets `GARMIN_CLIENT_ID`, `GARMIN_CLIENT_SECRET`, `GARMIN_ENABLED=true`; check `GARMIN_AUTHORIZE_URL`, `GARMIN_TOKEN_URL`, `GARMIN_USER_ID_URL`, `GARMIN_DEREGISTER_URL` against the documentation Garmin sends (defaults are the documented OAuth 2.0 PKCE endpoints).
   5. Test with one account on the evaluation keys before asking for production.
-- **Not done / limits:** the function and migration have not been run (no Supabase or Deno here). Files in `garmin-files` and `bike-photos` stay in Storage when an account is deleted; the account deletion should clear them (follow-up). Heart rate still comes from the health store (ADR-016), not from FIT.
+- **Not done / limits:** the function has not been run or deployed; the migration went live on 2026-12-25. Files in `garmin-files` and `bike-photos` stay in Storage when an account is deleted; the account deletion should clear them (follow-up). Heart rate still comes from the health store (ADR-016), not from FIT.
 - **Checked 2026-12-23:** the `garmin` function is **not deployed** (the project answers 404), so *Coming soon* is what riders see, correctly. Fixed: the zip that *Export Original* downloads is now read as it is; a file Garmin sent that we couldn't fetch is answered with 503 instead of 200, so Garmin sends it again rather than the ride being lost; a ride starting within 2 minutes of one already here is refused (the code used 5 seconds, so the same ride from phone and watch came in twice).
 
 ## ADR-029 Samsung Health: GPX import and heart rate — Accepted (2026-12-23)
@@ -271,3 +272,42 @@ Riders plan a journey but couldn't see it while riding.
 - **Its rules:** credit "Data from MET Norway", a User-Agent naming the app, no more than 4 decimals, wait for `Expires`, and phones go through a server of ours. So the `route-plan` function asks, and caches per place.
 - **Privacy:** the phone rounds each place to 0.1° (about 11 km) before it leaves. MET Norway sees our server, not the rider.
 - **Shown:** four hours from now; on a route at 18 km/h, the usual touring pace, with the wind against the direction the route goes there. Asked only when the rider taps. Rain has an amount in the near days only; otherwise "Rain unknown".
+
+## ADR-036 "Will I make it?": arrival, daylight and battery worked out on the phone — Accepted (2027-01-01)
+- **What it does:** while a route is followed, the app knows the km to go and how this ride has gone so far, breaks included. From that come the arrival time, the km at which the sun sets and the km at which the phone switches off. It warns once per ride for each, out loud and with a banner, or a notification when the app isn't on screen.
+- **No internet, no service:** sunset comes from the sunrise equation (a few minutes off at most), the battery from how fast this ride has used it. Nothing is uploaded, unless the rider's live link shows it (ADR-039).
+- **Limits:** the pace knows nothing about the hills or wind ahead, and the sheet says it is an estimate. Battery needs 15 minutes and 2 % of use before it says anything. Phones report whole percents and some jump near the end; the warning keeps a margin of 10 % of the remaining time.
+- **Pace** = distance ÷ time since Start, but never below 60 % of the moving average, so one long lunch doesn't push the arrival into the night.
+- **Without a route** there is nothing to compare with, so only a phone with less than 90 minutes and 30 % left is worth a warning.
+- **Phones have limits:** an app can't dim the screen for good or switch on battery saving. Pressing OK on the battery warning lets the screen turn off, which saves the most.
+
+## ADR-037 Road notes: four kinds, no names, released after the ride — Accepted (2027-01-01)
+- **Four kinds only:** dogs, broken road, drinking water, puncture shop. No text: nothing to moderate or translate, and it works with a glove on. Police and speed checks are left out on purpose.
+- **Told by direction, not by route:** about 300 m ahead, within 45° of the way the rider is heading, so it works on any ride. Told once; after passing, the app asks "still there?".
+- **Works without internet:** notes around the rider (20 km) and along a followed or saved route are kept in Drift. New notes and answers wait there until the server has them.
+- **Privacy:** the server never says who wrote a note, and gives its age in whole days. Others see a note only after the writer's ride has finished, and never inside that ride's hidden start or finish. Otherwise a fresh note would show that someone is on that road now, or point to a home. The price: a rider one hour behind doesn't get it. The app also refuses to take a note in the start zone.
+- **Asking for notes** sends the place rounded to about 1 km; along a route it sends the route. Neither is stored.
+- **Going stale:** dogs 60 days, broken road 120, water and puncture shops 365, counted again whenever someone confirms. Two riders in a row saying "gone" remove a note. A rider can write 100 a day.
+
+## ADR-038 Ride certificate: checked by the server, honest about its limits — Accepted (2027-01-01)
+- **What it is:** the server works out distance, times and gaps from the points it holds, freezes them, and gives a 12-character code (60 bits). The app shows it as a card with a QR code; `track.repsi.app/c/#CODE` shows the same facts from the server, so an edited picture is caught.
+- **What makes it worth something:** the share of points that reached the server within 15 minutes of being recorded. That can't be added afterwards. Gaps, and distance faster than 80 km/h, are shown rather than judged.
+- **What it can't do:** prove who rode, or that the phone got real GPS. Someone determined can feed a phone false positions. The app and the page both say so. Don't advertise it as proof for records; the evidence for those stays with ADR-022.
+- **Refused** for rides from a file, rides under 1 km, and rides not completely uploaded.
+- **Distance** is the smaller of the sum of the points and the app's own figure; GPS wander only ever makes the sum too long.
+- **Places** are shown only if the rider asks for the route, and then without at least 300 m at each end. Withdrawing it, or deleting the ride, ends it at once.
+- **Package `qr`** (3.0.2, Dart team member's package, pure Dart): makes the code; we draw it ourselves. 4.x exists and wasn't needed.
+
+## ADR-039 Live page for family: arrival, battery, "reached safely" — Accepted (2027-01-01)
+- **What people at home ask** is when the rider arrives and whether silence means trouble. So the live page can show the arrival time and the phone's battery. A low battery explains a page that stops.
+- **Where the rider is going is never sent,** only the time. The rider can switch both off per link; links from older apps don't have them.
+- **"Say I reached safely"** is a switch at the finish, off each time. It keeps an "until the ride ends" link alive for 12 hours with that one sentence and no place. Before, it was gone after 10 minutes, and whoever looked in the morning found a dead link. It is never set by itself: finishing a ride isn't the same as being safe.
+- Battery and arrival live on the ride's row while it goes on and are cleared when it ends.
+
+## ADR-040 Group signals come back with the ride's own uploads — Accepted (2027-01-01)
+- **What it does:** one tap sends "puncture", "wait for me", "taking a break" or "all good" to the group; the others hear it.
+- **Why not Realtime:** the group channel closes when the app goes to the background (ADR-021), and that is where the phone is during a ride. Uploads go on with the screen off. So `sync_ride` answers with the signals of the last 10 minutes, and the phone says each one once.
+- **How fast:** as often as the phone uploads, about 4 seconds while the group is riding and up to 20 while standing still. A rider without internet hears it when they are back within 10 minutes, with its age.
+- **Push messages** would reach riders who aren't recording too, but need Firebase and an account; not now.
+- **Not sent later by itself:** without internet the app says that nobody heard it. "Wait for me" an hour late does harm.
+- Blocked riders don't hear each other. Six signals a minute.

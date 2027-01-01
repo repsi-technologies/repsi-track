@@ -71,6 +71,7 @@ dependencies:
   flutter_tts: ^4.2.5 # spoken updates (ADR-031)
   sensors_plus: ^7.1.1 # crash check (ADR-032)
   flutter_local_notifications: ^23.2.0 # long stop, crash check (ADR-032)
+  qr: 3.0.2
 
 dev_dependencies:
   flutter_test:

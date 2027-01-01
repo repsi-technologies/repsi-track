@@ -13,22 +13,26 @@ class SupabaseShareApi implements ShareApi {
   @override
   Future<void> save(LiveShare share, {required int minutes}) async {
     final o = share.options;
+    final params = {
+      'p_id': share.id,
+      'p_token_hash': share.tokenHash,
+      'p_ride_id': share.rideId,
+      'p_minutes': minutes,
+      'p_ends_with_ride': o.length == ShareLength.ride,
+      'p_show_name': o.showName,
+      'p_show_speed': o.showNumbers,
+      'p_show_route': o.showRoute,
+    };
+    Future<void> send(Map<String, Object?> p) =>
+        _client.rpc<void>('save_share', params: p).timeout(timeout);
     try {
-      await _client
-          .rpc<void>(
-            'save_share',
-            params: {
-              'p_id': share.id,
-              'p_token_hash': share.tokenHash,
-              'p_ride_id': share.rideId,
-              'p_minutes': minutes,
-              'p_ends_with_ride': o.length == ShareLength.ride,
-              'p_show_name': o.showName,
-              'p_show_speed': o.showNumbers,
-              'p_show_route': o.showRoute,
-            },
-          )
-          .timeout(timeout);
+      try {
+        await send({...params, 'p_show_arrival': o.showArrival});
+      } on PostgrestException catch (e) {
+        // A server from before arrival times: the link works without them.
+        if (e.code != 'PGRST202') rethrow;
+        await send(params);
+      }
     } on PostgrestException catch (e) {
       if (e.message.contains('ride_not_uploaded')) {
         throw const RideNotUploaded();

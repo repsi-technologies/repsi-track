@@ -138,6 +138,9 @@ Tried the same day with two riders on an Android 16 emulator: the app, and a sec
 | Faked place sent by a member, by someone not signed in | reached nobody |
 
 Not yet tried: three real phones on the road, and the battery cost of uploading every 4 s.
+### Signals (ADR-040)
+
+`send_group_signal` stores one of four signals. Members who are recording get it in the answer to their next `sync_ride` call, for 10 minutes, each id once per phone. Nobody gets signals from before they joined, from someone who left, or from someone they blocked or who blocked them. The live ride screen has the button when the rider is in an active group.
 
 ## Group lifecycle
 

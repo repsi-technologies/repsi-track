@@ -3,6 +3,8 @@ import 'package:drift_flutter/drift_flutter.dart';
 import 'package:logging/logging.dart';
 
 import '../../features/evidence/domain/log_entry.dart' show LogKind;
+import '../../features/road_notes/domain/road_note.dart'
+    show RoadNoteChange, RoadNoteKind;
 import '../../features/sharing/domain/live_share.dart' show ShareLength;
 import 'keep_storage_stub.dart'
     if (dart.library.js_interop) 'keep_storage_web.dart';
@@ -22,6 +24,7 @@ final _log = Logger('db');
     Outbox,
     LocalLogEntries,
     LocalBikes,
+    LocalRoadNotes,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -43,7 +46,7 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -52,7 +55,11 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(localRides, localRides.pausesJson);
         await m.addColumn(localRides, localRides.userId);
       }
-      if (from < 3) await m.createTable(localShares);
+      if (from < 3) {
+        await m.createTable(localShares);
+      } else if (from < 8) {
+        await m.addColumn(localShares, localShares.showArrival);
+      }
       if (from < 4) {
         await m.addColumn(localRides, localRides.attempt);
         await m.createTable(localLogEntries);
@@ -64,6 +71,10 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(localBikes);
       } else if (from < 7) {
         await m.addColumn(localBikes, localBikes.serviceJson);
+      }
+      if (from < 8) {
+        await m.addColumn(localRides, localRides.reachedSafely);
+        await m.createTable(localRoadNotes);
       }
     },
     beforeOpen: (details) async {
@@ -95,6 +106,7 @@ class AppDatabase extends _$AppDatabase {
     await (delete(localRides)..where((r) => ownedBy(r, userId))).go();
     await (delete(localShares)..where((s) => s.userId.equals(userId))).go();
     await (delete(localBikes)..where((b) => b.userId.equals(userId))).go();
+    await (delete(localRoadNotes)..where((n) => n.userId.equals(userId))).go();
   });
 
   /// Rides belonging to [userId], or not yet claimed by anyone.

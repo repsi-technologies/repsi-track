@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:logging/logging.dart';
 
 import '../../../core/di/providers.dart';
+import '../../../core/models/geo_point.dart';
 import '../../../core/prefs/ride_prefs.dart';
 import '../../../core/preview/sample_data.dart';
 import '../../../core/routing/router.dart';
@@ -20,10 +21,18 @@ import '../../../core/widgets/states.dart';
 import '../../../core/widgets/slash.dart';
 import '../../../core/widgets/status.dart';
 import '../../evidence/presentation/log_entry_sheet.dart';
+import '../../forecast/application/forecast_providers.dart';
+import '../../forecast/domain/forecast_text.dart';
+import '../../forecast/presentation/forecast_sheet.dart';
 import '../../groups/application/auto_join_controller.dart';
 import '../../groups/application/group_live_controller.dart';
+import '../../groups/application/group_signals.dart';
 import '../../groups/application/groups_providers.dart';
 import '../../groups/domain/group_models.dart';
+import '../../groups/presentation/signal_sheet.dart';
+import '../../road_notes/application/road_notes_providers.dart';
+import '../../road_notes/presentation/add_road_note.dart';
+import '../../road_notes/presentation/road_note_icon.dart';
 import '../../routes/application/offline_maps.dart';
 import '../../routes/application/route_follow.dart';
 import '../../routes/domain/route_follower.dart';
@@ -56,6 +65,9 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
   Duration _previewExtra = Duration.zero;
   Timer? _tick;
   bool _busy = false;
+
+  /// Ticked at the finish: people with the live link are told.
+  bool _safe = false;
 
   /// Longest moving time shown; the estimate between fixes never steps back.
   Duration _shownMoving = Duration.zero;
@@ -161,7 +173,7 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
       return;
     }
     await _guard(() async {
-      final id = await _recorder.finish();
+      final id = await _recorder.finish(reachedSafely: _safe);
       if (!mounted) return;
       // The ride is saved already; a skipped name leaves it unnamed.
       final name = await showRideNameSheet(context, justFinished: true);
@@ -230,9 +242,12 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
         ref.read(rideRecorderProvider).distanceM < RideRecord.minDistanceM) {
       return _nothingRecorded();
     }
+    _safe = false;
+    final sharing = _real && ref.read(shareControllerProvider).sharing;
     await showModalBottomSheet<void>(
       context: context,
-      builder: (ctx) => Padding(
+      isScrollControlled: true,
+      builder: (ctx) => SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.xxl,
           0,
@@ -252,6 +267,18 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
               'It\'s saved on this phone and uploads when you\'re online.',
               style: Theme.of(ctx).textTheme.bodyMedium,
             ),
+            if (sharing)
+              StatefulBuilder(
+                builder: (_, redraw) => SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _safe,
+                  onChanged: (v) => redraw(() => _safe = v),
+                  title: const Text('Say I reached safely'),
+                  subtitle: const Text(
+                    'People with your live link see it for 12 hours, without the place.',
+                  ),
+                ),
+              ),
             const SizedBox(height: AppSpacing.xxl),
             HoldToConfirmButton(
               label: 'Finish',
@@ -352,6 +379,22 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
     return _shownMoving;
   }
 
+  /// Notes close enough to be on the map now, not the thousands along a
+  /// saved journey.
+  List<MapNote> _notesAround(GeoPoint? at) => at == null
+      ? const []
+      : [
+          for (final n in ref.watch(roadNotesProvider).value ?? const [])
+            if ((n.at.lat - at.lat).abs() < 0.1 &&
+                (n.at.lng - at.lng).abs() < 0.1)
+              MapNote(
+                id: n.id,
+                icon: roadNoteIcon(n.kind),
+                label: n.kind.label,
+                position: n.at,
+              ),
+        ];
+
   @override
   Widget build(BuildContext context) {
     final rec = ref.watch(rideRecorderProvider);
@@ -383,6 +426,14 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
     final stoppedSince = real
         ? ref.watch(rideWatchProvider.select((w) => w.stoppedSince))
         : null;
+    final forecast = real ? ref.watch(rideForecastProvider) : null;
+    final warning = forecast?.warning(now);
+    final note = real ? ref.watch(roadNoteWatchProvider) : null;
+    final signal = real ? ref.watch(groupSignalsProvider) : null;
+    final myGroups = [
+      for (final g in ref.watch(myGroupsProvider).value ?? const <RideGroup>[])
+        if (g.isActive) g,
+    ];
     final banners = <Widget>[
       if (!real)
         const PreviewBanner(
@@ -432,6 +483,25 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
           icon: Icons.restore_rounded,
           text: 'Ride recovered after the app closed. Nothing was lost.',
         )
+      else if (warning != null)
+        _Notice(
+          icon: warning == ForecastWarning.battery
+              ? Icons.battery_alert_rounded
+              : Icons.wb_twilight_rounded,
+          text: warning == ForecastWarning.battery
+              ? ForecastText.battery(forecast!.forecast!)
+              : ForecastText.dark(forecast!.forecast!),
+          action: 'OK',
+          onAction: () {
+            ref.read(rideForecastProvider.notifier).dismiss(warning);
+            // The screen is what the warning is about.
+            if (warning == ForecastWarning.battery && options.keepScreenOn) {
+              ref
+                  .read(rideOptionsProvider.notifier)
+                  .set(options.copyWith(keepScreenOn: false));
+            }
+          },
+        )
       else if (ride.batteryLow && options.keepScreenOn)
         _Notice(
           icon: Icons.battery_alert_rounded,
@@ -448,6 +518,32 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
           text: sharing
               ? 'No internet. Your ride records on this phone. People following you see it when you reconnect.'
               : 'No internet. Your ride records on this phone and uploads later.',
+        ),
+      // These are about the road and the group right now, so they don't wait
+      // behind the notices above.
+      if (signal != null)
+        _Notice(
+          icon: Icons.campaign_rounded,
+          text: signal.text,
+          action: 'OK',
+          onAction: ref.read(groupSignalsProvider.notifier).seen,
+        ),
+      if (note?.ahead case final n?)
+        _Notice(
+          icon: roadNoteIcon(n.kind),
+          text:
+              '${n.kind.label}, ${Fmt.metres((note!.aheadM / 10).round() * 10)}',
+        )
+      else if (note?.passed case final n?)
+        _Notice(
+          icon: roadNoteIcon(n.kind),
+          text: '${n.kind.label}: still there?',
+          action: 'Yes',
+          onAction: () =>
+              ref.read(roadNoteWatchProvider.notifier).answer(still: true),
+          other: 'No',
+          onOther: () =>
+              ref.read(roadNoteWatchProvider.notifier).answer(still: false),
         ),
     ];
 
@@ -477,6 +573,7 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
                     otherLines: [if (follow != null) follow.route.points],
                     finish: follow?.route.points.last,
                     styleJson: ref.watch(offlineStyleProvider).value,
+                    notes: real ? _notesAround(ride.position) : const [],
                     riders: [
                       for (final m in members)
                         if (m.position != null)
@@ -544,6 +641,8 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
                             const SizedBox(height: AppSpacing.sm),
                             _FollowBar(
                               follow: follow,
+                              arrivesAt: forecast?.forecast?.arrivesAt,
+                              onTap: () => showForecast(context),
                               onStop: ref
                                   .read(routeFollowProvider.notifier)
                                   .stop,
@@ -557,6 +656,34 @@ class _LiveRideScreenState extends ConsumerState<LiveRideScreen> {
                       ),
                     ),
                   ),
+                  if (real)
+                    Positioned(
+                      left: AppSpacing.md,
+                      bottom: AppSpacing.md,
+                      child: Row(
+                        children: [
+                          MapButton(
+                            icon: Icons.add_location_alt_outlined,
+                            tooltip: 'Mark something on the road',
+                            onTap: () => addRoadNote(context, ref),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          MapButton(
+                            icon: Icons.schedule_rounded,
+                            tooltip: 'Will I make it?',
+                            onTap: () => showForecast(context),
+                          ),
+                          if (myGroups.isNotEmpty) ...[
+                            const SizedBox(width: AppSpacing.sm),
+                            MapButton(
+                              icon: Icons.campaign_outlined,
+                              tooltip: 'Tell your group',
+                              onTap: () => showSignals(context, ref, myGroups),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -590,12 +717,16 @@ class _Notice extends StatelessWidget {
     required this.text,
     this.action,
     this.onAction,
+    this.other,
+    this.onOther,
     this.danger = false,
   });
   final IconData icon;
   final String text;
   final String? action;
   final VoidCallback? onAction;
+  final String? other;
+  final VoidCallback? onOther;
   final bool danger;
 
   @override
@@ -621,6 +752,7 @@ class _Notice extends StatelessWidget {
         ),
         if (action != null)
           TextButton(onPressed: onAction, child: Text(action!)),
+        if (other != null) TextButton(onPressed: onOther, child: Text(other!)),
       ],
     ),
   );
@@ -628,8 +760,15 @@ class _Notice extends StatelessWidget {
 
 /// Where the rider is on the route they follow (ADR-030).
 class _FollowBar extends StatelessWidget {
-  const _FollowBar({required this.follow, required this.onStop});
+  const _FollowBar({
+    required this.follow,
+    required this.onStop,
+    required this.onTap,
+    this.arrivesAt,
+  });
   final FollowState follow;
+  final DateTime? arrivesAt;
+  final VoidCallback onTap;
   final VoidCallback onStop;
 
   @override
@@ -645,7 +784,7 @@ class _FollowBar extends StatelessWidget {
       ),
       FollowStatus.onRoute => (
         '${Fmt.km(follow.remainingM)} km to go',
-        'To $to',
+        arrivesAt == null ? 'To $to' : 'To $to, about ${Fmt.time(arrivesAt!)}',
       ),
       FollowStatus.offRoute => ('Off the route', 'It is $away away'),
       FollowStatus.arrived => ('You have arrived', to),
@@ -665,24 +804,28 @@ class _FollowBar extends StatelessWidget {
           ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  big,
-                  style: t.titleSmall?.copyWith(
-                    color: off ? AppColors.warning : AppColors.text,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onTap,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    big,
+                    style: t.titleSmall?.copyWith(
+                      color: off ? AppColors.warning : AppColors.text,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Text(
-                  small,
-                  style: t.bodySmall,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
+                  Text(
+                    small,
+                    style: t.bodySmall,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
             ),
           ),
           IconButton(

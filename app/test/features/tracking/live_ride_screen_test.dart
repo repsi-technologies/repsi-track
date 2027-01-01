@@ -38,6 +38,8 @@ class LiveHarness {
     this.tester, {
     NetworkStatus? network,
     BatteryStatus? battery,
+    Stream<NetworkStatus>? networks,
+    Stream<BatteryStatus?>? batteries,
     List<Override> overrides = const [],
   }) {
     tester.view.physicalSize = const Size(412, 915);
@@ -55,7 +57,9 @@ class LiveHarness {
         clockProvider.overrideWithValue(() => now),
         riderWeightProvider.overrideWithValue(null),
         screenWakeProvider.overrideWithValue((on) async => wake.add(on)),
-        batteryProvider.overrideWith((ref) => Stream.value(battery)),
+        batteryProvider.overrideWith(
+          (ref) => batteries ?? Stream.value(battery),
+        ),
         // Never the real permission plugins: their platform calls never
         // complete under the widget-test clock.
         locationAccessServiceProvider.overrideWithValue(FakeLocationAccess()),
@@ -66,7 +70,8 @@ class LiveHarness {
         // ride, re-checks on a 15 s timer.
         networkStatusProvider.overrideWith(
           (ref) =>
-              network == null ? const Stream.empty() : Stream.value(network),
+              networks ??
+              (network == null ? const Stream.empty() : Stream.value(network)),
         ),
         ...overrides,
       ],

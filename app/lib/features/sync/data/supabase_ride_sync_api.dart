@@ -26,6 +26,10 @@ class SupabaseRideSyncApi implements RideSyncApi {
       acked: ids('acked'),
       rejected: ids('rejected'),
       followed: map['followed'] as bool?,
+      signals: [
+        for (final s in map['signals'] as List<dynamic>? ?? const [])
+          if (s is Map<String, dynamic>) s,
+      ],
     );
   }
 }
