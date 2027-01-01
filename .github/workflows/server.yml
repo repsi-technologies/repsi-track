@@ -1,0 +1,41 @@
+name: server
+
+# Starts a throwaway Supabase on GitHub's machine, applies every migration to
+# an empty database and runs supabase/tests. Never touches the live project:
+# it has no key for it. Failures are written as annotations, so the reason
+# shows on the run's page without opening the log.
+on:
+  push:
+    paths: ['supabase/**', '.github/workflows/server.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  migrate-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DB: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+      # config.jsonc wants one; nobody signs in here.
+      SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET: unused
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.7.0
+      - name: Start Supabase and apply all migrations
+        run: |
+          supabase start -x studio,imgproxy,mailpit,logflare,vector,postgres-meta,supavisor 2>&1 | tee start.log && exit 0
+          echo "::error title=supabase start::$(tail -n 25 start.log | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')"
+          exit 1
+        shell: bash -o pipefail {0}
+      - name: SQL tests
+        run: bash supabase/tests/run.sh
+      - name: Public functions
+        run: bash supabase/tests/functions_check.sh
