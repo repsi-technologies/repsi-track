@@ -41,23 +41,23 @@ begin
   execute 'set local role authenticated';
   perform set_config('request.jwt.claims', json_build_object('sub', u[5], 'role', 'authenticated')::text, true);
   res := public.popular_cells(10.9, 76.9, 11.1, 77.3);
-  assert jsonb_array_length(res->'cells') > 0, 'P3 the shared road shows: ' || res;
+  assert jsonb_array_length(res->'cells') > 0, 'P3 the shared road shows: ' || res::text;
   assert not exists (select 1 from jsonb_array_elements(res->'cells') c where (c->>'riders')::int < 3),
     'P4 no cell with fewer than 3 riders';
   assert not exists (select 1 from jsonb_array_elements(res->'cells') c where (c->>'riders')::int > 3),
     'P5 riders who don''t share are not counted';
   -- Small box → 0.001° cells (~110 m): untrimmed, a cell would sit at 77.0005.
   res := public.popular_cells(10.96, 76.96, 11.04, 77.04);
-  assert (res->>'cell_deg')::float8 = 0.001, 'P6a fine cells: ' || res;
-  assert jsonb_array_length(res->'cells') > 0, 'P6b fine cells found: ' || res;
+  assert abs((res->>'cell_deg')::float8 - 0.001) < 1e-9, 'P6a fine cells: ' || res::text;
+  assert jsonb_array_length(res->'cells') > 0, 'P6b fine cells found: ' || res::text;
   assert not exists (select 1 from jsonb_array_elements(res->'cells') c where (c->>'lng')::float8 < 77.002),
-    'P6 nothing within ~300 m of the start: ' || res;
+    'P6 nothing within ~300 m of the start: ' || res::text;
 
   execute 'reset role';
   update public.profiles set share_popular = false where id = u[4];
   execute 'set local role authenticated';
   res := public.popular_cells(10.9, 76.9, 11.1, 77.3);
-  assert jsonb_array_length(res->'cells') = 0, 'P7 two sharers are not enough: ' || res;
+  assert jsonb_array_length(res->'cells') = 0, 'P7 two sharers are not enough: ' || res::text;
   begin
     perform public.popular_cells(0, 0, 10, 10);
     raise exception 'P8 FAILED: a 10° box was accepted';

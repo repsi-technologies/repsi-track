@@ -42,9 +42,9 @@ begin
     jsonb_build_object('id', bad, 't', t0 + interval '5 s', 'lat', 123.0, 'lng', 77.5900, 'acc', 5, 'src', 'phone'),
     jsonb_build_object('id', fut, 't', now() + interval '1 hour', 'lat', 12.97, 'lng', 77.59, 'acc', 5, 'src', 'phone'));
   res := public.sync_ride(ride, pts);
-  assert jsonb_array_length(res->'acked') = 2, 'S2 two valid points acked: ' || res;
+  assert jsonb_array_length(res->'acked') = 2, 'S2 two valid points acked: ' || res::text;
   assert res->'rejected' @> to_jsonb(array[bad, fut]) and jsonb_array_length(res->'rejected') = 2,
-    'S3 out-of-range and future points rejected: ' || res;
+    'S3 out-of-range and future points rejected: ' || res::text;
   select count(*) into n from public.ride_points where ride_id = r1;
   assert n = 2, 'S4 two points stored, got ' || n;
   assert (select speed_mps from public.ride_points where id = p2) is null, 'S5 negative speed stored as null';
@@ -52,7 +52,7 @@ begin
 
   -- ---------------- retry after a lost response: nothing duplicated, still acked
   res := public.sync_ride(ride, pts);
-  assert jsonb_array_length(res->'acked') = 2, 'S7 retry acks the same points: ' || res;
+  assert jsonb_array_length(res->'acked') = 2, 'S7 retry acks the same points: ' || res::text;
   select count(*) into n from public.ride_points where ride_id = r1;
   assert n = 2, 'S8 retry inserted nothing new, got ' || n;
 
@@ -62,7 +62,7 @@ begin
       'avg_speed_mps', 5.5, 'max_speed_mps', 6.1, 'elevation_gain_m', 0, 'elevation_loss_m', 0, 'calories_kcal', 1));
   res := public.sync_ride(ride, jsonb_build_array(
     jsonb_build_object('id', p3, 't', t0 + interval '6 s', 'lat', 12.9702, 'lng', 77.5900, 'acc', 4, 'src', 'phone')));
-  assert res->'acked' = to_jsonb(array[p3]), 'S9 last point acked: ' || res;
+  assert res->'acked' = to_jsonb(array[p3]), 'S9 last point acked: ' || res::text;
   select status into st from public.rides where id = r1;
   assert st = 'finished', 'S10 ride finished, got ' || st;
   assert (select distance_m from public.rides where id = r1) = 22.2, 'S11 summary stored';
@@ -145,7 +145,7 @@ begin
   res := public.sync_ride(jsonb_build_object('id', r2, 'status', 'finished', 'started_at', t0),
     jsonb_build_array(jsonb_build_object('id', gen_random_uuid(), 't', t0 + interval '1 s',
       'lat', 11.0168, 'lng', 76.9558, 'acc', 0, 'src', 'file')));
-  assert jsonb_array_length(res->'acked') = 1, 'F1 a point from a FIT file is stored: ' || res;
+  assert jsonb_array_length(res->'acked') = 1, 'F1 a point from a FIT file is stored: ' || res::text;
 
   -- ---------------- input limits
   begin
