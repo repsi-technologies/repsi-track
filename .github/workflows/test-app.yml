@@ -1,0 +1,90 @@
+name: test-app
+
+# An Android app for trying things on a real phone before a release: push to
+# the branch test-app, or Actions → test-app → Run workflow. Signed with the
+# permanent key (ADR-020), so it installs over a released app and rides stay.
+#
+# It creates no release, so nobody is offered it as an update. The file is
+# under "Artifacts" on the run's page for 14 days; downloading needs a GitHub
+# account. The repository is public, so anyone signed in could take it.
+on:
+  push:
+    branches: [test-app]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: test-app
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults: { run: { working-directory: app } }
+    env:
+      # Same public values as release.yml.
+      SUPABASE_URL: https://youvcfemqxqogycixded.supabase.co
+      SUPABASE_PUBLISHABLE_KEY: sb_publishable_7125gSmYtfNeuBxzinWvqg_lTRZ5rno
+      MAP_TILES_KEY: ${{ secrets.MAP_TILES_KEY }}
+      RELEASE_CERT_SHA1: ddfe5d1a431bdfbfdabde0ba1f28b7d43e51ac74
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      # 0.1.10 → 0.1.10.<run>: newer than the last release, older than the next
+      # one, so the app offers the next release as usual. The build number is
+      # the last release's: Android accepts the same number over itself, and
+      # the next release's is higher.
+      - name: Version
+        run: |
+          LAST=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=1" --jq '.[0].tag_name')
+          CODE=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs?per_page=1" --jq '.workflow_runs[0].run_number')
+          [[ "$LAST" =~ ^v[0-9.]+$ && "$CODE" =~ ^[0-9]+$ ]] || { echo "::error::No last release found: '$LAST' '$CODE'"; exit 1; }
+          echo "VERSION=${LAST#v}.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+          echo "CODE=$CODE" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            app/android/**/*.gradle*
+            app/android/**/gradle-wrapper.properties
+      - name: Permanent signing key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          PASSWORD="$(printf '%s' "$PASSWORD" | tr -d '[:space:]')"
+          [ -n "$KEYSTORE" ] && [ -n "$PASSWORD" ] || { echo "::error::Signing secrets are missing (README, Releasing)"; exit 1; }
+          umask 077
+          printf '%s' "$KEYSTORE" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/release.jks"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=repsi-track\nkeyPassword=%s\n' \
+            "$RUNNER_TEMP/release.jks" "$PASSWORD" "$PASSWORD" > android/key.properties
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: 3.47.7, cache: true }
+      - run: bash ../tools/release/write_env.sh
+      - run: >
+          flutter build apk --release --dart-define-from-file=env/prod.json
+          --target-platform android-arm,android-arm64
+          --build-name "$VERSION" --build-number "$CODE"
+      - name: Remove the key
+        if: always()
+        run: rm -f android/key.properties "$RUNNER_TEMP/release.jks"
+      - name: Check who signed it
+        run: |
+          TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          "$TOOLS/apksigner" verify --print-certs "$APK" > /tmp/signer.txt
+          grep -qi "SHA-1 digest: $RELEASE_CERT_SHA1" /tmp/signer.txt || { echo "::error::Not signed with the permanent key"; exit 1; }
+          cp "$APK" "$RUNNER_TEMP/repsi-track-test-$VERSION.apk"
+          echo "::notice title=Test app::$("$TOOLS/aapt2" dump badging "$APK" | head -1), $(du -h "$APK" | cut -f1), signed with the permanent key"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: repsi-track-test-${{ env.VERSION }}
+          path: ${{ runner.temp }}/repsi-track-test-*.apk
+          retention-days: 14
+          if-no-files-found: error

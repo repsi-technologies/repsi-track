@@ -14,6 +14,10 @@ Design docs: [`docs/`](docs). Contributor/agent rules: [`CLAUDE.md`](CLAUDE.md).
 
 `powershell -File tools/release/play.ps1 1.0.0` builds the signed `dist/repsi-track-1.0.0-play.aab`. What to upload, declare and answer: [`docs/09-play-store.md`](docs/09-play-store.md).
 
+### A test app for your own phone
+
+Push to the branch `test-app`, or GitHub → Actions → test-app → Run workflow. The signed APK is under *Artifacts* on the run's page for 14 days (in a zip, GitHub sign-in needed). It installs over a released app, rides stay, and nobody is offered it as an update.
+
 ### Releasing: the Android signing key
 
 Every APK must be signed with the same key. Otherwise Android refuses to update the installed app, and Google sign-in doesn't recognise it. The key is **not** in this repository.
