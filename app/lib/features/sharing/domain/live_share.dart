@@ -25,6 +25,7 @@ class ShareOptions {
     this.showName = true,
     this.showNumbers = true,
     this.showRoute = true,
+    this.showArrival = true,
   });
 
   factory ShareOptions.fromJson(Map<String, dynamic> j) => ShareOptions(
@@ -34,6 +35,7 @@ class ShareOptions {
     showName: j['name'] as bool? ?? true,
     showNumbers: j['numbers'] as bool? ?? true,
     showRoute: j['route'] as bool? ?? true,
+    showArrival: j['arrival'] as bool? ?? true,
   );
 
   final ShareLength length;
@@ -47,11 +49,15 @@ class ShareOptions {
   /// The line ridden so far; without it, only where the rider is now.
   final bool showRoute;
 
+  /// When the rider arrives and how full the phone's battery is (ADR-039).
+  final bool showArrival;
+
   Map<String, Object?> toJson() => {
     'length': length.name,
     'name': showName,
     'numbers': showNumbers,
     'route': showRoute,
+    'arrival': showArrival,
   };
 
   ShareOptions copyWith({
@@ -59,11 +65,13 @@ class ShareOptions {
     bool? showName,
     bool? showNumbers,
     bool? showRoute,
+    bool? showArrival,
   }) => ShareOptions(
     length: length ?? this.length,
     showName: showName ?? this.showName,
     showNumbers: showNumbers ?? this.showNumbers,
     showRoute: showRoute ?? this.showRoute,
+    showArrival: showArrival ?? this.showArrival,
   );
 }
 

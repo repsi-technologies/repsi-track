@@ -243,6 +243,13 @@ class _Summary extends ConsumerWidget {
       ),
       const SizedBox(height: AppSpacing.md),
     ],
+    if (ride.distanceM >= 1000) ...[
+      SecondaryButton(
+        label: 'Certificate',
+        onPressed: () => context.push(Routes.certificate(ride.id)),
+      ),
+      const SizedBox(height: AppSpacing.md),
+    ],
     SecondaryButton(label: 'Done', onPressed: () => context.go(Routes.home)),
   ];
 

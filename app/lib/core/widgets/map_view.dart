@@ -95,6 +95,20 @@ class MapRider {
   final bool isLeader;
 }
 
+/// Something on the road that a rider noted.
+class MapNote {
+  const MapNote({
+    required this.id,
+    required this.icon,
+    required this.label,
+    required this.position,
+  });
+  final String id;
+  final IconData icon;
+  final String label;
+  final GeoPoint position;
+}
+
 /// One cell of a popular-routes layer: its middle and how ridden it is,
 /// 0 (a little) to 1 (the most in view).
 class MapHeatCell {
@@ -113,6 +127,7 @@ class RepsiMap extends ConsumerStatefulWidget {
     this.route = RouteLine.empty,
     this.me,
     this.riders = const [],
+    this.notes = const [],
     this.start,
     this.finish,
     this.interactive = true,
@@ -135,6 +150,9 @@ class RepsiMap extends ConsumerStatefulWidget {
   final RouteLine route;
   final GeoPoint? me;
   final List<MapRider> riders;
+
+  /// Drawn under the riders.
+  final List<MapNote> notes;
   final GeoPoint? start;
   final GeoPoint? finish;
   final bool interactive;
@@ -327,7 +345,7 @@ class _RepsiMapState extends ConsumerState<RepsiMap> {
     ];
     final vector = tiles && _vector;
     final markers = MarkerLayer(
-      markers: _markers(me, riders, start, finish, onRiderTap),
+      markers: _markers(me, riders, widget.notes, start, finish, onRiderTap),
     );
     final extras = <Widget>[
       if (widget.heat.isNotEmpty)
@@ -495,6 +513,7 @@ class _RepsiMapState extends ConsumerState<RepsiMap> {
 List<Marker> _markers(
   GeoPoint? me,
   List<MapRider> riders,
+  List<MapNote> notes,
   GeoPoint? start,
   GeoPoint? finish,
   void Function(MapRider rider)? onRiderTap,
@@ -512,6 +531,24 @@ List<Marker> _markers(
       width: 26,
       height: 26,
       child: const _FinishFlag(),
+    ),
+  for (final n in notes)
+    Marker(
+      key: ValueKey('note-${n.id}'),
+      point: _RepsiMapState._ll(n.position),
+      width: 30,
+      height: 30,
+      child: Semantics(
+        label: n.label,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: AppColors.ink,
+            border: Border.all(color: AppColors.text, width: 2),
+          ),
+          child: Icon(n.icon, size: 16, color: AppColors.text),
+        ),
+      ),
     ),
   for (final r in riders)
     Marker(

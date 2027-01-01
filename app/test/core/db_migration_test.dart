@@ -105,6 +105,15 @@ void main() {
             "INSERT INTO local_rides (id, status, started_at, updated_at, user_id) "
             "VALUES ('old', 'recording', 1700000000, 1700000000, 'u1')",
           );
+          raw.execute(
+            'CREATE TABLE local_shares (id TEXT NOT NULL PRIMARY KEY, '
+            'user_id TEXT NOT NULL, token TEXT NOT NULL, ride_id TEXT, '
+            'length TEXT NOT NULL, show_name INTEGER NOT NULL, '
+            'show_numbers INTEGER NOT NULL, show_route INTEGER NOT NULL, '
+            'created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, '
+            'synced INTEGER NOT NULL DEFAULT 0, '
+            'stopped INTEGER NOT NULL DEFAULT 0)',
+          );
           raw.execute('PRAGMA user_version = 3');
         },
       ),
@@ -127,7 +136,7 @@ void main() {
     expect((await log.watchLog('old').first).single.place, 'Nagpur');
   });
 
-  test('v6 to v7: bikes stay and can keep service reminders', () async {
+  test('v6 to v8: bikes, rides and links stay', () async {
     final db = AppDatabase(
       NativeDatabase.memory(
         setup: (raw) {
@@ -146,6 +155,34 @@ void main() {
             'INSERT INTO local_bikes (id, user_id, type, created_at, updated_at) '
             "VALUES ('b', 'u1', 'road', 1700000000, 1700000000)",
           );
+          raw.execute(
+            'CREATE TABLE local_shares (id TEXT NOT NULL PRIMARY KEY, '
+            'user_id TEXT NOT NULL, token TEXT NOT NULL, ride_id TEXT, '
+            'length TEXT NOT NULL, show_name INTEGER NOT NULL, '
+            'show_numbers INTEGER NOT NULL, show_route INTEGER NOT NULL, '
+            'created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, '
+            'synced INTEGER NOT NULL DEFAULT 0, '
+            'stopped INTEGER NOT NULL DEFAULT 0)',
+          );
+          raw.execute(
+            'CREATE TABLE local_rides (id TEXT NOT NULL PRIMARY KEY, '
+            'user_id TEXT, status TEXT NOT NULL, '
+            'started_at INTEGER NOT NULL, ended_at INTEGER, '
+            "summary_json TEXT, pauses_json TEXT NOT NULL DEFAULT '[]', "
+            'attempt TEXT, title TEXT, bike_id TEXT, '
+            'discovery_enabled INTEGER NOT NULL DEFAULT 0, '
+            "sync_state TEXT NOT NULL DEFAULT 'pending', "
+            'updated_at INTEGER NOT NULL)',
+          );
+          raw.execute(
+            'INSERT INTO local_rides (id, user_id, status, started_at, updated_at) '
+            "VALUES ('r', 'u1', 'finished', 1700000000, 1700000000)",
+          );
+          raw.execute(
+            'INSERT INTO local_shares (id, user_id, token, length, show_name, '
+            'show_numbers, show_route, created_at, expires_at) '
+            "VALUES ('s', 'u1', 't', 'ride', 1, 1, 1, 1700000000, 1700000000)",
+          );
           raw.execute('PRAGMA user_version = 6');
         },
       ),
@@ -156,5 +193,9 @@ void main() {
         .update(db.localBikes)
         .write(const LocalBikesCompanion(serviceJson: Value('{}')));
     expect((await db.select(db.localBikes).get()).single.serviceJson, '{}');
+    // v8: road notes, and links made before it don't show arrival times.
+    expect((await db.select(db.localRides).get()).single.reachedSafely, false);
+    expect((await db.select(db.localShares).get()).single.showArrival, false);
+    expect(await db.select(db.localRoadNotes).get(), isEmpty);
   });
 }

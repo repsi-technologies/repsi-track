@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/utils/ids.dart';
+import '../../forecast/application/forecast_providers.dart';
 import '../../rides/application/network_status.dart';
 import '../../sync/application/sync_controller.dart';
 import '../../tracking/application/tracking_providers.dart';
@@ -205,7 +206,12 @@ class ShareController extends Notifier<SharingState> {
   /// Keeps uploads quick while a link is open, and ends the link in time.
   void _tune() {
     final link = state.link;
-    ref.read(syncControllerProvider.notifier).setShared(link != null);
+    ref
+        .read(syncControllerProvider.notifier)
+        .setShared(
+          link != null,
+          phone: link?.options.showArrival ?? false ? _phone : null,
+        );
     _expiry?.cancel();
     if (link != null) {
       final left = link.expiresAt.difference(_now());
@@ -214,6 +220,17 @@ class ShareController extends Notifier<SharingState> {
         if (now?.id == link.id) unawaited(_forget(link));
       });
     }
+  }
+
+  /// What the page shows besides the ride. Uploaded only while a link asks
+  /// for it.
+  Map<String, Object?> _phone() {
+    final f = ref.read(rideForecastProvider).forecast;
+    return {
+      'battery': f?.batteryPercent,
+      'charging': f?.charging ?? false,
+      'eta': f?.arrivesAt?.toUtc().toIso8601String(),
+    };
   }
 
   /// Tells the server what changed. One at a time; repeats until done.

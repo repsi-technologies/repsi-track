@@ -79,7 +79,7 @@ begin
       from public.rides r
       join public.profiles pr on pr.id = r.user_id and pr.share_popular
      where r.status = 'finished' and r.route is not null
-       and r.route && box::extensions.geography
+       and r.route operator(extensions.&&) box::extensions.geography
   ), trimmed as (
     -- The hidden start and finish never count.
     select user_id,
@@ -216,7 +216,7 @@ begin
       join riders x on x.uid = r.user_id
      where r.status = 'finished' and r.route is not null
        and r.started_at >= j.starts_on::timestamptz - interval '14 hours'  -- any time zone's day
-       and r.route && extensions.st_expand(j.route::extensions.geometry, 0.03)::extensions.geography
+       and r.route operator(extensions.&&) extensions.st_expand(j.route::extensions.geometry, 0.03)::extensions.geography
        and extensions.st_length(extensions.st_intersection(
              r.route::extensions.geometry,
              extensions.st_buffer(j.route, 3000)::extensions.geometry)::extensions.geography)

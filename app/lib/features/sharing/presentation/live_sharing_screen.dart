@@ -159,6 +159,15 @@ class LiveSharingScreen extends ConsumerWidget {
               onChanged: (v) => change(options.copyWith(showNumbers: v)),
               title: const Text('Speed, distance and time'),
             ),
+            const Divider(),
+            SwitchListTile(
+              value: options.showArrival,
+              onChanged: (v) => change(options.copyWith(showArrival: v)),
+              title: const Text('Arrival time and phone battery'),
+              subtitle: const Text(
+                'The arrival time shows while you follow a journey. Where you are going is never shown.',
+              ),
+            ),
             const SizedBox(height: AppSpacing.xl),
             InfoRow(
               icon: Icons.lock_outline_rounded,

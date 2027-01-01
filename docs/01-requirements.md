@@ -63,6 +63,10 @@ Three pillars define V1. Everything else is secondary.
 - FR-11i Bike service: per bike, km since the chain was oiled, brakes, chain wear, tyres and full service, with distances the rider can change or switch off. What is due shows in the garage and on the start screen (ADR-033).
 - FR-11j Wind and weather: on tap, the start screen shows wind (head, tail, cross), temperature and rain for the next hours, along the route when one is picked (ADR-035).
 - FR-11k Offline map: the map around a journey's route can be saved on the phone and is used during a ride without internet. Not on the website (ADR-034).
+- FR-11l Will I make it? While following a route: arrival time, and a warning when the phone's battery or the daylight won't last that long, with the km where it ends. Worked out on the phone (ADR-036).
+- FR-11m Road notes: two taps mark dogs, a broken road, drinking water or a puncture shop. Riders coming that way later hear it about 300 m before, also without internet, never with a name, and can say whether it is still there (ADR-037).
+- FR-11n Certificate: for a finished, fully uploaded ride the server freezes distance, times and gaps and gives a code and QR code that anyone can check on the website. It doesn't prove who rode, and says so (ADR-038).
+- FR-11o Spoken warnings (on by default, one switch): road notes, group signals, battery and daylight.
 
 ### Sync & network
 - FR-12 Status strip shows: GPS accuracy bucket, online/offline, wifi/cellular, pending points, last successful sync.
@@ -74,6 +78,7 @@ Three pillars define V1. Everything else is secondary.
 - FR-16 Public page shows latest position, last-updated age, travelled route (privacy-zone trimmed) without app install.
 - FR-17 Revoke instantly; revoked/expired links show "no longer available" and reveal nothing.
 - FR-18 Each view logged (`share_access_logs`), rate-limited.
+- FR-18a A live link can also show the arrival time and the phone's battery (a switch per link). At the finish the rider can tell people with the link that they reached safely; it shows for 12 hours without a place (ADR-039).
 
 ### Groups
 - FR-19 Create a group (name) → get invite code (8 chars) + invite link. Opening the link never joins by itself.
@@ -81,6 +86,7 @@ Three pillars define V1. Everything else is secondary.
 - FR-21 Group screen: live map of members, each member's status (`active` / `paused` / `offline` / `finished`), last-updated age, straight-line distance from you. The live ride screen shows the other riders on its map too.
 - FR-22 Member with no update for 60 s → `offline`, last place kept for 2 h. Never removed for being silent (ADR-021).
 - FR-23 Group closes when its last member leaves, so it can be used again for the next ride.
+- FR-23a Signals: a member sends "puncture", "wait for me", "taking a break" or "all good" with one tap; members who are recording a ride hear it, with the screen off too (ADR-040).
 
 ### Discovery
 - FR-24 Discovery is off by default; toggled per user and per ride.

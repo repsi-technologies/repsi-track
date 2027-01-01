@@ -110,6 +110,21 @@ class $LocalRidesTable extends LocalRides
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _reachedSafelyMeta = const VerificationMeta(
+    'reachedSafely',
+  );
+  @override
+  late final GeneratedColumn<bool> reachedSafely = GeneratedColumn<bool>(
+    'reached_safely',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("reached_safely" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _discoveryEnabledMeta = const VerificationMeta(
     'discoveryEnabled',
   );
@@ -158,6 +173,7 @@ class $LocalRidesTable extends LocalRides
     attempt,
     title,
     bikeId,
+    reachedSafely,
     discoveryEnabled,
     syncState,
     updatedAt,
@@ -232,6 +248,15 @@ class $LocalRidesTable extends LocalRides
         bikeId.isAcceptableOrUnknown(data['bike_id']!, _bikeIdMeta),
       );
     }
+    if (data.containsKey('reached_safely')) {
+      context.handle(
+        _reachedSafelyMeta,
+        reachedSafely.isAcceptableOrUnknown(
+          data['reached_safely']!,
+          _reachedSafelyMeta,
+        ),
+      );
+    }
     if (data.containsKey('discovery_enabled')) {
       context.handle(
         _discoveryEnabledMeta,
@@ -300,6 +325,10 @@ class $LocalRidesTable extends LocalRides
         DriftSqlType.string,
         data['${effectivePrefix}bike_id'],
       ),
+      reachedSafely: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}reached_safely'],
+      )!,
       discoveryEnabled: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}discovery_enabled'],
@@ -355,6 +384,10 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
   /// The bike ridden (`local_bikes.id`); null when the rider has no bikes
   /// or didn't pick one.
   final String? bikeId;
+
+  /// The rider said at the finish that they reached safely; people with the
+  /// live link are told (ADR-039).
+  final bool reachedSafely;
   final bool discoveryEnabled;
   final SyncState syncState;
   final DateTime updatedAt;
@@ -369,6 +402,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
     this.attempt,
     this.title,
     this.bikeId,
+    required this.reachedSafely,
     required this.discoveryEnabled,
     required this.syncState,
     required this.updatedAt,
@@ -402,6 +436,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
     if (!nullToAbsent || bikeId != null) {
       map['bike_id'] = Variable<String>(bikeId);
     }
+    map['reached_safely'] = Variable<bool>(reachedSafely);
     map['discovery_enabled'] = Variable<bool>(discoveryEnabled);
     {
       map['sync_state'] = Variable<String>(
@@ -436,6 +471,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
       bikeId: bikeId == null && nullToAbsent
           ? const Value.absent()
           : Value(bikeId),
+      reachedSafely: Value(reachedSafely),
       discoveryEnabled: Value(discoveryEnabled),
       syncState: Value(syncState),
       updatedAt: Value(updatedAt),
@@ -460,6 +496,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
       attempt: serializer.fromJson<String?>(json['attempt']),
       title: serializer.fromJson<String?>(json['title']),
       bikeId: serializer.fromJson<String?>(json['bikeId']),
+      reachedSafely: serializer.fromJson<bool>(json['reachedSafely']),
       discoveryEnabled: serializer.fromJson<bool>(json['discoveryEnabled']),
       syncState: $LocalRidesTable.$convertersyncState.fromJson(
         serializer.fromJson<String>(json['syncState']),
@@ -483,6 +520,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
       'attempt': serializer.toJson<String?>(attempt),
       'title': serializer.toJson<String?>(title),
       'bikeId': serializer.toJson<String?>(bikeId),
+      'reachedSafely': serializer.toJson<bool>(reachedSafely),
       'discoveryEnabled': serializer.toJson<bool>(discoveryEnabled),
       'syncState': serializer.toJson<String>(
         $LocalRidesTable.$convertersyncState.toJson(syncState),
@@ -502,6 +540,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
     Value<String?> attempt = const Value.absent(),
     Value<String?> title = const Value.absent(),
     Value<String?> bikeId = const Value.absent(),
+    bool? reachedSafely,
     bool? discoveryEnabled,
     SyncState? syncState,
     DateTime? updatedAt,
@@ -516,6 +555,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
     attempt: attempt.present ? attempt.value : this.attempt,
     title: title.present ? title.value : this.title,
     bikeId: bikeId.present ? bikeId.value : this.bikeId,
+    reachedSafely: reachedSafely ?? this.reachedSafely,
     discoveryEnabled: discoveryEnabled ?? this.discoveryEnabled,
     syncState: syncState ?? this.syncState,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -536,6 +576,9 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
       attempt: data.attempt.present ? data.attempt.value : this.attempt,
       title: data.title.present ? data.title.value : this.title,
       bikeId: data.bikeId.present ? data.bikeId.value : this.bikeId,
+      reachedSafely: data.reachedSafely.present
+          ? data.reachedSafely.value
+          : this.reachedSafely,
       discoveryEnabled: data.discoveryEnabled.present
           ? data.discoveryEnabled.value
           : this.discoveryEnabled,
@@ -557,6 +600,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
           ..write('attempt: $attempt, ')
           ..write('title: $title, ')
           ..write('bikeId: $bikeId, ')
+          ..write('reachedSafely: $reachedSafely, ')
           ..write('discoveryEnabled: $discoveryEnabled, ')
           ..write('syncState: $syncState, ')
           ..write('updatedAt: $updatedAt')
@@ -576,6 +620,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
     attempt,
     title,
     bikeId,
+    reachedSafely,
     discoveryEnabled,
     syncState,
     updatedAt,
@@ -594,6 +639,7 @@ class LocalRide extends DataClass implements Insertable<LocalRide> {
           other.attempt == this.attempt &&
           other.title == this.title &&
           other.bikeId == this.bikeId &&
+          other.reachedSafely == this.reachedSafely &&
           other.discoveryEnabled == this.discoveryEnabled &&
           other.syncState == this.syncState &&
           other.updatedAt == this.updatedAt);
@@ -610,6 +656,7 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
   final Value<String?> attempt;
   final Value<String?> title;
   final Value<String?> bikeId;
+  final Value<bool> reachedSafely;
   final Value<bool> discoveryEnabled;
   final Value<SyncState> syncState;
   final Value<DateTime> updatedAt;
@@ -625,6 +672,7 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
     this.attempt = const Value.absent(),
     this.title = const Value.absent(),
     this.bikeId = const Value.absent(),
+    this.reachedSafely = const Value.absent(),
     this.discoveryEnabled = const Value.absent(),
     this.syncState = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -641,6 +689,7 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
     this.attempt = const Value.absent(),
     this.title = const Value.absent(),
     this.bikeId = const Value.absent(),
+    this.reachedSafely = const Value.absent(),
     this.discoveryEnabled = const Value.absent(),
     this.syncState = const Value.absent(),
     required DateTime updatedAt,
@@ -660,6 +709,7 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
     Expression<String>? attempt,
     Expression<String>? title,
     Expression<String>? bikeId,
+    Expression<bool>? reachedSafely,
     Expression<bool>? discoveryEnabled,
     Expression<String>? syncState,
     Expression<DateTime>? updatedAt,
@@ -676,6 +726,7 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
       if (attempt != null) 'attempt': attempt,
       if (title != null) 'title': title,
       if (bikeId != null) 'bike_id': bikeId,
+      if (reachedSafely != null) 'reached_safely': reachedSafely,
       if (discoveryEnabled != null) 'discovery_enabled': discoveryEnabled,
       if (syncState != null) 'sync_state': syncState,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -694,6 +745,7 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
     Value<String?>? attempt,
     Value<String?>? title,
     Value<String?>? bikeId,
+    Value<bool>? reachedSafely,
     Value<bool>? discoveryEnabled,
     Value<SyncState>? syncState,
     Value<DateTime>? updatedAt,
@@ -710,6 +762,7 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
       attempt: attempt ?? this.attempt,
       title: title ?? this.title,
       bikeId: bikeId ?? this.bikeId,
+      reachedSafely: reachedSafely ?? this.reachedSafely,
       discoveryEnabled: discoveryEnabled ?? this.discoveryEnabled,
       syncState: syncState ?? this.syncState,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -752,6 +805,9 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
     if (bikeId.present) {
       map['bike_id'] = Variable<String>(bikeId.value);
     }
+    if (reachedSafely.present) {
+      map['reached_safely'] = Variable<bool>(reachedSafely.value);
+    }
     if (discoveryEnabled.present) {
       map['discovery_enabled'] = Variable<bool>(discoveryEnabled.value);
     }
@@ -782,6 +838,7 @@ class LocalRidesCompanion extends UpdateCompanion<LocalRide> {
           ..write('attempt: $attempt, ')
           ..write('title: $title, ')
           ..write('bikeId: $bikeId, ')
+          ..write('reachedSafely: $reachedSafely, ')
           ..write('discoveryEnabled: $discoveryEnabled, ')
           ..write('syncState: $syncState, ')
           ..write('updatedAt: $updatedAt, ')
@@ -1657,6 +1714,21 @@ class $LocalSharesTable extends LocalShares
       'CHECK ("show_route" IN (0, 1))',
     ),
   );
+  static const VerificationMeta _showArrivalMeta = const VerificationMeta(
+    'showArrival',
+  );
+  @override
+  late final GeneratedColumn<bool> showArrival = GeneratedColumn<bool>(
+    'show_arrival',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("show_arrival" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -1717,6 +1789,7 @@ class $LocalSharesTable extends LocalShares
     showName,
     showNumbers,
     showRoute,
+    showArrival,
     createdAt,
     expiresAt,
     synced,
@@ -1787,6 +1860,15 @@ class $LocalSharesTable extends LocalShares
       );
     } else if (isInserting) {
       context.missing(_showRouteMeta);
+    }
+    if (data.containsKey('show_arrival')) {
+      context.handle(
+        _showArrivalMeta,
+        showArrival.isAcceptableOrUnknown(
+          data['show_arrival']!,
+          _showArrivalMeta,
+        ),
+      );
     }
     if (data.containsKey('created_at')) {
       context.handle(
@@ -1859,6 +1941,10 @@ class $LocalSharesTable extends LocalShares
         DriftSqlType.bool,
         data['${effectivePrefix}show_route'],
       )!,
+      showArrival: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}show_arrival'],
+      )!,
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -1898,6 +1984,9 @@ class LocalShare extends DataClass implements Insertable<LocalShare> {
   final bool showName;
   final bool showNumbers;
   final bool showRoute;
+
+  /// Arrival time and phone battery (ADR-039).
+  final bool showArrival;
   final DateTime createdAt;
   final DateTime expiresAt;
 
@@ -1915,6 +2004,7 @@ class LocalShare extends DataClass implements Insertable<LocalShare> {
     required this.showName,
     required this.showNumbers,
     required this.showRoute,
+    required this.showArrival,
     required this.createdAt,
     required this.expiresAt,
     required this.synced,
@@ -1937,6 +2027,7 @@ class LocalShare extends DataClass implements Insertable<LocalShare> {
     map['show_name'] = Variable<bool>(showName);
     map['show_numbers'] = Variable<bool>(showNumbers);
     map['show_route'] = Variable<bool>(showRoute);
+    map['show_arrival'] = Variable<bool>(showArrival);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['expires_at'] = Variable<DateTime>(expiresAt);
     map['synced'] = Variable<bool>(synced);
@@ -1956,6 +2047,7 @@ class LocalShare extends DataClass implements Insertable<LocalShare> {
       showName: Value(showName),
       showNumbers: Value(showNumbers),
       showRoute: Value(showRoute),
+      showArrival: Value(showArrival),
       createdAt: Value(createdAt),
       expiresAt: Value(expiresAt),
       synced: Value(synced),
@@ -1979,6 +2071,7 @@ class LocalShare extends DataClass implements Insertable<LocalShare> {
       showName: serializer.fromJson<bool>(json['showName']),
       showNumbers: serializer.fromJson<bool>(json['showNumbers']),
       showRoute: serializer.fromJson<bool>(json['showRoute']),
+      showArrival: serializer.fromJson<bool>(json['showArrival']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       expiresAt: serializer.fromJson<DateTime>(json['expiresAt']),
       synced: serializer.fromJson<bool>(json['synced']),
@@ -1999,6 +2092,7 @@ class LocalShare extends DataClass implements Insertable<LocalShare> {
       'showName': serializer.toJson<bool>(showName),
       'showNumbers': serializer.toJson<bool>(showNumbers),
       'showRoute': serializer.toJson<bool>(showRoute),
+      'showArrival': serializer.toJson<bool>(showArrival),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'expiresAt': serializer.toJson<DateTime>(expiresAt),
       'synced': serializer.toJson<bool>(synced),
@@ -2015,6 +2109,7 @@ class LocalShare extends DataClass implements Insertable<LocalShare> {
     bool? showName,
     bool? showNumbers,
     bool? showRoute,
+    bool? showArrival,
     DateTime? createdAt,
     DateTime? expiresAt,
     bool? synced,
@@ -2028,6 +2123,7 @@ class LocalShare extends DataClass implements Insertable<LocalShare> {
     showName: showName ?? this.showName,
     showNumbers: showNumbers ?? this.showNumbers,
     showRoute: showRoute ?? this.showRoute,
+    showArrival: showArrival ?? this.showArrival,
     createdAt: createdAt ?? this.createdAt,
     expiresAt: expiresAt ?? this.expiresAt,
     synced: synced ?? this.synced,
@@ -2045,6 +2141,9 @@ class LocalShare extends DataClass implements Insertable<LocalShare> {
           ? data.showNumbers.value
           : this.showNumbers,
       showRoute: data.showRoute.present ? data.showRoute.value : this.showRoute,
+      showArrival: data.showArrival.present
+          ? data.showArrival.value
+          : this.showArrival,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       expiresAt: data.expiresAt.present ? data.expiresAt.value : this.expiresAt,
       synced: data.synced.present ? data.synced.value : this.synced,
@@ -2063,6 +2162,7 @@ class LocalShare extends DataClass implements Insertable<LocalShare> {
           ..write('showName: $showName, ')
           ..write('showNumbers: $showNumbers, ')
           ..write('showRoute: $showRoute, ')
+          ..write('showArrival: $showArrival, ')
           ..write('createdAt: $createdAt, ')
           ..write('expiresAt: $expiresAt, ')
           ..write('synced: $synced, ')
@@ -2081,6 +2181,7 @@ class LocalShare extends DataClass implements Insertable<LocalShare> {
     showName,
     showNumbers,
     showRoute,
+    showArrival,
     createdAt,
     expiresAt,
     synced,
@@ -2098,6 +2199,7 @@ class LocalShare extends DataClass implements Insertable<LocalShare> {
           other.showName == this.showName &&
           other.showNumbers == this.showNumbers &&
           other.showRoute == this.showRoute &&
+          other.showArrival == this.showArrival &&
           other.createdAt == this.createdAt &&
           other.expiresAt == this.expiresAt &&
           other.synced == this.synced &&
@@ -2113,6 +2215,7 @@ class LocalSharesCompanion extends UpdateCompanion<LocalShare> {
   final Value<bool> showName;
   final Value<bool> showNumbers;
   final Value<bool> showRoute;
+  final Value<bool> showArrival;
   final Value<DateTime> createdAt;
   final Value<DateTime> expiresAt;
   final Value<bool> synced;
@@ -2127,6 +2230,7 @@ class LocalSharesCompanion extends UpdateCompanion<LocalShare> {
     this.showName = const Value.absent(),
     this.showNumbers = const Value.absent(),
     this.showRoute = const Value.absent(),
+    this.showArrival = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.expiresAt = const Value.absent(),
     this.synced = const Value.absent(),
@@ -2142,6 +2246,7 @@ class LocalSharesCompanion extends UpdateCompanion<LocalShare> {
     required bool showName,
     required bool showNumbers,
     required bool showRoute,
+    this.showArrival = const Value.absent(),
     required DateTime createdAt,
     required DateTime expiresAt,
     this.synced = const Value.absent(),
@@ -2165,6 +2270,7 @@ class LocalSharesCompanion extends UpdateCompanion<LocalShare> {
     Expression<bool>? showName,
     Expression<bool>? showNumbers,
     Expression<bool>? showRoute,
+    Expression<bool>? showArrival,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? expiresAt,
     Expression<bool>? synced,
@@ -2180,6 +2286,7 @@ class LocalSharesCompanion extends UpdateCompanion<LocalShare> {
       if (showName != null) 'show_name': showName,
       if (showNumbers != null) 'show_numbers': showNumbers,
       if (showRoute != null) 'show_route': showRoute,
+      if (showArrival != null) 'show_arrival': showArrival,
       if (createdAt != null) 'created_at': createdAt,
       if (expiresAt != null) 'expires_at': expiresAt,
       if (synced != null) 'synced': synced,
@@ -2197,6 +2304,7 @@ class LocalSharesCompanion extends UpdateCompanion<LocalShare> {
     Value<bool>? showName,
     Value<bool>? showNumbers,
     Value<bool>? showRoute,
+    Value<bool>? showArrival,
     Value<DateTime>? createdAt,
     Value<DateTime>? expiresAt,
     Value<bool>? synced,
@@ -2212,6 +2320,7 @@ class LocalSharesCompanion extends UpdateCompanion<LocalShare> {
       showName: showName ?? this.showName,
       showNumbers: showNumbers ?? this.showNumbers,
       showRoute: showRoute ?? this.showRoute,
+      showArrival: showArrival ?? this.showArrival,
       createdAt: createdAt ?? this.createdAt,
       expiresAt: expiresAt ?? this.expiresAt,
       synced: synced ?? this.synced,
@@ -2249,6 +2358,9 @@ class LocalSharesCompanion extends UpdateCompanion<LocalShare> {
     if (showRoute.present) {
       map['show_route'] = Variable<bool>(showRoute.value);
     }
+    if (showArrival.present) {
+      map['show_arrival'] = Variable<bool>(showArrival.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -2278,6 +2390,7 @@ class LocalSharesCompanion extends UpdateCompanion<LocalShare> {
           ..write('showName: $showName, ')
           ..write('showNumbers: $showNumbers, ')
           ..write('showRoute: $showRoute, ')
+          ..write('showArrival: $showArrival, ')
           ..write('createdAt: $createdAt, ')
           ..write('expiresAt: $expiresAt, ')
           ..write('synced: $synced, ')
@@ -4305,6 +4418,566 @@ class LocalBikesCompanion extends UpdateCompanion<LocalBike> {
   }
 }
 
+class $LocalRoadNotesTable extends LocalRoadNotes
+    with TableInfo<$LocalRoadNotesTable, LocalRoadNote> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalRoadNotesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<RoadNoteKind, String> kind =
+      GeneratedColumn<String>(
+        'kind',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<RoadNoteKind>($LocalRoadNotesTable.$converterkind);
+  static const VerificationMeta _latMeta = const VerificationMeta('lat');
+  @override
+  late final GeneratedColumn<double> lat = GeneratedColumn<double>(
+    'lat',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _lngMeta = const VerificationMeta('lng');
+  @override
+  late final GeneratedColumn<double> lng = GeneratedColumn<double>(
+    'lng',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _notedAtMeta = const VerificationMeta(
+    'notedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> notedAt = GeneratedColumn<DateTime>(
+    'noted_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _expiresAtMeta = const VerificationMeta(
+    'expiresAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> expiresAt = GeneratedColumn<DateTime>(
+    'expires_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _mineMeta = const VerificationMeta('mine');
+  @override
+  late final GeneratedColumn<bool> mine = GeneratedColumn<bool>(
+    'mine',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("mine" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<RoadNoteChange?, String> change =
+      GeneratedColumn<String>(
+        'change',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<RoadNoteChange?>($LocalRoadNotesTable.$converterchangen);
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    userId,
+    kind,
+    lat,
+    lng,
+    notedAt,
+    expiresAt,
+    mine,
+    change,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_road_notes';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalRoadNote> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('user_id')) {
+      context.handle(
+        _userIdMeta,
+        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_userIdMeta);
+    }
+    if (data.containsKey('lat')) {
+      context.handle(
+        _latMeta,
+        lat.isAcceptableOrUnknown(data['lat']!, _latMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_latMeta);
+    }
+    if (data.containsKey('lng')) {
+      context.handle(
+        _lngMeta,
+        lng.isAcceptableOrUnknown(data['lng']!, _lngMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_lngMeta);
+    }
+    if (data.containsKey('noted_at')) {
+      context.handle(
+        _notedAtMeta,
+        notedAt.isAcceptableOrUnknown(data['noted_at']!, _notedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_notedAtMeta);
+    }
+    if (data.containsKey('expires_at')) {
+      context.handle(
+        _expiresAtMeta,
+        expiresAt.isAcceptableOrUnknown(data['expires_at']!, _expiresAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_expiresAtMeta);
+    }
+    if (data.containsKey('mine')) {
+      context.handle(
+        _mineMeta,
+        mine.isAcceptableOrUnknown(data['mine']!, _mineMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id, userId};
+  @override
+  LocalRoadNote map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalRoadNote(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_id'],
+      )!,
+      kind: $LocalRoadNotesTable.$converterkind.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}kind'],
+        )!,
+      ),
+      lat: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}lat'],
+      )!,
+      lng: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}lng'],
+      )!,
+      notedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}noted_at'],
+      )!,
+      expiresAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}expires_at'],
+      )!,
+      mine: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}mine'],
+      )!,
+      change: $LocalRoadNotesTable.$converterchangen.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}change'],
+        ),
+      ),
+    );
+  }
+
+  @override
+  $LocalRoadNotesTable createAlias(String alias) {
+    return $LocalRoadNotesTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<RoadNoteKind, String, String> $converterkind =
+      const EnumNameConverter<RoadNoteKind>(RoadNoteKind.values);
+  static JsonTypeConverter2<RoadNoteChange, String, String> $converterchange =
+      const EnumNameConverter<RoadNoteChange>(RoadNoteChange.values);
+  static JsonTypeConverter2<RoadNoteChange?, String?, String?>
+  $converterchangen = JsonTypeConverter2.asNullable($converterchange);
+}
+
+class LocalRoadNote extends DataClass implements Insertable<LocalRoadNote> {
+  final String id;
+
+  /// Whose copy this is, not who wrote it: the server never says that.
+  final String userId;
+  final RoadNoteKind kind;
+  final double lat;
+  final double lng;
+  final DateTime notedAt;
+  final DateTime expiresAt;
+  final bool mine;
+
+  /// What the server hasn't been told yet; null when it knows everything.
+  final RoadNoteChange? change;
+  const LocalRoadNote({
+    required this.id,
+    required this.userId,
+    required this.kind,
+    required this.lat,
+    required this.lng,
+    required this.notedAt,
+    required this.expiresAt,
+    required this.mine,
+    this.change,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['user_id'] = Variable<String>(userId);
+    {
+      map['kind'] = Variable<String>(
+        $LocalRoadNotesTable.$converterkind.toSql(kind),
+      );
+    }
+    map['lat'] = Variable<double>(lat);
+    map['lng'] = Variable<double>(lng);
+    map['noted_at'] = Variable<DateTime>(notedAt);
+    map['expires_at'] = Variable<DateTime>(expiresAt);
+    map['mine'] = Variable<bool>(mine);
+    if (!nullToAbsent || change != null) {
+      map['change'] = Variable<String>(
+        $LocalRoadNotesTable.$converterchangen.toSql(change),
+      );
+    }
+    return map;
+  }
+
+  LocalRoadNotesCompanion toCompanion(bool nullToAbsent) {
+    return LocalRoadNotesCompanion(
+      id: Value(id),
+      userId: Value(userId),
+      kind: Value(kind),
+      lat: Value(lat),
+      lng: Value(lng),
+      notedAt: Value(notedAt),
+      expiresAt: Value(expiresAt),
+      mine: Value(mine),
+      change: change == null && nullToAbsent
+          ? const Value.absent()
+          : Value(change),
+    );
+  }
+
+  factory LocalRoadNote.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalRoadNote(
+      id: serializer.fromJson<String>(json['id']),
+      userId: serializer.fromJson<String>(json['userId']),
+      kind: $LocalRoadNotesTable.$converterkind.fromJson(
+        serializer.fromJson<String>(json['kind']),
+      ),
+      lat: serializer.fromJson<double>(json['lat']),
+      lng: serializer.fromJson<double>(json['lng']),
+      notedAt: serializer.fromJson<DateTime>(json['notedAt']),
+      expiresAt: serializer.fromJson<DateTime>(json['expiresAt']),
+      mine: serializer.fromJson<bool>(json['mine']),
+      change: $LocalRoadNotesTable.$converterchangen.fromJson(
+        serializer.fromJson<String?>(json['change']),
+      ),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'userId': serializer.toJson<String>(userId),
+      'kind': serializer.toJson<String>(
+        $LocalRoadNotesTable.$converterkind.toJson(kind),
+      ),
+      'lat': serializer.toJson<double>(lat),
+      'lng': serializer.toJson<double>(lng),
+      'notedAt': serializer.toJson<DateTime>(notedAt),
+      'expiresAt': serializer.toJson<DateTime>(expiresAt),
+      'mine': serializer.toJson<bool>(mine),
+      'change': serializer.toJson<String?>(
+        $LocalRoadNotesTable.$converterchangen.toJson(change),
+      ),
+    };
+  }
+
+  LocalRoadNote copyWith({
+    String? id,
+    String? userId,
+    RoadNoteKind? kind,
+    double? lat,
+    double? lng,
+    DateTime? notedAt,
+    DateTime? expiresAt,
+    bool? mine,
+    Value<RoadNoteChange?> change = const Value.absent(),
+  }) => LocalRoadNote(
+    id: id ?? this.id,
+    userId: userId ?? this.userId,
+    kind: kind ?? this.kind,
+    lat: lat ?? this.lat,
+    lng: lng ?? this.lng,
+    notedAt: notedAt ?? this.notedAt,
+    expiresAt: expiresAt ?? this.expiresAt,
+    mine: mine ?? this.mine,
+    change: change.present ? change.value : this.change,
+  );
+  LocalRoadNote copyWithCompanion(LocalRoadNotesCompanion data) {
+    return LocalRoadNote(
+      id: data.id.present ? data.id.value : this.id,
+      userId: data.userId.present ? data.userId.value : this.userId,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      lat: data.lat.present ? data.lat.value : this.lat,
+      lng: data.lng.present ? data.lng.value : this.lng,
+      notedAt: data.notedAt.present ? data.notedAt.value : this.notedAt,
+      expiresAt: data.expiresAt.present ? data.expiresAt.value : this.expiresAt,
+      mine: data.mine.present ? data.mine.value : this.mine,
+      change: data.change.present ? data.change.value : this.change,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalRoadNote(')
+          ..write('id: $id, ')
+          ..write('userId: $userId, ')
+          ..write('kind: $kind, ')
+          ..write('lat: $lat, ')
+          ..write('lng: $lng, ')
+          ..write('notedAt: $notedAt, ')
+          ..write('expiresAt: $expiresAt, ')
+          ..write('mine: $mine, ')
+          ..write('change: $change')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, userId, kind, lat, lng, notedAt, expiresAt, mine, change);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalRoadNote &&
+          other.id == this.id &&
+          other.userId == this.userId &&
+          other.kind == this.kind &&
+          other.lat == this.lat &&
+          other.lng == this.lng &&
+          other.notedAt == this.notedAt &&
+          other.expiresAt == this.expiresAt &&
+          other.mine == this.mine &&
+          other.change == this.change);
+}
+
+class LocalRoadNotesCompanion extends UpdateCompanion<LocalRoadNote> {
+  final Value<String> id;
+  final Value<String> userId;
+  final Value<RoadNoteKind> kind;
+  final Value<double> lat;
+  final Value<double> lng;
+  final Value<DateTime> notedAt;
+  final Value<DateTime> expiresAt;
+  final Value<bool> mine;
+  final Value<RoadNoteChange?> change;
+  final Value<int> rowid;
+  const LocalRoadNotesCompanion({
+    this.id = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.lat = const Value.absent(),
+    this.lng = const Value.absent(),
+    this.notedAt = const Value.absent(),
+    this.expiresAt = const Value.absent(),
+    this.mine = const Value.absent(),
+    this.change = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalRoadNotesCompanion.insert({
+    required String id,
+    required String userId,
+    required RoadNoteKind kind,
+    required double lat,
+    required double lng,
+    required DateTime notedAt,
+    required DateTime expiresAt,
+    this.mine = const Value.absent(),
+    this.change = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       userId = Value(userId),
+       kind = Value(kind),
+       lat = Value(lat),
+       lng = Value(lng),
+       notedAt = Value(notedAt),
+       expiresAt = Value(expiresAt);
+  static Insertable<LocalRoadNote> custom({
+    Expression<String>? id,
+    Expression<String>? userId,
+    Expression<String>? kind,
+    Expression<double>? lat,
+    Expression<double>? lng,
+    Expression<DateTime>? notedAt,
+    Expression<DateTime>? expiresAt,
+    Expression<bool>? mine,
+    Expression<String>? change,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (userId != null) 'user_id': userId,
+      if (kind != null) 'kind': kind,
+      if (lat != null) 'lat': lat,
+      if (lng != null) 'lng': lng,
+      if (notedAt != null) 'noted_at': notedAt,
+      if (expiresAt != null) 'expires_at': expiresAt,
+      if (mine != null) 'mine': mine,
+      if (change != null) 'change': change,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalRoadNotesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? userId,
+    Value<RoadNoteKind>? kind,
+    Value<double>? lat,
+    Value<double>? lng,
+    Value<DateTime>? notedAt,
+    Value<DateTime>? expiresAt,
+    Value<bool>? mine,
+    Value<RoadNoteChange?>? change,
+    Value<int>? rowid,
+  }) {
+    return LocalRoadNotesCompanion(
+      id: id ?? this.id,
+      userId: userId ?? this.userId,
+      kind: kind ?? this.kind,
+      lat: lat ?? this.lat,
+      lng: lng ?? this.lng,
+      notedAt: notedAt ?? this.notedAt,
+      expiresAt: expiresAt ?? this.expiresAt,
+      mine: mine ?? this.mine,
+      change: change ?? this.change,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(
+        $LocalRoadNotesTable.$converterkind.toSql(kind.value),
+      );
+    }
+    if (lat.present) {
+      map['lat'] = Variable<double>(lat.value);
+    }
+    if (lng.present) {
+      map['lng'] = Variable<double>(lng.value);
+    }
+    if (notedAt.present) {
+      map['noted_at'] = Variable<DateTime>(notedAt.value);
+    }
+    if (expiresAt.present) {
+      map['expires_at'] = Variable<DateTime>(expiresAt.value);
+    }
+    if (mine.present) {
+      map['mine'] = Variable<bool>(mine.value);
+    }
+    if (change.present) {
+      map['change'] = Variable<String>(
+        $LocalRoadNotesTable.$converterchangen.toSql(change.value),
+      );
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalRoadNotesCompanion(')
+          ..write('id: $id, ')
+          ..write('userId: $userId, ')
+          ..write('kind: $kind, ')
+          ..write('lat: $lat, ')
+          ..write('lng: $lng, ')
+          ..write('notedAt: $notedAt, ')
+          ..write('expiresAt: $expiresAt, ')
+          ..write('mine: $mine, ')
+          ..write('change: $change, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -4316,6 +4989,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this,
   );
   late final $LocalBikesTable localBikes = $LocalBikesTable(this);
+  late final $LocalRoadNotesTable localRoadNotes = $LocalRoadNotesTable(this);
   late final Index localPointsUploadIdx = Index(
     'local_points_upload_idx',
     'CREATE INDEX local_points_upload_idx ON local_points (upload_state, recorded_at)',
@@ -4339,6 +5013,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     outbox,
     localLogEntries,
     localBikes,
+    localRoadNotes,
     localPointsUploadIdx,
     localPointsRideIdx,
     localLogRideIdx,
@@ -4356,6 +5031,7 @@ typedef $$LocalRidesTableCreateCompanionBuilder = LocalRidesCompanion Function({
   Value<String?> attempt,
   Value<String?> title,
   Value<String?> bikeId,
+  Value<bool> reachedSafely,
   Value<bool> discoveryEnabled,
   Value<SyncState> syncState,
   required DateTime updatedAt,
@@ -4372,6 +5048,7 @@ typedef $$LocalRidesTableUpdateCompanionBuilder = LocalRidesCompanion Function({
   Value<String?> attempt,
   Value<String?> title,
   Value<String?> bikeId,
+  Value<bool> reachedSafely,
   Value<bool> discoveryEnabled,
   Value<SyncState> syncState,
   Value<DateTime> updatedAt,
@@ -4478,6 +5155,11 @@ class $$LocalRidesTableFilterComposer
 
   ColumnFilters<String> get bikeId => $composableBuilder(
     column: $table.bikeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get reachedSafely => $composableBuilder(
+    column: $table.reachedSafely,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4607,6 +5289,11 @@ class $$LocalRidesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get reachedSafely => $composableBuilder(
+    column: $table.reachedSafely,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get discoveryEnabled => $composableBuilder(
     column: $table.discoveryEnabled,
     builder: (column) => ColumnOrderings(column),
@@ -4665,6 +5352,11 @@ class $$LocalRidesTableAnnotationComposer
 
   GeneratedColumn<String> get bikeId =>
       $composableBuilder(column: $table.bikeId, builder: (column) => column);
+
+  GeneratedColumn<bool> get reachedSafely => $composableBuilder(
+    column: $table.reachedSafely,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<bool> get discoveryEnabled => $composableBuilder(
     column: $table.discoveryEnabled,
@@ -4769,6 +5461,7 @@ class $$LocalRidesTableTableManager
                 Value<String?> attempt = const Value.absent(),
                 Value<String?> title = const Value.absent(),
                 Value<String?> bikeId = const Value.absent(),
+                Value<bool> reachedSafely = const Value.absent(),
                 Value<bool> discoveryEnabled = const Value.absent(),
                 Value<SyncState> syncState = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -4784,6 +5477,7 @@ class $$LocalRidesTableTableManager
                 attempt: attempt,
                 title: title,
                 bikeId: bikeId,
+                reachedSafely: reachedSafely,
                 discoveryEnabled: discoveryEnabled,
                 syncState: syncState,
                 updatedAt: updatedAt,
@@ -4801,6 +5495,7 @@ class $$LocalRidesTableTableManager
                 Value<String?> attempt = const Value.absent(),
                 Value<String?> title = const Value.absent(),
                 Value<String?> bikeId = const Value.absent(),
+                Value<bool> reachedSafely = const Value.absent(),
                 Value<bool> discoveryEnabled = const Value.absent(),
                 Value<SyncState> syncState = const Value.absent(),
                 required DateTime updatedAt,
@@ -4816,6 +5511,7 @@ class $$LocalRidesTableTableManager
                 attempt: attempt,
                 title: title,
                 bikeId: bikeId,
+                reachedSafely: reachedSafely,
                 discoveryEnabled: discoveryEnabled,
                 syncState: syncState,
                 updatedAt: updatedAt,
@@ -5391,6 +6087,7 @@ typedef $$LocalSharesTableCreateCompanionBuilder =
       required bool showName,
       required bool showNumbers,
       required bool showRoute,
+      Value<bool> showArrival,
       required DateTime createdAt,
       required DateTime expiresAt,
       Value<bool> synced,
@@ -5407,6 +6104,7 @@ typedef $$LocalSharesTableUpdateCompanionBuilder =
       Value<bool> showName,
       Value<bool> showNumbers,
       Value<bool> showRoute,
+      Value<bool> showArrival,
       Value<DateTime> createdAt,
       Value<DateTime> expiresAt,
       Value<bool> synced,
@@ -5461,6 +6159,11 @@ class $$LocalSharesTableFilterComposer
 
   ColumnFilters<bool> get showRoute => $composableBuilder(
     column: $table.showRoute,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get showArrival => $composableBuilder(
+    column: $table.showArrival,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5534,6 +6237,11 @@ class $$LocalSharesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get showArrival => $composableBuilder(
+    column: $table.showArrival,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -5590,6 +6298,11 @@ class $$LocalSharesTableAnnotationComposer
   GeneratedColumn<bool> get showRoute =>
       $composableBuilder(column: $table.showRoute, builder: (column) => column);
 
+  GeneratedColumn<bool> get showArrival => $composableBuilder(
+    column: $table.showArrival,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
@@ -5642,6 +6355,7 @@ class $$LocalSharesTableTableManager
                 Value<bool> showName = const Value.absent(),
                 Value<bool> showNumbers = const Value.absent(),
                 Value<bool> showRoute = const Value.absent(),
+                Value<bool> showArrival = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> expiresAt = const Value.absent(),
                 Value<bool> synced = const Value.absent(),
@@ -5656,6 +6370,7 @@ class $$LocalSharesTableTableManager
                 showName: showName,
                 showNumbers: showNumbers,
                 showRoute: showRoute,
+                showArrival: showArrival,
                 createdAt: createdAt,
                 expiresAt: expiresAt,
                 synced: synced,
@@ -5672,6 +6387,7 @@ class $$LocalSharesTableTableManager
                 required bool showName,
                 required bool showNumbers,
                 required bool showRoute,
+                Value<bool> showArrival = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime expiresAt,
                 Value<bool> synced = const Value.absent(),
@@ -5686,6 +6402,7 @@ class $$LocalSharesTableTableManager
                 showName: showName,
                 showNumbers: showNumbers,
                 showRoute: showRoute,
+                showArrival: showArrival,
                 createdAt: createdAt,
                 expiresAt: expiresAt,
                 synced: synced,
@@ -6821,6 +7538,295 @@ typedef $$LocalBikesTableProcessedTableManager =
       LocalBike,
       PrefetchHooks Function()
     >;
+typedef $$LocalRoadNotesTableCreateCompanionBuilder =
+    LocalRoadNotesCompanion Function({
+      required String id,
+      required String userId,
+      required RoadNoteKind kind,
+      required double lat,
+      required double lng,
+      required DateTime notedAt,
+      required DateTime expiresAt,
+      Value<bool> mine,
+      Value<RoadNoteChange?> change,
+      Value<int> rowid,
+    });
+typedef $$LocalRoadNotesTableUpdateCompanionBuilder =
+    LocalRoadNotesCompanion Function({
+      Value<String> id,
+      Value<String> userId,
+      Value<RoadNoteKind> kind,
+      Value<double> lat,
+      Value<double> lng,
+      Value<DateTime> notedAt,
+      Value<DateTime> expiresAt,
+      Value<bool> mine,
+      Value<RoadNoteChange?> change,
+      Value<int> rowid,
+    });
+
+class $$LocalRoadNotesTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalRoadNotesTable> {
+  $$LocalRoadNotesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<RoadNoteKind, RoadNoteKind, String> get kind =>
+      $composableBuilder(
+        column: $table.kind,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<double> get lat => $composableBuilder(
+    column: $table.lat,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get lng => $composableBuilder(
+    column: $table.lng,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get notedAt => $composableBuilder(
+    column: $table.notedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get expiresAt => $composableBuilder(
+    column: $table.expiresAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get mine => $composableBuilder(
+    column: $table.mine,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<RoadNoteChange?, RoadNoteChange, String>
+  get change => $composableBuilder(
+    column: $table.change,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+}
+
+class $$LocalRoadNotesTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalRoadNotesTable> {
+  $$LocalRoadNotesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get lat => $composableBuilder(
+    column: $table.lat,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get lng => $composableBuilder(
+    column: $table.lng,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get notedAt => $composableBuilder(
+    column: $table.notedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get expiresAt => $composableBuilder(
+    column: $table.expiresAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get mine => $composableBuilder(
+    column: $table.mine,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get change => $composableBuilder(
+    column: $table.change,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalRoadNotesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalRoadNotesTable> {
+  $$LocalRoadNotesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<RoadNoteKind, String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<double> get lat =>
+      $composableBuilder(column: $table.lat, builder: (column) => column);
+
+  GeneratedColumn<double> get lng =>
+      $composableBuilder(column: $table.lng, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get notedAt =>
+      $composableBuilder(column: $table.notedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get expiresAt =>
+      $composableBuilder(column: $table.expiresAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get mine =>
+      $composableBuilder(column: $table.mine, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<RoadNoteChange?, String> get change =>
+      $composableBuilder(column: $table.change, builder: (column) => column);
+}
+
+class $$LocalRoadNotesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalRoadNotesTable,
+          LocalRoadNote,
+          $$LocalRoadNotesTableFilterComposer,
+          $$LocalRoadNotesTableOrderingComposer,
+          $$LocalRoadNotesTableAnnotationComposer,
+          $$LocalRoadNotesTableCreateCompanionBuilder,
+          $$LocalRoadNotesTableUpdateCompanionBuilder,
+          (
+            LocalRoadNote,
+            BaseReferences<_$AppDatabase, $LocalRoadNotesTable, LocalRoadNote>,
+          ),
+          LocalRoadNote,
+          PrefetchHooks Function()
+        > {
+  $$LocalRoadNotesTableTableManager(
+    _$AppDatabase db,
+    $LocalRoadNotesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalRoadNotesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalRoadNotesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalRoadNotesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> userId = const Value.absent(),
+                Value<RoadNoteKind> kind = const Value.absent(),
+                Value<double> lat = const Value.absent(),
+                Value<double> lng = const Value.absent(),
+                Value<DateTime> notedAt = const Value.absent(),
+                Value<DateTime> expiresAt = const Value.absent(),
+                Value<bool> mine = const Value.absent(),
+                Value<RoadNoteChange?> change = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalRoadNotesCompanion(
+                id: id,
+                userId: userId,
+                kind: kind,
+                lat: lat,
+                lng: lng,
+                notedAt: notedAt,
+                expiresAt: expiresAt,
+                mine: mine,
+                change: change,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String userId,
+                required RoadNoteKind kind,
+                required double lat,
+                required double lng,
+                required DateTime notedAt,
+                required DateTime expiresAt,
+                Value<bool> mine = const Value.absent(),
+                Value<RoadNoteChange?> change = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalRoadNotesCompanion.insert(
+                id: id,
+                userId: userId,
+                kind: kind,
+                lat: lat,
+                lng: lng,
+                notedAt: notedAt,
+                expiresAt: expiresAt,
+                mine: mine,
+                change: change,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalRoadNotesTable, LocalRoadNote>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $LocalRoadNotesTable,
+                    LocalRoadNote
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalRoadNotesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalRoadNotesTable,
+      LocalRoadNote,
+      $$LocalRoadNotesTableFilterComposer,
+      $$LocalRoadNotesTableOrderingComposer,
+      $$LocalRoadNotesTableAnnotationComposer,
+      $$LocalRoadNotesTableCreateCompanionBuilder,
+      $$LocalRoadNotesTableUpdateCompanionBuilder,
+      (
+        LocalRoadNote,
+        BaseReferences<_$AppDatabase, $LocalRoadNotesTable, LocalRoadNote>,
+      ),
+      LocalRoadNote,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -6837,4 +7843,6 @@ class $AppDatabaseManager {
       $$LocalLogEntriesTableTableManager(_db, _db.localLogEntries);
   $$LocalBikesTableTableManager get localBikes =>
       $$LocalBikesTableTableManager(_db, _db.localBikes);
+  $$LocalRoadNotesTableTableManager get localRoadNotes =>
+      $$LocalRoadNotesTableTableManager(_db, _db.localRoadNotes);
 }

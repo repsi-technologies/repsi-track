@@ -19,6 +19,7 @@ supabase/
   seed.sql          dev-only seed data
 app/web/sqlite3.wasm, drift_worker.js   local database in the browser; must match pubspec.lock (ADR-024)
 app/web/live/       public live page (static, no app install), published with the web app at /live/
+app/web/c/          public page that checks a ride certificate, at /c/ (ADR-038)
 tools/gpx-replay/   multi-rider simulator for discovery testing
 docs/
 ```
@@ -30,8 +31,10 @@ cd app && flutter run --dart-define-from-file=env/dev.json          # env/dev.js
 cd app && dart format lib test && flutter analyze && flutter test
 cd app && dart run build_runner build --delete-conflicting-outputs   # drift / riverpod / freezed codegen
 supabase start | supabase db reset | supabase test db                 # local backend, pgTAP tests
+# .github/workflows/server.yml — runs all supabase/tests on a throwaway Supabase at every push that changes supabase/
 # supabase/tests/rls_smoke.sql — RLS smoke test (DO block, cleans up after itself); run after any policy change
 # supabase/tests/account_smoke.sql — deleting an account, blocking, reporting; run after any change to groups or foreign keys
+# supabase/tests/ride_extras_smoke.sql — road notes, certificates, arrival on live links, group signals; run after changing those, sync_ride or share_view
 # supabase/tests/group_live_smoke.sql — same for the live group map; run after changing sync_ride, group_live or the Realtime policy
 supabase functions serve <name>
 ```

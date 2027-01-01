@@ -92,6 +92,16 @@ class SettingsScreen extends ConsumerWidget {
                     .read(ridePrefsProvider.notifier)
                     .set(prefs.copyWith(voiceEveryKm: () => v)),
               ),
+              SwitchListTile(
+                value: prefs.spokenWarnings,
+                onChanged: (v) => ref
+                    .read(ridePrefsProvider.notifier)
+                    .set(prefs.copyWith(spokenWarnings: v)),
+                title: const Text('Spoken warnings'),
+                subtitle: const Text(
+                  'Notes on the road ahead, signals from your group, and when the phone or daylight won\'t last. Off: they only show.',
+                ),
+              ),
               _ChoiceTile(
                 title: 'Long stop check',
                 subtitle: 'Asks "All OK?" when you stand still this long. Nobody else is told.',

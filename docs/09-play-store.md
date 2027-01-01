@@ -60,7 +60,8 @@ Encrypted in transit: yes. Users can ask for deletion: yes. Nothing is sold or u
 | Approximate location: weather (rounded to about 11 km) | yes, not kept with the rider | yes | App functionality |
 | Motion sensor: crash check | no, it stays on the phone | | |
 | Fitness info: rides, distance, calories | yes | no | App functionality |
-| Other user content: group names, reports | yes | yes | App functionality, safety |
+| Other info: battery level, while a live link shows it | yes, cleared when the ride ends | yes | App functionality |
+| Other user content: group names, reports, road notes, signals to the group | yes | yes | App functionality, safety |
 
 ## Store listing
 

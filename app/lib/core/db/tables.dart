@@ -1,6 +1,8 @@
 import 'package:drift/drift.dart';
 
 import '../../features/evidence/domain/log_entry.dart' show LogKind;
+import '../../features/road_notes/domain/road_note.dart'
+    show RoadNoteChange, RoadNoteKind;
 import '../../features/sharing/domain/live_share.dart' show ShareLength;
 
 /// Local ride sessions. Source of truth while a ride is active; the server
@@ -33,6 +35,11 @@ class LocalRides extends Table {
   /// The bike ridden (`local_bikes.id`); null when the rider has no bikes
   /// or didn't pick one.
   TextColumn get bikeId => text().nullable()();
+
+  /// The rider said at the finish that they reached safely; people with the
+  /// live link are told (ADR-039).
+  BoolColumn get reachedSafely =>
+      boolean().withDefault(const Constant(false))();
   BoolColumn get discoveryEnabled =>
       boolean().withDefault(const Constant(false))();
   TextColumn get syncState =>
@@ -97,6 +104,9 @@ class LocalShares extends Table {
   BoolColumn get showName => boolean()();
   BoolColumn get showNumbers => boolean()();
   BoolColumn get showRoute => boolean()();
+
+  /// Arrival time and phone battery (ADR-039).
+  BoolColumn get showArrival => boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get expiresAt => dateTime()();
 
@@ -171,6 +181,28 @@ class LocalBikes extends Table {
 
   @override
   Set<Column> get primaryKey => {id};
+}
+
+/// Notes on the road (ADR-037): the rider's own, and those of others along
+/// the way, kept here so they work without internet.
+@DataClassName('LocalRoadNote')
+class LocalRoadNotes extends Table {
+  TextColumn get id => text()(); // UUIDv7, made by the phone of the writer
+
+  /// Whose copy this is, not who wrote it: the server never says that.
+  TextColumn get userId => text()();
+  TextColumn get kind => textEnum<RoadNoteKind>()();
+  RealColumn get lat => real()();
+  RealColumn get lng => real()();
+  DateTimeColumn get notedAt => dateTime()();
+  DateTimeColumn get expiresAt => dateTime()();
+  BoolColumn get mine => boolean().withDefault(const Constant(false))();
+
+  /// What the server hasn't been told yet; null when it knows everything.
+  TextColumn get change => textEnum<RoadNoteChange>().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id, userId};
 }
 
 enum RideStatus { recording, paused, finished, discarded }

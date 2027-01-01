@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/map/offline_map_store.dart';
 import '../../../core/models/geo_point.dart';
 import '../../rides/application/network_status.dart';
+import '../../road_notes/application/road_notes_providers.dart';
 import '../../tracking/application/tracking_providers.dart';
 import '../domain/journey.dart';
 
@@ -50,6 +51,8 @@ class OfflineDownloads extends Notifier<Map<String, double>> {
         );
     try {
       await done.future;
+      // What other riders noted along the way goes with the map.
+      unawaited(ref.read(roadNotesControllerProvider).along(j.route));
     } finally {
       _running.remove(j.id);
       state = {...state}..remove(j.id);

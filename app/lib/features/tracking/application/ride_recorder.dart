@@ -400,7 +400,8 @@ class RideRecorder extends Notifier<RecorderState> {
   }
 
   /// Stops recording, stores the summary and returns the ride id.
-  Future<String> finish() async {
+  /// [reachedSafely]: the rider wants people with the live link to know.
+  Future<String> finish({bool reachedSafely = false}) async {
     if (!state.active) throw StateError('No ride in progress');
     await _stopGps();
     await _queue;
@@ -426,7 +427,13 @@ class RideRecorder extends Notifier<RecorderState> {
       caloriesKcal: _calories(),
       pointCount: _metrics.pointCount,
     );
-    await _store.finish(id, endedAt: end, pauses: pauses, summary: summary);
+    await _store.finish(
+      id,
+      endedAt: end,
+      pauses: pauses,
+      summary: summary,
+      reachedSafely: reachedSafely,
+    );
     _reset();
     _log.info('ride $id finished: ${summary.toJson()}');
     return id;

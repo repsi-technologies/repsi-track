@@ -114,12 +114,14 @@ class LocalRideStore {
     required DateTime endedAt,
     required List<PauseSpan> pauses,
     required RideSummary summary,
+    bool reachedSafely = false,
   }) => (_db.update(_db.localRides)..where((r) => r.id.equals(rideId))).write(
     LocalRidesCompanion(
       status: const Value(RideStatus.finished),
       endedAt: Value(endedAt),
       pausesJson: Value(encodePauses(pauses)),
       summaryJson: Value(jsonEncode(summary.toJson())),
+      reachedSafely: Value(reachedSafely),
       syncState: const Value(SyncState.pending),
       updatedAt: Value(endedAt),
     ),
@@ -187,6 +189,15 @@ class LocalRideStore {
           speedMps: r.speedMps,
         ),
     ];
+  }
+
+  /// How many points of a ride are on this phone.
+  Future<int> pointCount(String rideId) async {
+    final n = _db.localPoints.id.count();
+    final q = _db.selectOnly(_db.localPoints)
+      ..addColumns([n])
+      ..where(_db.localPoints.rideId.equals(rideId));
+    return (await q.getSingle()).read(n) ?? 0;
   }
 
   Stream<List<LocalRide>> watchFinished([String? userId]) =>

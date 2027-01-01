@@ -119,11 +119,24 @@ function words() {
     }
     case 'paused': return [`${who} has paused`, 'This page carries on when they do.', false];
     case 'waiting': return [`${who} hasn’t started yet`, 'Keep this page open. It goes live when the ride starts.', false];
-    case 'finished': return [`${who} has finished`, view.ended_at ? `The ride ended at ${clock(view.ended_at)}.` : 'The ride is over.', false];
+    case 'finished': return [view.safe ? `${who} reached safely` : `${who} has finished`, view.ended_at ? `The ride ended at ${clock(view.ended_at)}.` : 'The ride is over.', false];
     case 'ended': return ['Sharing has ended', 'The rider stopped sharing, or the link ran out.', false];
     case 'unavailable': return ['This link isn’t available', 'It may have been stopped or run out. If it was only just sent to you, keep this page open: it starts as soon as the rider’s phone is online.', false];
     default: return ['Opening the ride', 'One moment.', false];
   }
+}
+
+// Arrival time and battery, when the rider shows them. Both are only as fresh
+// as the last contact, so after a while without signal they say so.
+function phone() {
+  if (view?.state !== 'live' && view?.state !== 'paused') return '';
+  const old = age(view.seen_at) > 300, parts = [];
+  if (view.eta && Date.parse(view.eta) > Date.now() + clockSkew) parts.push(`Expected to arrive around ${clock(view.eta)}.`);
+  if (view.battery != null) {
+    parts.push(`Phone battery ${old ? 'was ' : ''}${view.battery}%${view.charging ? ', charging' : ''}.`
+      + (view.battery <= 15 && !view.charging ? ' If this page stops updating, the phone may have run out.' : ''));
+  }
+  return parts.join(' ');
 }
 
 function show() {
@@ -146,6 +159,7 @@ function show() {
     const m = Math.floor((view.moving_s ?? 0) / 60);
     set('moving', m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`);
   }
+  set('phone', phone());
   set('note', !view?.ride ? '' : view.state === 'finished'
     ? 'The start and the end of the ride are hidden to protect the rider’s home.'
     : view.expires_at ? `This link works until ${clock(view.expires_at)}.` : 'This link stops when the ride ends.');

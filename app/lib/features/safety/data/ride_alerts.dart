@@ -4,7 +4,7 @@ import 'package:logging/logging.dart';
 
 final _log = Logger('alerts');
 
-enum RideAlert { longStop, crash }
+enum RideAlert { longStop, crash, forecast, roadNote, signal }
 
 /// Notifications the ride itself makes, for when the screen is off. They come
 /// from the phone, not from a server.
@@ -70,6 +70,15 @@ class LocalRideAlerts implements RideAlerts {
             priority: Priority.max,
             category: AndroidNotificationCategory.alarm,
             audioAttributesUsage: AudioAttributesUsage.alarm,
+          ),
+          RideAlert.forecast ||
+          RideAlert.roadNote ||
+          RideAlert.signal => const AndroidNotificationDetails(
+            'ride_warnings',
+            'Warnings on the way',
+            channelDescription: 'Battery and daylight, notes on the road, and signals from your group',
+            importance: Importance.high,
+            priority: Priority.high,
           ),
         },
         iOS: const DarwinNotificationDetails(presentSound: true),

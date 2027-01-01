@@ -27,7 +27,8 @@ Response `{ "acked": ["uuid", …], "rejected": ["uuid", …] }` — `acked` inc
 Since 2026-12-19 the answer also holds `followed`: `null` (no other member in the rider's groups), `false` (others, but nobody rides or looks) or `true` (upload every 4 s); docs/04 → Live updates. Missing for a discarded ride and from older servers; treat as `null`.
 Side effect: the ride's newest point goes to `live_positions` and to the rider's group channels (ADR-021). A failure there never fails the upload.
 Rate limit: 30 calls/min/user (`rate_limited`, 53400).
-Ride details (since 2026-12-22, ADR-025): `title` (the rider's name for the ride, trimmed, at most 80 characters; blank or `null` removes it) is applied by `private.apply_ride_details`. A key that is missing leaves the stored value alone, so older apps never wipe a name. Migration `20261222090000_ride_titles.sql`. `bike_id` (ADR-026, `20261222100000_bike_garage.sql`): one of the caller's bikes, or `null` for none; a bike the server doesn't have yet is skipped, and the phone sends the ride again once the bike is up.
+Ride details (since 2026-12-22, ADR-025): `title` (the rider's name for the ride, trimmed, at most 80 characters; blank or `null` removes it) is applied by `private.apply_ride_details`. A key that is missing leaves the stored value alone, so older apps never wipe a name. Migration `20261225072223_ride_titles.sql`. `bike_id` (ADR-026, `20261225072525_bike_garage.sql`): one of the caller's bikes, or `null` for none; a bike the server doesn't have yet is skipped, and the phone sends the ride again once the bike is up.
+Since 2027-01-01 (ADR-039, ADR-040): during a ride `p_ride.phone` may hold `{ "battery": 0–100 | null, "charging": bool, "eta": "…Z" | null }`, sent only while a live link shows it; `p_ride.reached_safely: true` comes with the finish. The answer holds `signals`: `[{ "id", "signal": "puncture | wait | break | go", "name", "ago_s" }]`, the group's signals of the last 10 minutes, the same ones again with every answer. Missing from older servers.
 
 ## my_ride_history — `POST /rest/v1/rpc/my_ride_history`
 
@@ -106,6 +107,25 @@ Still planned (Edge Function or RPC, decided at Stage 8): `transfer_leader`, `re
 | `respond_suggestion` | `{ suggestion_id, accept: bool, ride_id }` | `{ group_id \| null }` |
 
 Invite URL: `https://track.repsi.app/g/#{invite_code}`; its page opens the app through `app.repsi.track://join/{invite_code}` or offers the download (docs/05 → Live group map). Join is rate-limited to stop code guessing; codes are 8 chars Crockford base32 (~10^12).
+## send_group_signal — `POST /rest/v1/rpc/send_group_signal`
+
+`{ p_group_id, p_signal, p_id }` → `204`. `p_signal`: `puncture`, `wait`, `break` or `go`; `p_id` is a UUID from the phone, so a repeat is harmless. Members of an active group only (`not_a_member`, 42501). 6 calls/min.
+
+## Road notes — `POST /rest/v1/rpc/…` (ADR-037)
+
+| function | body | result |
+|---|---|---|
+| `add_road_notes` | `{ p_notes: [{ id, kind, lat, lng, t }] }`, at most 50; `kind`: `dogs`, `bad_road`, `water`, `puncture` | `{ handled: [id], known: [id] }`. `handled` needn't be sent again. `known` ones were noted before within 75 m: that note stays and counts as confirmed. An id in neither went over 100 a day: try later |
+| `road_notes_near` | `{ p_line: [[lat, lng], …], p_within_m }`: up to 2,000 points within 1,000 m, or one point within 20,000 m | `[{ id, kind, lat, lng, mine, days_ago, days_left }]`, at most 3,000, nearest first |
+| `answer_road_note` | `{ p_id, p_still }` | `204`. Own note and `false`: deleted. Unknown id: nothing happens |
+
+## Certificates (ADR-038)
+
+`issue_certificate` `{ p_ride_id, p_show_route, p_title, p_points }` → `{ id, code, issued_at, rider_name, title, show_route, facts }`. A ride has one; asking again returns it. `p_points` is how many points the phone has. Errors: `ride_not_uploaded` (P0002), `ride_imported`, `ride_too_short` (22023), `rate_limited`. Reading and withdrawing: `select` and `delete` on `ride_certificates`, own rows.
+
+`facts`: `started_at`, `ended_at`, `distance_m`, `moving_s`, `points`, `gaps` (of 2 minutes or more), `longest_gap_s`, `gap_m`, `fast_m` (faster than 80 km/h), `on_time_pct` (points received within 15 minutes of being recorded).
+
+**certificate-view** — `POST /functions/v1/certificate-view` (**public**, no sign-in; deploy without JWT check like `share-view`). Body `{ "code": "…" }` as `text/plain`; dashes, small letters and O/I/L are forgiven. Answers `{ code, issued_at, name, title, facts, route: [[lat, lng], …] | null }`, or 404 `unknown`. 30 a minute per address. Page: `https://track.repsi.app/c/#CODE`.
 
 ## save_share, stop_share — `POST /rest/v1/rpc/…`
 
@@ -113,7 +133,7 @@ Called with the rider's JWT (ADR-019). The phone makes the token (32 random byte
 
 | function | body | result |
 |---|---|---|
-| `save_share` | `{ p_id, p_token_hash, p_ride_id \| null, p_minutes (1–10080), p_ends_with_ride, p_show_name, p_show_speed, p_show_route }` | `204`. Creates the link, or updates what it shows and the ride it follows; safe to repeat. `ride_not_uploaded`: upload the ride and call again |
+| `save_share` | `{ p_id, p_token_hash, p_ride_id \| null, p_minutes (1–10080), p_ends_with_ride, p_show_name, p_show_speed, p_show_route, p_show_arrival (default false) }` | `204`. Creates the link, or updates what it shows and the ride it follows; safe to repeat. `ride_not_uploaded`: upload the ride and call again |
 | `stop_share` | `{ p_id }` | `204`. The link shows nothing from the next look on; safe to repeat |
 
 Link: `https://track.repsi.app/live/#{token}`. The token sits after `#`, which browsers never send to a web server, so it reaches no access log.
@@ -133,7 +153,7 @@ Body `{ "token": "…", "since": "<cursor of the last answer>" | null }` as `tex
   "points": [[12.9711, 77.5946, 1797648900000, 5]],
   "distance_m": 12400, "moving_s": 2400, "speed_mps": 6.1, "avg_mps": 5.2 }
 ```
-`points` are `[lat, lng, time in ms, accuracy in m]` since the cursor. `name`, the numbers and the trail are left out when the rider turned them off; without the trail only the latest position is sent. `seen_at` is the last time the phone was in touch. A link that ends with its ride says `finished`, without a place, for ten minutes and then stops existing.
+`points` are `[lat, lng, time in ms, accuracy in m]` since the cursor. `name`, the numbers and the trail are left out when the rider turned them off; without the trail only the latest position is sent. `seen_at` is the last time the phone was in touch. A link that ends with its ride says `finished`, without a place, for ten minutes and then stops existing; with `safe: true` (the rider said they reached safely) for twelve hours after the end. Links that show it also get `battery`, `charging` and `eta` while the ride goes on (ADR-039).
 
 ## sos — `POST /functions/v1/sos` (**not built**)
 
